@@ -23,22 +23,14 @@
 Add after the top of the file (after `const loadConfig`):
 
 ```js
-function expandAngleDescription(angle, isEnglish) {
+function expandAngleDescription(angle) {
   if (!angle) return null;
   const a = String(angle).trim().toLowerCase();
-  if (isEnglish) {
-    if (a.includes('low') || a === '仰视') return 'camera angle: low-angle upward shot, scene background shows sky/ceiling/treetops from below, strong upward perspective';
-    if (a.includes('high') || a === '俯视') return 'camera angle: high-angle downward shot, bird\'s eye view perspective, background shows ground/floor/scene from above';
-    if (a.includes('side') || a === '侧面') return 'camera angle: side-angle shot, profile composition, background extends laterally';
-    if (a.includes('back') || a === '背面') return 'camera angle: rear shot, character\'s back to camera, background scene stretches ahead';
-    return `camera angle: eye-level horizontal shot, normal perspective`;
-  } else {
-    if (a.includes('仰') || a.includes('low')) return '相机角度：低角度仰拍，背景呈现天空/天花板/树冠的仰视透视效果，视角向上倾斜';
-    if (a.includes('俯') || a.includes('high')) return '相机角度：高角度俯拍，鸟瞰视角，背景呈现地面/场景从上方向下看的俯视透视效果';
-    if (a.includes('侧') || a.includes('side')) return '相机角度：侧面视角，侧向构图，背景向两侧延展';
-    if (a.includes('背') || a.includes('back')) return '相机角度：从角色背后拍摄，角色背对镜头，背景场景在角色前方延伸';
-    return '相机角度：平视水平拍摄，正常透视构图';
-  }
+  if (a.includes('low')) return 'camera angle: low-angle upward shot, scene background shows sky/ceiling/treetops from below, strong upward perspective';
+  if (a.includes('high')) return 'camera angle: high-angle downward shot, bird\'s eye view perspective, background shows ground/floor/scene from above';
+  if (a.includes('side')) return 'camera angle: side-angle shot, profile composition, background extends laterally';
+  if (a.includes('back')) return 'camera angle: rear shot, character\'s back to camera, background scene stretches ahead';
+  return `camera angle: eye-level horizontal shot, normal perspective`;
 }
 ```
 
@@ -54,8 +46,7 @@ Find the original:
 Replace with:
 ```js
   if (sb.angle) {
-    const isEn = promptI18n.isEnglish(cfg);
-    const angleDesc = expandAngleDescription(sb.angle, isEn);
+    const angleDesc = expandAngleDescription(sb.angle);
     if (angleDesc) parts.push(angleDesc);
   }
 ```
@@ -83,10 +74,10 @@ After `parts.push(locationDesc)`, add the angle info:
 ```js
   if (sb.angle) {
     const a = String(sb.angle).trim().toLowerCase();
-    if (a.includes('仰') || a.includes('low')) parts.push('low-angle upward shot');
-    else if (a.includes('俯') || a.includes('high')) parts.push('high-angle downward shot, bird\'s eye view');
-    else if (a.includes('侧') || a.includes('side')) parts.push('side-angle shot');
-    else if (a.includes('背') || a.includes('back')) parts.push('rear shot from behind character');
+    if (a.includes('low')) parts.push('low-angle upward shot');
+    else if (a.includes('high')) parts.push('high-angle downward shot, bird\'s eye view');
+    else if (a.includes('side')) parts.push('side-angle shot');
+    else if (a.includes('back')) parts.push('rear shot from behind character');
     else parts.push('eye-level shot');
   }
 ```
@@ -148,7 +139,7 @@ Add to `module.exports` in `framePromptService.js`:
 In `processImageGeneration`, find the `// ── Step 1: Get AI Config ──` comment and add the quad-grid handling before it:
 
 ```js
-  // ── 四宫格模式：先生成4帧提示词，再拼装组合提示词 ──────────────────
+  // ── Quad-grid mode: generate 4 frame prompts first, then assemble the combined prompt ──────────────────
   if (row.frame_type === 'quad_grid' && row.storyboard_id) {
     try {
       const quadPrompt = await buildQuadGridPrompt(db, log, cfg, row.storyboard_id, row.model);
@@ -158,7 +149,7 @@ In `processImageGeneration`, find the `// ── Step 1: Get AI Config ──` c
         row.prompt = quadPrompt;
       }
     } catch (quadErr) {
-      log.warn('[图生] 四宫格提示词生成失败，使用原始提示词', { error: quadErr.message });
+      log.warn('[image-gen] Quad-grid prompt generation failed, using the original prompt', { error: quadErr.message });
     }
   }
 ```
@@ -190,11 +181,11 @@ const quadGridMode = ref(false)
 Find the storyboard config area (the `<div class="sb-config-row">` around line 511) and add this after the last `</label>`, before `</div>`:
 
 ```html
-          <span class="sb-config-divider">｜</span>
+          <span class="sb-config-divider">|</span>
           <label class="sb-config-item">
-            <span class="sb-config-label">四宫格序列图</span>
+            <span class="sb-config-label">Quad-Grid Sequence</span>
             <el-switch v-model="quadGridMode" />
-            <span class="sb-config-hint">生成含4帧的序列参考图</span>
+            <span class="sb-config-hint">Generate a sequence reference image with 4 frames</span>
           </label>
 ```
 

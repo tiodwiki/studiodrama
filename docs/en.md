@@ -27,8 +27,8 @@ This project is built entirely in JavaScript from scratch. Connect your own AI A
 
 <table>
   <tr>
-    <td align="center"><img src="../project-screenshots/武侠.png" alt="Project list" width="480"/><br/><sub>Project list · Export/Import projects</sub></td>
-    <td align="center"><img src="../project-screenshots/武侠分镜.png" alt="Storyboard editor" width="480"/><br/><sub>Storyboard editor · One-click image + video generation</sub></td>
+    <td align="center"><img src="../project-screenshots/wuxia.png" alt="Project list" width="480"/><br/><sub>Project list · Export/Import projects</sub></td>
+    <td align="center"><img src="../project-screenshots/wuxia-storyboard.png" alt="Storyboard editor" width="480"/><br/><sub>Storyboard editor · One-click image + video generation</sub></td>
   </tr>
 </table>
 

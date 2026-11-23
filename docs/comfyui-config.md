@@ -14,4 +14,4 @@ cargo build --release
 
 # The resulting OpenAI API endpoint: http://127.0.0.1:8080/v1/images/generations
 
-Tutorial put together by community member Mr. Ou (@全力以赴) — thanks!
+Tutorial put together by community member Mr. Ou (@quan-li-yi-fu) — thanks!

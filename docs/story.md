@@ -70,7 +70,7 @@ For suggestions, discussion, or collaboration, add me on WeChat:
 
 <img src="../project-screenshots/wx.jpg" alt="WeChat QR code" width="220" />
 <br/>
-<img src="../project-screenshots/微信群.jpg" alt="WeChat community group" width="220"/><br/>
+<img src="../project-screenshots/wechat-group.jpg" alt="WeChat community group" width="220"/><br/>
 
 
 ---

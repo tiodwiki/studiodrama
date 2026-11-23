@@ -551,7 +551,7 @@ Content-Type: application/json
 ### Get/Set Language (prompt language)
 ```
 GET  {baseUrl}/api/v1/settings/language
-PUT  {baseUrl}/api/v1/settings/language   { "language": "zh" | "en" }
+PUT  {baseUrl}/api/v1/settings/language   { "language": "en" }
 ```
 
 ### Get/Set Default Generation Parameters

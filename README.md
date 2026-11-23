@@ -72,14 +72,14 @@ Full history → **[CHANGELOG.md](CHANGELOG.md)**
 ## 📸 Screenshots
 
 <div align="center">
-  <img src="project-screenshots/首页截图.png" alt="Home · project list" width="960"/><br/>
+  <img src="project-screenshots/home-screenshot.png" alt="Home · project list" width="960"/><br/>
   <sub>Home · project cards at a glance, light mode</sub>
 </div>
 
 <br/>
 
 <div align="center">
-  <img src="project-screenshots/画布模式.png" alt="Canvas workflow · storyboard pipeline" width="960"/><br/>
+  <img src="project-screenshots/canvas-mode.png" alt="Canvas workflow · storyboard pipeline" width="960"/><br/>
   <sub>🆕 Canvas mode · storyboard pipeline visualization · edit/generate inside nodes · re-run whole workflow groups</sub>
 </div>
 
@@ -87,15 +87,15 @@ Full history → **[CHANGELOG.md](CHANGELOG.md)**
 
 <table>
   <tr>
-    <td align="center"><img src="project-screenshots/武侠.png" alt="Drama management page" width="480"/><br/><sub>Drama management · episodes + asset library</sub></td>
-    <td align="center"><img src="project-screenshots/武侠分镜.png" alt="Storyboard editor page" width="480"/><br/><sub>Storyboard · one-click image + video generation</sub></td>
+    <td align="center"><img src="project-screenshots/wuxia.png" alt="Drama management page" width="480"/><br/><sub>Drama management · episodes + asset library</sub></td>
+    <td align="center"><img src="project-screenshots/wuxia-storyboard.png" alt="Storyboard editor page" width="480"/><br/><sub>Storyboard · one-click image + video generation</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="project-screenshots/新版本4宫格分镜.png" alt="Character management page" width="480"/><br/><sub>Character generation · AI extracts and generates character portraits</sub></td>
-    <td align="center"><img src="project-screenshots/专业分镜.png" alt="Pro storyboard parameters" width="480"/><br/><sub>Storyboard · pro video parameters (shot size / camera move / lighting / depth of field)</sub></td>
+    <td align="center"><img src="project-screenshots/new-4-grid-storyboard.png" alt="Character management page" width="480"/><br/><sub>Character generation · AI extracts and generates character portraits</sub></td>
+    <td align="center"><img src="project-screenshots/professional-storyboard.png" alt="Pro storyboard parameters" width="480"/><br/><sub>Storyboard · pro video parameters (shot size / camera move / lighting / depth of field)</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="project-screenshots/本剧场景库.png" alt="Scene library for this drama" width="720"/><br/><sub>Scene library · one-click "Add to this episode" to reuse existing scene assets</sub></td>
+    <td align="center" colspan="2"><img src="project-screenshots/drama-scene-library.png" alt="Scene library for this drama" width="720"/><br/><sub>Scene library · one-click "Add to this episode" to reuse existing scene assets</sub></td>
   </tr>
 </table>
 

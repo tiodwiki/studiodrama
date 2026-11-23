@@ -115,7 +115,7 @@ database:
 storage:
   local_path: ./data/storage        # local storage dir for generated images/videos
 
-language: en          # UI and prompt language (zh / en)
+language: en          # UI and prompt language (en only)
 
 style:
   default_style: realistic           # default art style

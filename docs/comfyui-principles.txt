@@ -1,5 +1,5 @@
 
-Contributed by Mr. Ou (@全力以赴)
+Contributed by Mr. Ou (@quan-li-yi-fu)
 
 Auto-Injection: How It Works
 After receiving a request, the proxy loads the matching workflow JSON file and walks all nodes, identifying injection points by node type and title:

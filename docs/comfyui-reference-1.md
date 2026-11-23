@@ -1,5 +1,5 @@
 ```markdown
-Contributed by Mr. Ou (@全力以赴)
+Contributed by Mr. Ou (@quan-li-yi-fu)
 
 # ComfyUI OpenAI API Proxy
 

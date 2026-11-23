@@ -11,14 +11,14 @@ This request covers only **visual style** (affecting character/scene/prop/storyb
 
 ## Goals
 
-1. Users can write a Chinese style description for the current project and have it take effect.
+1. Users can write an English style description for the current project and have it take effect.
 2. The creation and detail pages share the same entry point, with a unified preset list.
 3. Frontend and backend preset values align, so the backend can expand a stored `style` key alone.
 
 ## Non-Goals
 
 - Cross-project style library / local favorites
-- Separate Chinese/English input
+- Separate per-language input
 - New database columns
 - Custom story styles
 
@@ -27,13 +27,12 @@ This request covers only **visual style** (affecting character/scene/prop/storyb
 | Field | Preset selected | Custom selected |
 |------|--------|----------|
 | `dramas.style` | Preset value (e.g. `realistic`) | Fixed short identifier `custom` |
-| `metadata.style_prompt_zh` | Preset Chinese long text | User's Chinese description |
-| `metadata.style_prompt_en` | Preset English long text | **Same** as zh |
+| `metadata.style_prompt_en` | Preset English long text | User's English description |
 
 - Constant: `CUSTOM_STYLE_VALUE = 'custom'` (frontend `styleOptions.js`).
-- Clearing the style: `style` and both prompt fields are all cleared.
+- Clearing the style: `style` and the prompt field are all cleared.
 - The backend does not add `custom` to `generationStylePresets`; the generation pipeline reads `style_prompt_*` first, and the existing logic is enough.
-- Loading a project: if `style === 'custom'`, refill the edit box from `metadata.style_prompt_zh`.
+- Loading a project: if `style === 'custom'`, refill the edit box from `metadata.style_prompt_en`.
 
 ## UI
 
@@ -63,9 +62,9 @@ This request covers only **visual style** (affecting character/scene/prop/storyb
    - Export `CUSTOM_STYLE_VALUE`.
    - `stylePromptMetadataForSave(styleValue, customPrompt?)`:
      - Empty value → empty prompts.
-     - `custom` → zh/en are both `trim(customPrompt)` (empty string if blank).
+     - `custom` → `style_prompt_en` is `trim(customPrompt)` (empty string if blank).
      - Preset match → use the preset prompt / promptEn.
-     - Other non-preset strings (legacy data compatibility) → zh/en are both that string (keep current behavior).
+     - Other non-preset strings (legacy data compatibility) → `style_prompt_en` is that string (keep current behavior).
 
 2. **`frontweb/src/components/StylePickerButton.vue`**
    - Props: `customPrompt` (String).
@@ -104,7 +103,7 @@ Copy the wording from the matching `prompt` / `promptEn` in `styleOptions.js`.
 
 ```
 User picks "Custom" and writes a description
-  → style=custom, style_prompt_zh=en=description
+  → style=custom, style_prompt_en=description
   → PUT outline / create drama metadata
   → Later generation: mergeCfgStyleWithDrama reads style_prompt_*
   → Prompts get the user's description injected as [Style · top priority]

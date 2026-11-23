@@ -25,24 +25,24 @@ Insert at line 45 of the file (before `function buildStoryboardContext`):
 function expandAngleDescription(angle) {
   if (!angle) return null;
   const a = angle.toString().trim().toLowerCase();
-  // 中文 angle 值（来自分镜生成）
-  if (a === '平视' || a === 'eye-level' || a === 'eye level') {
-    return '平视视角（eye-level shot）：水平视角，正常透视，背景与人物同高度展开';
+  // Angle values from storyboard generation
+  if (a === 'eye-level' || a === 'eye level') {
+    return 'Eye-level shot: horizontal view, normal perspective, background unfolds at the same height as the subject';
   }
-  if (a === '仰视' || a === 'low-angle' || a === 'low angle') {
-    return '仰视视角（low-angle shot）：从下往上仰拍，背景呈现天空/天花板/建筑顶部的仰视透视，地平线偏低';
+  if (a === 'low-angle' || a === 'low angle') {
+    return 'Low-angle shot: shot from below looking up, background shows the sky, ceiling, or building tops in upward perspective, horizon sits low';
   }
-  if (a === '俯视' || a === 'high-angle' || a === 'high angle') {
-    return '俯视视角（high-angle shot）：从上往下俯拍，背景呈现地面/场景的鸟瞰俯视透视，地平线偏高';
+  if (a === 'high-angle' || a === 'high angle') {
+    return 'High-angle shot: shot from above looking down, background shows the ground or scene in a bird's-eye downward perspective, horizon sits high';
   }
-  if (a === '侧面' || a === 'side') {
-    return '侧面视角（side angle shot）：从侧面拍摄，背景呈侧向延伸的构图';
+  if (a === 'side') {
+    return 'Side-angle shot: shot from the side, background extends laterally';
   }
-  if (a === '背面' || a === 'back') {
-    return '背面视角（rear/back shot）：从角色背后拍摄，角色背对镜头，背景场景在角色前方延伸展开';
+  if (a === 'back') {
+    return 'Rear/back shot: shot from behind the character, character faces away from the camera, background scene stretches out ahead';
   }
-  // 未匹配到预设值时原样保留
-  return `相机角度：${angle}`;
+  // Keep the original value when no preset matches
+  return `Camera angle: ${angle}`;
 }
 ```
 
@@ -102,15 +102,15 @@ Add before the `processImageGeneration` function:
 
 ```javascript
 /**
- * 四宫格模式：为分镜生成 4 帧提示词，拼成 2×2 grid 格式的单张图生成提示词
+ * Quad-grid mode: generate 4 frame prompts for the storyboard and assemble them into a single 2x2 grid image prompt
  */
 async function buildQuadGridPrompt(db, log, storyboardId, model) {
   let cfg = loadConfig();
-  // 复用 framePromptService 内的辅助函数
+  // Reuse the helper functions in framePromptService
   const sb = framePromptService.loadStoryboard(db, storyboardId);
-  if (!sb) throw new Error('分镜不存在');
+  if (!sb) throw new Error('Storyboard does not exist');
 
-  // 读取 drama style
+  // Read the drama style
   try {
     const epRow = db.prepare(
       'SELECT drama_id FROM episodes WHERE id = (SELECT episode_id FROM storyboards WHERE id = ? AND deleted_at IS NULL) AND deleted_at IS NULL'
@@ -140,7 +140,7 @@ async function buildQuadGridPrompt(db, log, storyboardId, model) {
   const scene = framePromptService.loadScene(db, sb.scene_id);
   const characterNames = framePromptService.loadStoryboardCharacterNames(db, storyboardId);
 
-  log.info('[四宫格] 开始生成4帧提示词', { storyboard_id: storyboardId });
+  log.info('[quad-grid] Generating 4 frame prompts', { storyboard_id: storyboardId });
 
   const [first, key1, key2, last] = await Promise.all([
     framePromptService.generateSingleFrameForQuadGrid(db, log, cfg, sb, scene, characterNames, model, 'first'),
@@ -149,7 +149,7 @@ async function buildQuadGridPrompt(db, log, storyboardId, model) {
     framePromptService.generateSingleFrameForQuadGrid(db, log, cfg, sb, scene, characterNames, model, 'last'),
   ]);
 
-  log.info('[四宫格] 4帧提示词生成完成', { storyboard_id: storyboardId });
+  log.info('[quad-grid] 4 frame prompts generated', { storyboard_id: storyboardId });
 
   const style = cfg?.style?.default_style || '';
   const styleHint = style ? `, art style: ${style}` : '';
@@ -180,7 +180,7 @@ module.exports = {
   loadStoryboardCharacterNames,
   loadScene,
   getFramePrompts: (db, storyboardId) => storyboardService.getFramePrompts(db, storyboardId),
-  // 供 imageService 的四宫格模式调用
+  // Called by imageService's quad-grid mode
   generateSingleFrameForQuadGrid: generateSingleFrame,
 };
 ```
@@ -190,8 +190,8 @@ module.exports = {
 In `processImageGeneration`, find Step 3 (size calculation) before Step 4 (call the image API):
 
 ```javascript
-    // ── Step 4: 调用图生 API ─────────────────────────────────────────
-    log.info('[图生] Step4 调用图生 API →', { id: imageGenId, elapsed: elapsed() });
+    // ── Step 4: Call the image generation API ─────────────────────────────────────────
+    log.info('[image-gen] Step 4: calling image generation API →', { id: imageGenId, elapsed: elapsed() });
     const tApi = Date.now();
     const result = await imageClient.callImageApi(db, log, {
       prompt: row.prompt,
@@ -200,19 +200,19 @@ In `processImageGeneration`, find Step 3 (size calculation) before Step 4 (call 
 Insert the quad-grid prompt override logic before Step 4 starts (note: declare the override variable with `let`, inside the `try` block, after Step 3):
 
 ```javascript
-    // ── Step 3.5: 四宫格模式 — 用 AI 生成的4帧内容替换 prompt ────────
+    // ── Step 3.5: Quad-grid mode — replace the prompt with AI-generated 4-frame content ────────
     let finalPrompt = row.prompt;
     if (row.frame_type === 'quad_grid' && row.storyboard_id) {
-      log.info('[图生] Step3.5 四宫格模式，生成组合提示词', { id: imageGenId });
+      log.info('[image-gen] Step 3.5 quad-grid mode, generating combined prompt', { id: imageGenId });
       try {
         finalPrompt = await buildQuadGridPrompt(db, log, row.storyboard_id, row.model);
-        log.info('[图生] Step3.5 四宫格提示词生成完成', {
+        log.info('[image-gen] Step 3.5 quad-grid prompt generated', {
           id: imageGenId,
           prompt_preview: finalPrompt.slice(0, 120),
         });
       } catch (qErr) {
-        log.warn('[图生] Step3.5 四宫格提示词生成失败，回退到原始 prompt', { error: qErr.message });
-        // 回退到原始 prompt，不中断流程
+        log.warn('[image-gen] Step 3.5 quad-grid prompt generation failed, falling back to the original prompt', { error: qErr.message });
+        // Fall back to the original prompt without interrupting the flow
       }
     }
 ```
@@ -252,11 +252,11 @@ const quadGridMode = ref(false)
 Find the `sb-config-row` area (around lines 511–523) and add this after the last `<label>` config item, before the closing `</div>`:
 
 ```html
-          <span class="sb-config-divider">｜</span>
+          <span class="sb-config-divider">|</span>
           <label class="sb-config-item">
-            <span class="sb-config-label">四宫格序列图</span>
+            <span class="sb-config-label">Quad-Grid Sequence</span>
             <el-switch v-model="quadGridMode" />
-            <span class="sb-config-hint">开启后生成含4帧画面的序列参考图</span>
+            <span class="sb-config-hint">Generates a sequence reference image containing 4 frames when enabled</span>
           </label>
 ```
 

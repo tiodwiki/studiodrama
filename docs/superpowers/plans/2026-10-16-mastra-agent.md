@@ -87,7 +87,7 @@ export function validateChatBody(db, body)
 // model.mjs
 export function resolveTextModel(db)
 // { ok: true, model: { id, url, apiKey, api: 'chat' } }
-// | { ok: false, error: '请先在 AI 配置里添加文本模型' | '文本模型的 base_url 或模型名为空' }
+// | { ok: false, error: 'Please add a text model in the AI settings first' | 'The text model base_url or model name is empty' }
 
 // skills.mjs
 export function listSkillDirectories({ builtinDir, userSkillsDir, log, validate })
@@ -131,7 +131,7 @@ export async function getHistory(dramaId)
 serviceUnavailable(res, message) // 503 SERVICE_UNAVAILABLE
 
 // routes/agent.js
-createAgentHandlers(db, log, runtime) // runtime 默认 { isAgentReady, streamChat, resumeApproval, getHistory }
+createAgentHandlers(db, log, runtime) // runtime defaults to { isAgentReady, streamChat, resumeApproval, getHistory }
 ```
 
 When `runtime` is omitted, it reads the exports of `index.mjs`. Tests pass a fake `runtime`.
@@ -190,7 +190,7 @@ git commit -m "chore: upgrade Electron to 44 for Mastra"
 
 **Interfaces:**
 - Consumes: none
-- Produces: `dramaThreadId`、`resolveEpisode`、`assertOwned`、`validateChatBody`、`createAgentTestDb`、`seedTwoDramas`
+- Produces: `dramaThreadId`, `resolveEpisode`, `assertOwned`, `validateChatBody`, `createAgentTestDb`, `seedTwoDramas`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -243,7 +243,7 @@ git commit -m "feat: resolve the current drama for agent tools"
 
 **Interfaces:**
 - Consumes: none
-- Produces: `resolveTextModel`、`listSkillDirectories`
+- Produces: `resolveTextModel`, `listSkillDirectories`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -288,8 +288,8 @@ git commit -m "feat: resolve the agent text model and skill folders"
 - Test: `backend-node/test/agent-tools.test.js`
 
 **Interfaces:**
-- Consumes: `resolveEpisode`、`seedTwoDramas`
-- Produces: `executeGetCurrentProject`、`executeSaveEpisodeScript`
+- Consumes: `resolveEpisode`, `seedTwoDramas`
+- Produces: `executeGetCurrentProject`, `executeSaveEpisodeScript`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -342,7 +342,7 @@ git commit -m "feat: let the agent read a drama and save one script"
 
 **Interfaces:**
 - Consumes: the modules containing `assertOwned` and `executeSaveEpisodeScript`
-- Produces: `executeUpdateCharacter`、`executeUpdateScene`、`executeUpdateStoryboard`
+- Produces: `executeUpdateCharacter`, `executeUpdateScene`, `executeUpdateStoryboard`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -393,7 +393,7 @@ git commit -m "feat: let the agent edit characters, scenes, and shots"
 
 **Interfaces:**
 - Consumes: Task 5's execute functions
-- Produces: `executeGenerateStory`、`executeGenerateCharacters`、`executeGenerateScenes`、`executeGenerateStoryboards`、`executeGenerateImage`、`executeGetTask`
+- Produces: `executeGenerateStory`, `executeGenerateCharacters`, `executeGenerateScenes`, `executeGenerateStoryboards`, `executeGenerateImage`, `executeGetTask`
 
 Dependency object method names:
 
@@ -459,7 +459,7 @@ git commit -m "feat: let the agent start generation and image tasks"
 
 **Interfaces:**
 - Consumes: `assertOwned`
-- Produces: `executeDeleteItem`、`deleteItemSpec`、`guardDeleteApproval(db, dramaId, args)`、`toAgentSseEvent`
+- Produces: `executeDeleteItem`, `deleteItemSpec`, `guardDeleteApproval(db, dramaId, args)`, `toAgentSseEvent`
 
 `guardDeleteApproval` returns `{ action: 'decline', error }` or `{ action: 'ask', type, id, label }`.
 
@@ -471,7 +471,7 @@ git commit -m "feat: let the agent start generation and image tasks"
 - `guardDeleteApproval(db, dramaA, { type: 'character', id: characterA }).action === 'ask'`, with `label` as character A's name
 - `executeDeleteItem(db, log, dramaA, { type: 'character', id: characterB }).ok === false`, and the row remains
 - After `executeDeleteItem` deletes `characterA`, that row's `deleted_at` is non-empty
-- `toAgentSseEvent({ type: 'text-delta', textDelta: '你' })` yields `{ type: 'text-delta', text: '你' }`
+- `toAgentSseEvent({ type: 'text-delta', textDelta: 'you' })` yields `{ type: 'text-delta', text: 'you' }`
 - `toAgentSseEvent({ type: 'unknown' }) === null`
 
 Both `textDelta` and `payload.text` must map to `text`. The `result.summary` in a tool result chunk maps to the event's `summary`.
@@ -516,7 +516,7 @@ git commit -m "feat: require approval before the agent deletes"
 
 **Interfaces:**
 - Consumes: all exports from Tasks 2–7
-- Produces: `initAgent`、`isAgentReady`、`streamChat`、`resumeApproval`、`getHistory`、`createAgentHandlers`、`serviceUnavailable`
+- Produces: `initAgent`, `isAgentReady`, `streamChat`, `resumeApproval`, `getHistory`, `createAgentHandlers`, `serviceUnavailable`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -595,11 +595,11 @@ git commit -m "feat: stream the drama agent from the existing API"
 
 **Interfaces:**
 - Consumes: Task 8's four endpoints and SSE events
-- Produces: `parseSseBlock`、`useAgentContextStore`、`AgentDrawer`
+- Produces: `parseSseBlock`, `useAgentContextStore`, `AgentDrawer`
 
 - [ ] **Step 1: Write failing tests**
 
-`parseSseBlock('data: {"type":"text-delta","text":"你"}')` returns that object. Empty lines return null. Malformed JSON like `data: {` returns null without throwing. All six `type` values (including `done` and `error`) are returned unchanged.
+`parseSseBlock('data: {"type":"text-delta","text":"you"}')` returns that object. Empty lines return null. Malformed JSON like `data: {` returns null without throwing. All six `type` values (including `done` and `error`) are returned unchanged.
 
 - [ ] **Step 2: Run the tests to confirm failure**
 

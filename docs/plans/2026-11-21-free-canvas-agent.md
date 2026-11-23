@@ -64,7 +64,7 @@ describe('free canvas store', () => {
   it('creates a blank canvas and rejects a stale revision', () => {
     const { createCanvas, getCanvas, saveDocument } = require('../src/services/freeCanvas/store');
     const db = openDb();
-    const created = createCanvas(db, '未命名画布');
+    const created = createCanvas(db, 'Untitled canvas');
     assert.equal(created.revision, 1);
     assert.equal(created.aspect_ratio, '9:16');
     assert.deepEqual(created.document.nodes, []);
@@ -94,7 +94,7 @@ Expected: FAIL — the `store` module or migration file is missing.
 ```sql
 CREATE TABLE IF NOT EXISTS free_canvases (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL DEFAULT '未命名画布',
+  title TEXT NOT NULL DEFAULT 'Untitled canvas',
   revision INTEGER NOT NULL DEFAULT 1,
   aspect_ratio TEXT NOT NULL DEFAULT '9:16',
   materialized_drama_id INTEGER,
@@ -130,7 +130,7 @@ function createCanvas(db, title) {
   const info = db.prepare(
     `INSERT INTO free_canvases (title, revision, aspect_ratio, document, created_at, updated_at)
      VALUES (?, 1, '9:16', ?, ?, ?)`
-  ).run(title || '未命名画布', JSON.stringify(emptyDocument()), now, now);
+  ).run(title || 'Untitled canvas', JSON.stringify(emptyDocument()), now, now);
   return getCanvas(db, info.lastInsertRowid);
 }
 
@@ -152,7 +152,7 @@ function saveDocument(db, id, revision, document) {
   ).run(JSON.stringify(document), now, Number(id), Number(revision));
   if (result.changes !== 1) {
     const current = getCanvas(db, id);
-    return { ok: false, error: '画布已被更新', revision: current ? current.revision : null };
+    return { ok: false, error: 'Canvas has been updated', revision: current ? current.revision : null };
   }
   return { ok: true, canvas: getCanvas(db, id) };
 }
@@ -178,7 +178,7 @@ function saveColumns(db, id, revision, columns) {
   ).run(...params);
   if (result.changes !== 1) {
     const current = getCanvas(db, id);
-    return { ok: false, error: '画布已被更新', revision: current ? current.revision : null };
+    return { ok: false, error: 'Canvas has been updated', revision: current ? current.revision : null };
   }
   return { ok: true, canvas: getCanvas(db, id) };
 }
@@ -218,18 +218,18 @@ describe('free canvas document', () => {
   it('rejects a server field, a cycle, and a second storyboard image edge', () => {
     const id = doc.createIdFactory();
     let graph = doc.emptyGraph();
-    const script = doc.createNode(graph, { type: 'script', data: { title: '甲' } }, id);
+    const script = doc.createNode(graph, { type: 'script', data: { title: 'A' } }, id);
     graph = script.graph;
-    const image = doc.createNode(graph, { type: 'image', data: { prompt: '图', image_url: 'secret' } }, id);
+    const image = doc.createNode(graph, { type: 'image', data: { prompt: 'Image', image_url: 'secret' } }, id);
     assert.equal(image.ok, false);
-    assert.match(image.error, /不能改/);
+    assert.match(image.error, /cannot be modified/);
 
     const story = doc.createNode(graph, { type: 'storyboard', data: { duration: 4 } }, id);
     assert.equal(story.ok, false);
 
-    const board = doc.createNode(graph, { type: 'storyboard', data: { shot_number: 1, action: '走' } }, id);
+    const board = doc.createNode(graph, { type: 'storyboard', data: { shot_number: 1, action: 'Walk' } }, id);
     graph = board.graph;
-    const pic = doc.createNode(graph, { type: 'image', data: { prompt: '街' } }, id);
+    const pic = doc.createNode(graph, { type: 'image', data: { prompt: 'Street' } }, id);
     graph = pic.graph;
     const linked = doc.addEdge(graph, { source: script.node.id, target: board.node.id, relation: 'prompt_for' }, id);
     graph = linked.graph;
@@ -239,7 +239,7 @@ describe('free canvas document', () => {
     assert.equal(again.ok, false);
     const self = doc.addEdge(graph, { source: board.node.id, target: board.node.id, relation: 'prompt_for' }, id);
     assert.equal(self.ok, false);
-    assert.equal(self.error, '连线会成环');
+    assert.equal(self.error, 'Connection would create a cycle');
     assert.equal(doc.reaches({ edges: [{ source: 'b', target: 'a' }] }, 'b', 'a'), true);
   });
 });
@@ -305,7 +305,7 @@ function defaults(type) {
   if (type === 'storyboard') return { shot_number: 1, action: '', dialogue: '', prompt: '', duration: 5 };
   if (type === 'script') return { title: '', premise: '', text: '' };
   if (type === 'audio') return { text: '', voice_id: '' };
-  if (type === 'group') return { title: '编组' };
+  if (type === 'group') return { title: 'Group' };
   const data = {};
   for (const key of WRITABLE[type]) data[key] = '';
   return data;
@@ -313,10 +313,10 @@ function defaults(type) {
 function checkPatch(type, data) {
   const allowed = new Set(WRITABLE[type]);
   for (const key of Object.keys(data || {})) {
-    if (!allowed.has(key)) return `不能改 ${key}`;
-    if (LIMITS[key] && String(data[key] || '').length > LIMITS[key]) return `${key} 超过 ${LIMITS[key]} 字`;
+    if (!allowed.has(key)) return `Cannot modify ${key}`;
+    if (LIMITS[key] && String(data[key] || '').length > LIMITS[key]) return `${key} exceeds ${LIMITS[key]} characters`;
   }
-  if (data && data.duration !== undefined && !DURATIONS.has(Number(data.duration))) return '时长只允许 3、5、8、10 秒';
+  if (data && data.duration !== undefined && !DURATIONS.has(Number(data.duration))) return 'Duration must be 3, 5, 8, or 10 seconds';
   return '';
 }
 function reaches(graph, from, target) {
@@ -332,7 +332,7 @@ function reaches(graph, from, target) {
   return false;
 }
 function createNode(graph, input, idFactory) {
-  if (!TYPES.includes(input.type)) return fail('不认识的节点类型');
+  if (!TYPES.includes(input.type)) return fail('Unknown node type');
   const reason = checkPatch(input.type, input.data || {});
   if (reason) return fail(reason);
   const next = clone(graph);
@@ -351,21 +351,21 @@ function createNode(graph, input, idFactory) {
 function addEdge(graph, input, idFactory) {
   const source = findNode(graph, input.source);
   const target = findNode(graph, input.target);
-  if (!source || !target) return fail('连线两端不存在');
-  if (input.source === input.target || reaches(graph, input.target, input.source)) return fail('连线会成环');
+  if (!source || !target) return fail('Connection endpoints do not exist');
+  if (input.source === input.target || reaches(graph, input.target, input.source)) return fail('Connection would create a cycle');
   const key = `${source.type}|${input.relation}|${target.type}`;
-  if (!PAIRS.has(key)) return fail('这种连线不允许');
+  if (!PAIRS.has(key)) return fail('This connection is not allowed');
   if (input.relation === 'prompt_for' && source.type === 'storyboard' && target.type === 'image') {
     const exists = graph.edges.some((edge) => edge.relation === 'prompt_for' && edge.target === target.id && findNode(graph, edge.source)?.type === 'storyboard');
-    if (exists) return fail('一张图片只能有一条来自分镜的提示词连线');
+    if (exists) return fail('An image can have only one prompt connection from a storyboard');
   }
   if (input.relation === 'prompt_for' && source.type === 'script' && target.type === 'storyboard') {
     const exists = graph.edges.some((edge) => edge.target === target.id && findNode(graph, edge.source)?.type === 'script');
-    if (exists) return fail('一个分镜只能连一个剧本');
+    if (exists) return fail('A storyboard can connect to only one script');
   }
   if (input.relation === 'media_input_for' && target.type === 'video' && source.type === 'image') {
     const exists = graph.edges.some((edge) => edge.relation === 'media_input_for' && edge.target === target.id && findNode(graph, edge.source)?.type === 'image');
-    if (exists) return fail('一条视频只能有一张上游图片');
+    if (exists) return fail('A video can have only one upstream image');
   }
   const next = clone(graph);
   const edge = { id: idFactory('edge'), source: input.source, target: input.target, relation: input.relation };
@@ -415,8 +415,8 @@ describe('free canvas commands', () => {
     const ok = applyCommand(emptyGraph(), {
       name: 'apply_ops',
       ops: [
-        { op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } },
-        { op: 'create_node', temp_id: 'b', type: 'storyboard', data: { shot_number: 1, action: '推门' } },
+        { op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } },
+        { op: 'create_node', temp_id: 'b', type: 'storyboard', data: { shot_number: 1, action: 'Pushing the door open' } },
         { op: 'create_node', temp_id: 'i', type: 'image', data: { prompt: '' } },
         { op: 'create_edge', source: 's', target: 'b', relation: 'prompt_for' },
         { op: 'create_edge', source: 'b', target: 'i', relation: 'prompt_for' },
@@ -430,7 +430,7 @@ describe('free canvas commands', () => {
     const bad = applyCommand(emptyGraph(), {
       name: 'apply_ops',
       ops: [
-        { op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } },
+        { op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } },
         { op: 'create_edge', source: 's', target: 'missing', relation: 'prompt_for' },
       ],
     }, ids);
@@ -516,7 +516,7 @@ describe('free canvas layout', () => {
     const result = applyCommand(emptyGraph(), {
       name: 'apply_ops',
       ops: [
-        { op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } },
+        { op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } },
         { op: 'create_node', temp_id: 'b', type: 'storyboard', data: { shot_number: 1 } },
         { op: 'create_edge', source: 's', target: 'b', relation: 'prompt_for' },
         { op: 'layout_nodes' },
@@ -539,7 +539,7 @@ Expected: FAIL — `position` is `null` or the command doesn't recognize `layout
 
 **Step 3: Write minimal implementation**
 
-`layout.js`：
+`layout.js`:
 
 ```js
 const X = { script: 80, storyboard: 400, image: 720, video: 1040, audio: 1040, compose: 1360 };
@@ -616,16 +616,16 @@ Expected: FAIL
 
 `freeCanvas.js` exports `routes(db, log)` with methods: `list`, `create`, `get`, `command`.
 
-`command`：
+`command`:
 
 ```js
 const canvas = getCanvas(db, req.params.id);
-if (!canvas) return response.notFound(res, '画布不存在');
+if (!canvas) return response.notFound(res, 'Canvas does not exist');
 if (req.body.name === 'get_canvas' || req.body.name === 'get_node') {
   return response.success(res, summarize(canvas, req.body));
 }
 if (Number(req.body.revision) !== canvas.revision) {
-  return response.badRequest(res, '画布已被更新');
+  return response.badRequest(res, 'Canvas has been updated');
 }
 const applied = applyCommand(canvas.document, req.body, createIdFactory());
 if (!applied.ok) return response.badRequest(res, applied.error);
@@ -728,7 +728,7 @@ test('applies a receipt and ignores assistant prose', () => {
     graph: { nodes: [{ id: 'script_1', type: 'script' }], edges: [] },
   })
   assert.equal(next.nodes[0].id, 'script_1')
-  assert.equal(assistantTextChangesGraph('已经建好剧本节点'), false)
+  assert.equal(assistantTextChangesGraph('Script node already created'), false)
 })
 
 test('one canvas has a single confirm card', () => {
@@ -820,8 +820,8 @@ There is no ready facility to render Vue inside `node --test`. Don't introduce a
 Add to `router/index.js`:
 
 ```js
-{ path: '/studio', name: 'studio-list', component: () => import('@/views/StudioList.vue'), meta: { title: '自由画布' } },
-{ path: '/studio/:id', name: 'studio', component: () => import('@/views/StudioCanvas.vue'), meta: { title: '自由画布' } },
+{ path: '/studio', name: 'studio-list', component: () => import('@/views/StudioList.vue'), meta: { title: 'Free Canvas' } },
+{ path: '/studio/:id', name: 'studio', component: () => import('@/views/StudioCanvas.vue'), meta: { title: 'Free Canvas' } },
 ```
 
 In `FilmList.vue`'s quick start, add a "Free Canvas" button with `@click="$router.push('/studio')"`. Don't restore the commented-out "Free Creation".
@@ -869,10 +869,10 @@ const { promptForImage, promptForVideo, spokenText } = require('../src/services/
 
 const graph = {
   nodes: [
-    { id: 'style_2', type: 'style', data: { text: '水墨' } },
-    { id: 'style_1', type: 'style', data: { text: '夜戏' } },
-    { id: 'c', type: 'character', data: { name: '阿兰', prompt: '短发' } },
-    { id: 'b', type: 'storyboard', data: { prompt: '推门', duration: 5, dialogue: '谁' } },
+    { id: 'style_2', type: 'style', data: { text: 'Ink wash' } },
+    { id: 'style_1', type: 'style', data: { text: 'Night scene' } },
+    { id: 'c', type: 'character', data: { name: 'Alan', prompt: 'Short hair' } },
+    { id: 'b', type: 'storyboard', data: { prompt: 'Pushing the door open', duration: 5, dialogue: 'Who is it?' } },
     { id: 'i', type: 'image', data: { prompt: '' } },
     { id: 'v', type: 'video', data: {} },
     { id: 'a', type: 'audio', data: { text: '' } },
@@ -890,13 +890,13 @@ const graph = {
 describe('free canvas prompts', () => {
   it('joins the storyboard, character, and styles sorted by id', () => {
     const text = promptForImage(graph, 'i');
-    assert.match(text, /推门/);
-    assert.match(text, /阿兰/);
-    assert.match(text, /短发/);
-    assert.ok(text.indexOf('夜戏') < text.indexOf('水墨'));
+    assert.match(text, /Pushing the door open/);
+    assert.match(text, /Alan/);
+    assert.match(text, /Short hair/);
+    assert.ok(text.indexOf('Night scene') < text.indexOf('Ink wash'));
     assert.equal(promptForVideo(graph, 'v').duration, 5);
-    assert.match(promptForVideo(graph, 'v').prompt, /夜戏/);
-    assert.equal(spokenText(graph, 'a'), '谁');
+    assert.match(promptForVideo(graph, 'v').prompt, /Night scene/);
+    assert.equal(spokenText(graph, 'a'), 'Who is it?');
   });
 });
 ```
@@ -949,7 +949,7 @@ Inject `completeText`. Cases:
 - Returning 31 items fails and the node count is unchanged.
 - When `completeText` throws, the node count is unchanged.
 
-`runNode(graph, { node_ids, action, instruction }, deps)`。
+`runNode(graph, { node_ids, action, instruction }, deps)`.
 
 **Step 2: Run test to verify it fails**
 
@@ -1040,7 +1040,7 @@ git commit -m "feat: confirm paid free canvas runs before calling providers"
 - Modify: `backend-node/src/routes/videos.js` (extract the create body into `videoService.createGeneration(db, log, body)`; the route calls it instead)
 - Modify: `backend-node/src/services/videoService.js`
 - Modify: `backend-node/src/routes/freeCanvas.js`
-- Modify: `backend-node/src/routes/index.js`（`POST /free-canvases/:id/confirm-run`）
+- Modify: `backend-node/src/routes/index.js`(`POST /free-canvases/:id/confirm-run`)
 - Test: `backend-node/test/freeCanvas-run-route.test.js`
 
 **Step 1: Write the failing test**
