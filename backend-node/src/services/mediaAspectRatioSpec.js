@@ -2,12 +2,12 @@
  * Official aspect-ratio parameters and normalization for media generation (images + video)
  *
  * ┌──────────────────────────────────────────────────────────────────────────┐
- * │ Google Gemini image generateContent（generationConfig）                     │
+ * │ Google Gemini image generateContent(generationConfig)                     │
  * │   Official field: aspectRatio (camelCase, string enum)                             │
  * │   Enum: GEMINI_IMAGE_ASPECT_RATIOS                                         │
  * │   Docs: https://ai.google.dev/gemini-api/docs/image-generation             │
  * ├──────────────────────────────────────────────────────────────────────────┤
- * │ Google Gemini video Veo predictLongRunning（parameters）                    │
+ * │ Google Gemini video Veo predictLongRunning(parameters)                    │
  * │   Official field: aspectRatio (camelCase)                                        │
  * │   Docs: match the Veo model version in use                                          │
  * ├──────────────────────────────────────────────────────────────────────────┤

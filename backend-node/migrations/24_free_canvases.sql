@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS free_canvases (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL DEFAULT '未命名画布',
+  title TEXT NOT NULL DEFAULT 'Untitled Canvas',
   revision INTEGER NOT NULL DEFAULT 1,
   aspect_ratio TEXT NOT NULL DEFAULT '9:16',
   materialized_drama_id INTEGER,

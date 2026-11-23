@@ -13,7 +13,7 @@ function normalize(s) {
 describe('#28 promptI18n.js default prompts literally match the runtime prompts', () => {
   it('character_extraction: item 3 in the default body literally matches the runtime default section', () => {
     const defaultBody = promptI18n.getDefaultPromptBody('character_extraction');
-    const runtime = promptI18n.getCharacterExtractionPrompt({ app: { language: 'zh' } });
+    const runtime = promptI18n.getCharacterExtractionPrompt({ app: { language: 'en' } });
     // Extract item "3. Main characters..."
     const m1 = defaultBody.match(/3\.[^]*?(?=\n\n|$)/);
     const m2 = runtime.match(/3\.[^]*?(?=\n-|Output Format|$)/s);
@@ -24,18 +24,17 @@ describe('#28 promptI18n.js default prompts literally match the runtime prompts'
 
   it('character_extraction: "supporting characters can be simplified" reads the same in default and runtime', () => {
     const defaultBody = promptI18n.getDefaultPromptBody('character_extraction');
-    const runtime = promptI18n.getCharacterExtractionPrompt({ app: { language: 'zh' } });
+    const runtime = promptI18n.getCharacterExtractionPrompt({ app: { language: 'en' } });
     assert.match(defaultBody, /supporting characters can be simplified/);
     assert.match(runtime, /supporting characters can be simplified/);
-    // Exact wording of item 3 (the distinction between the two Chinese
-    // phrasings has no English equivalent, so the exact sentence is asserted instead).
+    // Exact wording of item 3 (English-only prompts; the exact sentence is asserted).
     assert.match(defaultBody, /3\. Main characters need detailed appearance; supporting characters can be simplified/);
     assert.match(runtime, /3\. Main characters need detailed appearance; supporting characters can be simplified/);
   });
 
   it('prop_extraction: item 3 in the default literally matches the runtime (only / never)', () => {
     const defaultBody = promptI18n.getDefaultPromptBody('prop_extraction');
-    const runtime = promptI18n.getPropExtractionPrompt({ app: { language: 'zh' } });
+    const runtime = promptI18n.getPropExtractionPrompt({ app: { language: 'en' } });
     // item 3 in the default
     const m1 = defaultBody.match(/3\.[^]*?(?=\n4\.|$)/s);
     const m2 = runtime.match(/3\.[^]*?(?=\n4\.|$)/s);
@@ -46,7 +45,7 @@ describe('#28 promptI18n.js default prompts literally match the runtime prompts'
 
   it('prop_extraction: item 3 uses "**only**" and "**never**" in both default and runtime', () => {
     const defaultBody = promptI18n.getDefaultPromptBody('prop_extraction');
-    const runtime = promptI18n.getPropExtractionPrompt({ app: { language: 'zh' } });
+    const runtime = promptI18n.getPropExtractionPrompt({ app: { language: 'en' } });
     // item 3 should use "**only**" and "**never**"
     const line3Default = defaultBody.split('\n').find((l) => l.startsWith('3.')) || '';
     const line3Runtime = runtime.split('\n').find((l) => l.startsWith('3.')) || '';

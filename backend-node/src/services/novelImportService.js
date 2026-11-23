@@ -12,13 +12,10 @@ const { safeParseAIJSON } = require('../utils/safeJson');
 function detectChaptersByRules(text) {
   const lines = text.split(/\r?\n/);
   const chapterPatterns = [
-    /^第[零一二三四五六七八九十百千\d]+章/,
-    /^第[零一二三四五六七八九十百千\d]+节/,
     /^Chapter\s+\d+/i,
     /^CHAPTER\s+\d+/,
-    /^\d+[\.、]\s*.{2,20}$/,
-    /^【.{1,30}】$/,
-    /^「.{1,30}」$/,
+    /^\d+[.)]\s*.{2,20}$/,
+    /^\[.{1,30}\]$/,
   ];
   const chapters = [];
   let currentStart = 0;

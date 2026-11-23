@@ -16,7 +16,6 @@ for (const value of EXTRA) {
   test(`resolves ${value}`, () => {
     const p = resolveStylePreset(value);
     assert.ok(p, `missing preset ${value}`);
-    assert.ok(p.zh.length > 10);
     assert.ok(p.en.length > 10);
   });
 }

@@ -7,11 +7,7 @@ const { safeParseAIJSON, extractFirstArray } = require('../utils/safeJson');
 
 function normalizeLanguage(language) {
   const lang = (language || '').toString().trim().toLowerCase();
-  return lang === 'zh' || lang === 'en' ? lang : '';
-}
-
-function hasChinese(text) {
-  return /[\u4e00-\u9fff]/.test(text || '');
+  return lang === 'en' ? lang : '';
 }
 
 function withLanguage(cfg, language) {
@@ -22,23 +18,10 @@ function withLanguage(cfg, language) {
   };
 }
 
-async function translatePromptToChinese(db, log, model, prompt) {
-  const userPrompt =
-    'Translate the following scene image prompt into English, keeping style words and ratios (e.g. realistic, 16:9) as-is; return only the translated English prompt, no explanation:\n' +
-    prompt;
-  const text = await aiClient.generateText(db, log, 'text', userPrompt, '', {
-    scene_key: 'scene_extraction',
-    model: model || undefined,
-    temperature: 0.2,
-    max_tokens: 400,
-  });
-  return (text || '').toString().trim();
-}
-
 async function extractBackgroundsFromScript(db, cfg, log, scriptContent, dramaId, model, style) {
   if (!scriptContent || !scriptContent.trim()) return [];
   const systemPrompt = promptI18n.getSceneExtractionPrompt(cfg, style);
-  const prompt = (promptI18n.getLanguage(cfg) === 'en' ? '[Script Content]\n' : '[Script Content]\n') + scriptContent;
+  const prompt = '[Script Content]\n' + scriptContent;
   console.log('systemPrompt', systemPrompt);
   console.log('prompt', prompt);
   const text = await aiClient.generateText(db, log, 'text', prompt, systemPrompt, { scene_key: 'scene_extraction', model: model || undefined, temperature: 0.7 });
@@ -84,7 +67,6 @@ async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, mode
     if (paramStyle) {
       next.style = {
         ...next.style,
-        default_style_zh: paramStyle,
         default_style_en: paramStyle,
         default_style: paramStyle,
       };
@@ -97,10 +79,7 @@ async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, mode
 
   const requestedLanguage = normalizeLanguage(language);
   const configuredLanguage = normalizeLanguage(promptI18n.getLanguage(effectiveCfg));
-  let effectiveLanguage = requestedLanguage || configuredLanguage;
-  if (!requestedLanguage && effectiveLanguage === 'en' && hasChinese(scriptContent)) {
-    effectiveLanguage = 'zh';
-  }
+  const effectiveLanguage = requestedLanguage || configuredLanguage || 'en';
   const cfgForPrompt = withLanguage(effectiveCfg, effectiveLanguage);
   let backgroundsInfo;
   try {
@@ -117,23 +96,6 @@ async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, mode
     log.error('Background extraction AI failed', { error: err.message, task_id: taskID });
     taskService.updateTaskStatus(db, taskID, 'failed', 0, 'AI scene extraction failed: ' + err.message);
     return;
-  }
-  if (effectiveLanguage === 'zh') {
-    const translated = await Promise.all(
-      (backgroundsInfo || []).map(async (bg) => {
-        const original = (bg.prompt || '').toString().trim();
-        if (!original || hasChinese(original)) return bg;
-        try {
-          const translatedPrompt = await translatePromptToChinese(db, log, model, original);
-          if (!translatedPrompt) return bg;
-          return { ...bg, prompt: translatedPrompt };
-        } catch (err) {
-          log.warn('Background prompt translate failed', { error: err.message, task_id: taskID });
-          return bg;
-        }
-      })
-    );
-    backgroundsInfo = translated;
   }
   sceneService.deleteScenesByEpisodeId(db, log, episodeId);
   const scenes = [];

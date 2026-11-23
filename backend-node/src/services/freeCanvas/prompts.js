@@ -59,7 +59,7 @@ function assemble(graph, node) {
     if (nonEmpty(source.data?.prompt)) pieces.push(source.data.prompt);
   }
   for (const style of collectStyles(graph, node.id)) pieces.push(style.data.text);
-  return pieces.join('，');
+  return pieces.join(', ');
 }
 
 function promptForImage(graph, nodeId) {
@@ -105,7 +105,7 @@ function withStyles(base, styles) {
     seen.add(style.id);
     if (nonEmpty(style.data?.text)) pieces.push(style.data.text);
   }
-  return pieces.join('，');
+  return pieces.join(', ');
 }
 
 function promptForVideo(graph, nodeId) {

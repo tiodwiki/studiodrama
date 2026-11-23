@@ -13,12 +13,12 @@ function getLanguage(cfg) {
 function updateLanguage(cfg, log) {
   return (req, res) => {
     const lang = req.body?.language;
-    if (lang !== 'zh' && lang !== 'en') {
-      return response.badRequest(res, 'Invalid language parameter, only zh or en is supported');
+    if (lang !== 'en') {
+      return response.badRequest(res, 'Invalid language parameter, only en is supported');
     }
     const out = settingsService.updateLanguage(cfg, log, lang);
     if (!out.ok) return response.badRequest(res, out.error);
-    const message = lang === 'en' ? 'Language switched to English' : 'Language switched to Chinese';
+    const message = 'Language switched to English';
     response.success(res, { message, language: lang });
   };
 }

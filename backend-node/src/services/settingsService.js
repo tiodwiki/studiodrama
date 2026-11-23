@@ -20,12 +20,12 @@ function setConfigPath(cfg) {
 }
 
 function getLanguage(cfg) {
-  return cfg?.app?.language || 'zh';
+  return cfg?.app?.language || 'en';
 }
 
 function updateLanguage(cfg, log, language) {
-  if (language !== 'zh' && language !== 'en') {
-    return { ok: false, error: 'Only zh or en is supported' };
+  if (language !== 'en') {
+    return { ok: false, error: 'Only en is supported' };
   }
   if (!cfg.app) cfg.app = {};
   cfg.app.language = language;

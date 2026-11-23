@@ -144,7 +144,7 @@ database:
 storage:
   local_path: ./data/storage      # Local storage root for images/videos
 
-language: zh                      # Prompt language (zh / en)
+language: en                      # Prompt language (en only)
 
 style:
   default_style: realistic         # Default drawing style
@@ -162,11 +162,11 @@ style:
 
 | File | Description |
 |------|------|
-| `使用说明.txt` | After importing, replace the `api_key` in **every** service with your own |
+| `usage-instructions.txt` | After importing, replace the `api_key` in **every** service with your own |
 | `302ai-302.json` | 302.AI example |
-| `云雾ai.json` | Yunwu AI example |
-| `向量.json` | Vector example |
-| `飞儿api-ffir.cn.json` | Fei'er API example |
+| `yunwu-ai.json` | Yunwu AI example |
+| `vector.json` | Vector example |
+| `feier-api-ffir.cn.json` | Fei'er API example |
 
 **Screenshots (complementing the JSON):**
 
@@ -371,7 +371,7 @@ Uses better-sqlite3 (synchronous API); the database is a single SQLite file.
 
 ### Prompt internationalization
 
-`promptI18n.js` manages all prompt templates, with Chinese (zh) and English (en) sets, switched via the `language` field in `config.yaml`.
+`promptI18n.js` manages all prompt templates in English only; the `language` field in `config.yaml` is `en`.
 
 ---
 
@@ -391,7 +391,7 @@ If you use "Video → Vendor **Jimeng AI API (self-hosted Jimeng free API)**":
 2. In this system's AI Config, enter the **Base URL** (e.g. `http://127.0.0.1:8000`) and put the Jimeng **Session** in **API Key** (separate multiple sessions with English commas).
 3. The backend requests the other service's `POST /v1/videos/generations` (the path is overridable with the **Endpoint** config). For Seedance multi-image scenes, the storyboard needs reference images; the response is synchronous `data[0].url`, so no polling is needed.
 
-For a field-by-field comparison, see [`platform-relay-configs/调用本地反向代理即梦freeapi的配置.png`](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/platform-relay-configs/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png) in the repo. That path is an **OpenAI-compatible local Jimeng proxy (video-first)** — it is not the same protocol as the **`volcengine` direct relay image API** described above under "Jimeng (Seedream) Volcengine image-to-image and text-to-image", so configure each one separately for its actual connection and do not mix their fields.
+For a field-by-field comparison, see [`platform-relay-configs/local-reverse-proxy-jimeng-freeapi-config.png`](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/platform-relay-configs/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png) in the repo. That path is an **OpenAI-compatible local Jimeng proxy (video-first)** — it is not the same protocol as the **`volcengine` direct relay image API** described above under "Jimeng (Seedream) Volcengine image-to-image and text-to-image", so configure each one separately for its actual connection and do not mix their fields.
 
 ### Adding a new database field
 

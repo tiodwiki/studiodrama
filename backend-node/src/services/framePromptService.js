@@ -16,15 +16,12 @@ const {
  * Prefer the structured triple (angle_h/angle_v/angle_s), falling back to legacy text parsing
  */
 function expandAngleDescription(angle, isEn, angleH, angleV, angleS) {
+  // English only (isEn kept for caller compatibility; the legacy-language branch was removed)
   if (angleH && angleV && angleS) {
-    return isEn
-      ? angleService.toPromptFragment(angleH, angleV, angleS)
-      : `Camera angle: ${angleService.toChineseLabel(angleH, angleV, angleS)}`;
+    return angleService.toPromptFragment(angleH, angleV, angleS);
   }
   if (angle) {
-    if (isEn) return angleService.fromLegacyText(angle, '');
-    const { h, v, s } = angleService.parseFromLegacyText(angle, '');
-    return `Camera angle: ${angleService.toChineseLabel(h, v, s)}`;
+    return angleService.fromLegacyText(angle, '');
   }
   return null;
 }
@@ -33,35 +30,19 @@ function expandAngleDescription(angle, isEn, angleH, angleV, angleS) {
 function expandAngleDescriptionLegacy(angle, isEn) {
   if (!angle) return null;
   const a = String(angle).trim().toLowerCase();
-  if (isEn) {
-    if (a.includes('low') || a.includes('仰')) {
-      return "camera angle: low-angle upward shot, background shows sky/ceiling/treetops from below, strong upward perspective distortion";
-    }
-    if (a.includes('high') || a.includes('俯')) {
-      return "camera angle: high-angle downward shot, bird's eye view perspective, background shows ground/floor/scene from above with downward perspective distortion";
-    }
-    if (a.includes('side') || a.includes('侧')) {
-      return "camera angle: side-angle shot, profile composition, background extends laterally";
-    }
-    if (a.includes('back') || a.includes('背')) {
-      return "camera angle: rear shot from behind character, character's back to camera, background scene stretches ahead into the distance";
-    }
-    return "camera angle: eye-level horizontal shot, normal perspective, straight-on composition";
-  } else {
-    if (a.includes('仰') || a.includes('low')) {
-      return "camera angle: low-angle upward shot, background shows sky/ceiling/treetops from below, strong upward perspective distortion";
-    }
-    if (a.includes('俯') || a.includes('high')) {
-      return "camera angle: high-angle downward shot, bird's eye view perspective, background shows ground/floor/scene from above with downward perspective distortion";
-    }
-    if (a.includes('侧') || a.includes('side')) {
-      return "camera angle: side-angle shot, profile composition, background extends laterally";
-    }
-    if (a.includes('背') || a.includes('back')) {
-      return "camera angle: rear shot from behind character, character's back to camera, background scene stretches ahead into the distance";
-    }
-    return "camera angle: eye-level horizontal shot, normal perspective, straight-on composition";
+  if (a.includes('low')) {
+    return "camera angle: low-angle upward shot, background shows sky/ceiling/treetops from below, strong upward perspective distortion";
   }
+  if (a.includes('high')) {
+    return "camera angle: high-angle downward shot, bird's eye view perspective, background shows ground/floor/scene from above with downward perspective distortion";
+  }
+  if (a.includes('side')) {
+    return "camera angle: side-angle shot, profile composition, background extends laterally";
+  }
+  if (a.includes('back')) {
+    return "camera angle: rear shot from behind character, character's back to camera, background scene stretches ahead into the distance";
+  }
+  return "camera angle: eye-level horizontal shot, normal perspective, straight-on composition";
 }
 
 const FRAME_TYPES = ['first', 'key', 'last', 'panel', 'action'];
@@ -100,27 +81,17 @@ function loadStoryboard(db, storyboardId) {
 function cleanAppearanceForIdentity(appText) {
   if (!appText) return '';
   let t = String(appText).trim();
-  // Remove changeable descriptions such as clothing/outfits/accessories (common Chinese and English phrasings) — keep fixed identity traits (face shape, hairstyle, skin, gaze, temperament, etc.)
+  // Remove changeable descriptions such as clothing/outfits/accessories (common English phrasings) — keep fixed identity traits (face shape, hairstyle, skin, gaze, temperament, etc.)
   const clothingPatterns = [
-    /身穿[^，。；\n]*/g,
-    /穿着[^，。；\n]*/g,
-    /衣着[^，。；\n]*/g,
-    /手持[^，。；\n]*/g,
-    /戴着[^，。；\n]*/g,
-    /围[^，。；\n]*巾/g,
-    /服装[^，。；\n]*/g,
-    /服饰[^，。；\n]*/g,
-    /着装[^，。；\n]*/g,
-    / dressed in [^，。；\n]*/gi,
-    / wearing [^，。；\n]*/gi,
-    / holding [^，。；\n]*/gi,
-    /着[^，。；\n]*鞋/g,
+    / dressed in [^,;\n]*/gi,
+    / wearing [^,;\n]*/gi,
+    / holding [^,;\n]*/gi,
   ];
   clothingPatterns.forEach((re) => {
     t = t.replace(re, '');
   });
   // Clean up extra punctuation and spaces, keeping the core description
-  t = t.replace(/[，、；]\s*[，、；]+/g, '，').replace(/^[，、；\s]+|[，、；\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/[,;]\s*[,;]+/g, ',').replace(/^[,;\s]+|[,;\s]+$/g, '').replace(/\s+/g, ' ').trim();
   return t;
 }
 
@@ -264,31 +235,21 @@ function loadScene(db, sceneId) {
 
 function buildStoryboardContext(cfg, sb, scene, characterNames) {
   const parts = [];
-  const styleZh = (cfg?.style?.default_style_zh || '').toString().trim();
   const styleEn = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
-  const isEn = promptI18n.isEnglish(cfg);
-  if (isEn) {
-    if (styleEn) parts.push(`MANDATORY ART STYLE: ${styleEn}`);
-    else if (styleZh) parts.push(`MANDATORY ART STYLE: ${styleZh}`);
-  } else if (styleZh) {
-    parts.push(`[Art style — top priority] ${styleZh}`);
-  } else if (styleEn) {
-    parts.push(`[Art style — top priority] ${styleEn}`);
-  }
+  if (styleEn) parts.push(`MANDATORY ART STYLE: ${styleEn}`);
 
   // [Highest-priority spatial contract + absolute scale override] layout_description + era-adaptive scale rule
   if (sb.layout_description && String(sb.layout_description).trim()) {
     const ld = String(sb.layout_description).trim();
-    if (isEn) {
-      parts.unshift(`【SPATIAL LAYOUT CONTRACT — HIGHEST PRIORITY + CINEMATIC BREATHING ROOM FOR MOVEMENT】
+    parts.unshift(`[SPATIAL LAYOUT CONTRACT — HIGHEST PRIORITY + CINEMATIC BREATHING ROOM FOR MOVEMENT]
 ${ld}
 
-【HARD LOCK (must stay 100% consistent)】
+[HARD LOCK (must stay 100% consistent)]
 - Main character(s) basic screen placement (left/center/right third, facing direction, spatial relationship to key props).
 - Realistic physical scale and relative proportions of all major props (only props actually present in the shot; sizes must match the story's era/setting; nothing exaggerated or distorted).
 - Overall visual weight balance (character remains the clear focal point; all props stay secondary environmental elements).
 
-【ALLOWED + ENCOURAGED CINEMATIC EVOLUTION (5-15s videos — support declared movement with meaningful change)】
+[ALLOWED + ENCOURAGED CINEMATIC EVOLUTION (5-15s videos — support declared movement with meaningful change)]
 - The last frame MUST show visible, cumulative framing evolution driven by the declared camera_movement over the full clip duration (typically 5-15 seconds). Evolution should be noticeable, not just tiny micro-adjustments.
 - Examples (larger duration → larger allowed change):
   - Slow push-in over 8-12s+: last frame noticeably tighter on the character (higher screen occupancy), background more compressed.
@@ -298,24 +259,7 @@ ${ld}
 - Goal: First and last frames must read as the same continuous physical scene and take, but with enough visual progression that the 5-15s video generated from them actually feels dynamic and realizes the declared movement, instead of looking nearly static or locked-off.
 
 Violating hard lock = failure. Insufficient evolution that suppresses the movement = also bad result.`);
-    } else {
-      parts.unshift(`[SPATIAL LAYOUT CONTRACT — highest-priority rule + camera breathing room (follow the core strictly, but cinematic fine-tuning is allowed)]
-[Core lock (must be 100% consistent)]
-- Each main character's basic screen position (left/center/right third of frame, facing, relative spatial relation to main props).
-- The true physical size and relative proportions of all major props (only props actually in this shot, scaled to the script's era; no object may be exaggerated or distorted; ancient scenes must never include smartphones, remote controls, or other modern items).
-- The overall visual center of gravity and basic balance (the protagonist is still the visual focus; all props are secondary environmental elements).
 
-[Allowed and recommended cinematic evolution (5–15s video, strongly supports the declared movement)]
-- The last frame must evolve framing meaningfully with this shot's movement and video duration (usually 5–15s), not just fine-tune it.
-- Examples (the longer the duration, the larger the evolution may be):
-  - Slow push-in, 5–10s+: the character should be clearly larger in the last frame than in the first, the background clearly more compressed, the framing tighter.
-  - Handheld tracking: natural framing shake, slight imperfect offset, and composition drift from the motion are allowed.
-  - Pan / orbit / tracking: the frame may have clear left/right entry/exit changes or natural camera drift.
-- Hard lock: main characters' core positions do not swap left/right, main props keep their true sizes and basic relative positions, all objects keep true physical scale and perspective.
-- Goal: enough visual difference between first and last frames that the 5–15s video built from them genuinely "moves" and fully realizes the declared camera movement, instead of nearly freezing.
-
-Violating the hard lock = generation failure; too little evolution, so the camera movement fails, is also a poor result.`);
-    }
   }
 
   if (sb.description) {
@@ -328,18 +272,12 @@ Violating the hard lock = generation failure; too little evolution, so the camer
   }
   const allowedCharNames = parseNamesFromAnchorLines(characterNames);
   if (allowedCharNames.length) {
-    const rosterLine = isEn
-      ? `【ALLOWED CHARACTERS IN THIS SHOT — ONLY these may appear; NO other people】\n${allowedCharNames.join(', ')}`
-      : `[ALLOWED CHARACTERS IN THIS SHOT (only this list; no other characters may appear)]\n${allowedCharNames.join(', ')}`;
+    const rosterLine = `[ALLOWED CHARACTERS IN THIS SHOT — ONLY these may appear; NO other people]\n${allowedCharNames.join(', ')}`;
     parts.unshift(rosterLine);
   }
   if (characterNames.length) {
     // Strengthen character visual anchor injection (for the first/last frame consistency problem)
-    if (isEn) {
-      parts.push(`【CHARACTER VISUAL ANCHORS - MUST USE EXACTLY, DO NOT HALLUCINATE】\n${characterNames.join('\n')}`);
-    } else {
-      parts.unshift(`[CHARACTER VISUAL ANCHORS — highest-priority rule; follow strictly, never invent or add appearance details not provided]\n${characterNames.join('\n')}`);
-    }
+    parts.push(`[CHARACTER VISUAL ANCHORS - MUST USE EXACTLY, DO NOT HALLUCINATE]\n${characterNames.join('\n')}`);
   }
   if (sb.action) {
     parts.push(promptI18n.formatUserPrompt(cfg, 'action_label', sb.action));
@@ -357,8 +295,7 @@ Violating the hard lock = generation failure; too little evolution, so the camer
     parts.push(promptI18n.formatUserPrompt(cfg, 'shot_type_label', sb.shot_type));
   }
   if (sb.angle || (sb.angle_h && sb.angle_v && sb.angle_s)) {
-    const isEn = promptI18n.isEnglish(cfg);
-    const angleDesc = expandAngleDescription(sb.angle, isEn, sb.angle_h, sb.angle_v, sb.angle_s);
+    const angleDesc = expandAngleDescription(sb.angle, true, sb.angle_h, sb.angle_v, sb.angle_s);
     if (angleDesc) parts.push(angleDesc);
   }
   if (sb.movement) {
@@ -368,30 +305,21 @@ Violating the hard lock = generation failure; too little evolution, so the camer
 }
 
 function frameKindSuffix(cfg, frameKind) {
-  const isEn = promptI18n.isEnglish(cfg);
-  if (isEn) {
-    if (frameKind === 'first') return 'first frame, static shot';
-    if (frameKind === 'key') return 'key frame, dynamic action';
-    return 'last frame, final state';
-  }
-  if (frameKind === 'first') return 'First frame: static image, initial state before the action begins';
-  if (frameKind === 'key') return 'Key frame: action climax moment';
-  return 'Last frame: static image, final state after the action completes';
+  if (frameKind === 'first') return 'first frame, static shot';
+  if (frameKind === 'key') return 'key frame, dynamic action';
+  return 'last frame, final state';
 }
 
 function buildFallbackPrompt(cfg, scene, frameKind) {
   const parts = [];
-  const isEn = promptI18n.isEnglish(cfg);
   if (scene) {
-    const loc = [scene.location, scene.time].filter(Boolean).join(isEn ? ', ' : '，');
+    const loc = [scene.location, scene.time].filter(Boolean).join(', ');
     if (loc) parts.push(loc);
   }
-  const style = isEn
-    ? (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim()
-    : (cfg?.style?.default_style_zh || cfg?.style?.default_style || '').toString().trim();
+  const style = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
   if (style) parts.push(style);
   parts.push(frameKindSuffix(cfg, frameKind));
-  return parts.join(isEn ? ', ' : '，');
+  return parts.join(', ');
 }
 
 function parseFramePromptJSON(log, aiResponse) {
@@ -659,7 +587,7 @@ async function regenerateLayoutDescription(db, log, storyboardId) {
     sb.result ? `RESULT: ${sb.result}` : null,
     sb.dialogue ? `DIALOGUE: ${sb.dialogue}` : null,
     sb.shot_type ? `SHOT_TYPE: ${sb.shot_type}` : null,
-    characterNames.length ? `CHARACTERS: ${characterNames.join('；')}` : null,
+    characterNames.length ? `CHARACTERS: ${characterNames.join('; ')}` : null,
     prevSb ? `PREV_SHOT #${prevSb.storyboard_number} LAYOUT: ${prevSb.layout_description || '(none)'}` : 'PREV_SHOT: (first shot)',
     nextSb ? `NEXT_SHOT #${nextSb.storyboard_number} LAYOUT: ${nextSb.layout_description || '(none)'}` : 'NEXT_SHOT: (last shot)',
     'Follow the system prompt strictly and output only the optimized layout_description text.',
@@ -681,7 +609,7 @@ async function regenerateLayoutDescription(db, log, storyboardId) {
     .trim();
 
   // Minimal cleanup: strip obvious prefixes
-  newLayout = newLayout.replace(/^(布局描述|layout_description|空间布局|画面布局)[:：]\s*/i, '').trim();
+  newLayout = newLayout.replace(/^layout_description:\s*/i, '').trim();
 
   if (!newLayout || newLayout.length < 8) {
     throw new Error('The layout description returned by the AI is too short or invalid');

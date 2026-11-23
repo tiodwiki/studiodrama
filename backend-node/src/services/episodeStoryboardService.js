@@ -108,7 +108,7 @@ function logDebugStoryboardPrompts(log, tag, userPrompt, systemPrompt) {
 }
 
 /** Convert the lighting_style enum to a lighting hint (fallback) */
-function lightingStyleHintZh(code) {
+function lightingStyleHint(code) {
   const m = {
     natural: 'Natural window light or ambient scattered light',
     front: 'Soft frontal light, even facial lighting',
@@ -134,13 +134,13 @@ function buildCameraMotionChain(movement, shotType, durationSec) {
   const parts = [];
   if (dur >= 12) {
     parts.push('Hold a static shot for about 1 second to establish the space');
-    if (/跟|追随|尾随|follow|track/i.test(mv)) parts.push('Track the subject\'s movement from behind-side');
-    else if (/摇|pan|tilt/i.test(mv)) parts.push(`${mv || 'gentle pan'} to expand the frame\'s information`);
+    if (/follow|track/i.test(mv)) parts.push('Track the subject\'s movement from behind-side');
+    else if (/pan|tilt/i.test(mv)) parts.push(`${mv || 'gentle pan'} to expand the frame\'s information`);
     else parts.push('Slow dolly in toward the action core');
     parts.push('Slide laterally out from behind a foreground obstruction or door frame to widen the view, revealing depth and environmental details');
   } else if (dur >= 8) {
     parts.push('Static shot');
-    parts.push(mv && !/^(fixed|static|固定|定镜)/i.test(mv) ? mv : 'slow dolly from far to near');
+    parts.push(mv && !/^(fixed|static)/i.test(mv) ? mv : 'slow dolly from far to near');
     parts.push('Slight lateral move or gentle pan to make the background depth and environmental details readable');
   } else if (dur >= 5) {
     parts.push('Start with a static shot');
@@ -148,7 +148,7 @@ function buildCameraMotionChain(movement, shotType, durationSec) {
   } else {
     parts.push(mv || 'short tracking shot or slight push-in');
   }
-  if ((st.includes('远') || st.includes('全景') || /wide|long shot/i.test(st)) && !parts.some((p) => /推|移|跟|摇|push|dolly|move|track|pan|tilt/i.test(p))) {
+  if ((/wide|long shot/i.test(st)) && !parts.some((p) => /push|dolly|move|track|pan|tilt/i.test(p))) {
     parts.push('Slow dolly toward the event center');
   }
   const chain = [...new Set(parts)].filter(Boolean).join(', ');
@@ -164,7 +164,7 @@ function buildFallbackUniversalSeedanceLine(sb, d, styleHint) {
   const shotBits = [d.shotType, d.angle].filter(Boolean).join(', ').trim();
   const loc = [sb.location, sb.time].filter(Boolean).join(', ').trim() || 'narrative space';
   const dur = Math.max(1, Number(d.durationSec) || normalizeDuration(sb.duration) || 5);
-  const lightZh = lightingStyleHintZh(d.lightingStyle);
+  const lightHint = lightingStyleHint(d.lightingStyle);
   const dof = d.depthOfField === 'extreme_shallow' ? 'Shallow depth of field, foreground clearly blurred' : d.depthOfField === 'shallow' ? 'Shallow depth of field, background softened' : d.depthOfField === 'deep' ? 'Deep focus, foreground and background both sharp' : d.depthOfField === 'medium' ? 'Moderate depth of field' : 'Depth of field follows the shot size';
   const shotNum = Math.max(1, Number(d.shotNumber) || 1);
   const link = shotNum <= 1 ? 'Opening mood foundation' : 'Continuing the previous shot\'s momentum and eyeline';
@@ -175,7 +175,7 @@ function buildFallbackUniversalSeedanceLine(sb, d, styleHint) {
   const fg = atm ? `${atm.slice(0, 42)} blurred layers related to the subject` : 'close-up details or desktop objects related to the action';
   const mg = act ? 'the core zone of the subject\'s action and expression' : 'the subject occupies the narrative center of the frame';
   const bg = loc ? `${loc} environmental extension and atmosphere layers` : 'environmental depth and spatial atmosphere';
-  const lightBlock = `[${lightZh}; combined with ${loc}, make the color temperature concrete by picking one value in the 4500K-5600K range; light-to-dark ratio about 2:1 to 3:1; ${dof}]`;
+  const lightBlock = `[${lightHint}; combined with ${loc}, make the color temperature concrete by picking one value in the 4500K-5600K range; light-to-dark ratio about 2:1 to 3:1; ${dof}]`;
   const camChain = buildCameraMotionChain(d.movement, d.shotType, dur);
   const narrDyn = `Within about ${dur} seconds — in ${loc}, @Character1${act ? ` in sequence: ${act}` : ' keeps advancing the in-scene action'}, ${res ? `ending the phase with: ${res}` : 'action and eyeline advance in phases over time'}; the camera follows the character\'s movement line with "${camChain}", reading out spatial depth and the passage of time`;
   const lensBlock = `Camera chain: ${camChain}; shot size and camera position: ${shotBits || 'Medium shot, eye level'}, rule of thirds or diagonal (ending momentum: [${res || 'eyeline or body movement line points to the next beat, momentum tapering off to connect to the next shot'}])`;
@@ -246,11 +246,8 @@ function getStoryboardsForEpisode(db, episodeId) {
 
 function extractInitialPose(action) {
   if (!action || typeof action !== 'string') return '';
-  // Transition words that start a new action phase (Chinese for stored text, English for new text)
+  // Transition words that start a new action phase (English only)
   const processWords = [
-    '然后', '接着', '接下来', '随后', '紧接着',
-    '向下', '向上', '向前', '向后', '向左', '向右',
-    '开始', '继续', '逐渐', '慢慢', '快速', '突然', '猛然',
     'then', 'next', 'after that', 'afterwards', 'immediately after',
     'down', 'up', 'forward', 'backward', 'left', 'right',
     'start', 'continue', 'gradually', 'slowly', 'quickly', 'suddenly', 'abruptly',
@@ -263,7 +260,7 @@ function extractInitialPose(action) {
       break;
     }
   }
-  return result.replace(/[，。,.]\s*$/, '').trim();
+  return result.replace(/[,.]\s*$/, '').trim();
 }
 
 function generateImagePrompt(sb, style) {
@@ -276,10 +273,10 @@ function generateImagePrompt(sb, style) {
   }
   // Camera angle: prefer the structured triple (English labels), fall back to legacy text
   if (sb.angle_h && sb.angle_v && sb.angle_s) {
-    parts.push(angleService.toChineseLabel(sb.angle_h, sb.angle_v, sb.angle_s));
+    parts.push(angleService.toEnglishLabel(sb.angle_h, sb.angle_v, sb.angle_s));
   } else if (sb.angle || sb.shot_type) {
     const { h, v, s } = angleService.parseFromLegacyText(sb.angle || '', sb.shot_type || '');
-    parts.push(angleService.toChineseLabel(h, v, s));
+    parts.push(angleService.toEnglishLabel(h, v, s));
   }
   // On-screen action (take the action's starting state)
   if (sb.action) {
@@ -292,7 +289,7 @@ function generateImagePrompt(sb, style) {
   const styleText = style && String(style).trim();
   if (styleText) parts.push(styleText);
   parts.push('First frame: static image');
-  return parts.join('，');
+  return parts.join(', ');
 }
 
 function generateVideoPrompt(sb, style, videoRatio) {
@@ -301,7 +298,7 @@ function generateVideoPrompt(sb, style, videoRatio) {
   if (sb.scene_description) {
     parts.push('Scene: ' + sb.scene_description);
   } else if (sb.location) {
-    const scene = sb.time ? sb.location + '，' + sb.time : sb.location;
+    const scene = sb.time ? sb.location + ', ' + sb.time : sb.location;
     parts.push('Scene: ' + scene);
   }
   if (sb.title) parts.push('Shot title: ' + sb.title);
@@ -319,9 +316,9 @@ function generateVideoPrompt(sb, style, videoRatio) {
   if (shotType) parts.push('Shot size: ' + shotType);
   // Structured angle: English label + English description
   if (sb.angle_h && sb.angle_v && sb.angle_s) {
-    const chLabel = angleService.toChineseLabel(sb.angle_h, sb.angle_v, sb.angle_s);
+    const angleLabel = angleService.toEnglishLabel(sb.angle_h, sb.angle_v, sb.angle_s);
     const angleFragment = angleService.toPromptFragment(sb.angle_h, sb.angle_v, sb.angle_s);
-    parts.push(`Camera angle: ${chLabel} (${angleFragment})`);
+    parts.push(`Camera angle: ${angleLabel} (${angleFragment})`);
   } else {
     const angle = sb.angle ?? sb.camera_angle;
     if (angle) parts.push('Camera angle: ' + angle);
@@ -383,7 +380,7 @@ function buildDramaCharacterAppearanceMap(characters) {
   for (const c of characters || []) {
     const appearance = String(c.appearance || '').trim();
     if (!appearance) continue;
-    const line = c.name ? `「${c.name}」${appearance}` : appearance;
+    const line = c.name ? `${c.name}: ${appearance}` : appearance;
     map[String(c.id)] = line;
     if (c.name) map['name:' + String(c.name).trim()] = line;
   }
@@ -420,7 +417,7 @@ function deriveStoryboardFieldsFromAi(sb, style, videoRatio, opts = {}) {
   sb.duration = durationSec;
   if (!sb.location && sb.scene_description) {
     const sceneDesc = String(sb.scene_description).trim();
-    const sepIdx = sceneDesc.search(/[，,、]/);
+    const sepIdx = sceneDesc.search(/,/);
     if (sepIdx > 0) {
       sb.location = sceneDesc.slice(0, sepIdx).trim();
       if (!sb.time) sb.time = sceneDesc.slice(sepIdx + 1).trim();
@@ -1420,7 +1417,7 @@ function buildCharacterAppearanceText(db, storyboardId) {
     const key = name || `#${r.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push(name ? `「${name}」${appearance}` : appearance);
+    lines.push(name ? `${name}: ${appearance}` : appearance);
   }
   return lines.join('\n');
 }
@@ -1520,11 +1517,11 @@ function buildSplitPlansFromStoryboard(row) {
     const who = speaker || 'Character';
     const others = allSpeakers.filter((n) => n && n !== who);
     const closed = others.length ? others.join(', ') : 'the other person';
-    const isReporter = /记者|reporter/i.test(who) || who === '小雅' || who === 'Xiao Ya';
+    const isReporter = /reporter/i.test(who) || who === 'Xiao Ya';
     plans.push({
       type: 'dialogue',
       speaker: who,
-      dialogue: `${who}：${text}`,
+      dialogue: `${who}: ${text}`,
       narration: null,
       title: `${(row.title || 'Storyboard').trim()} · ${who} dialogue`,
       duration: durationForSplitSegment('dialogue', text),
@@ -1667,7 +1664,7 @@ function splitStoryboardByAudio(db, log, storyboardId) {
     rebuildVideoPromptForStoryboard(db, log, id);
   }
 
-  const summary = plans.map((p) => `${p.duration}s ${p.title}`).join('；');
+  const summary = plans.map((p) => `${p.duration}s ${p.title}`).join('; ');
   if (log?.info) {
     log.info('[Storyboard] Split by dialogue done', { source_id: sbId, storyboard_ids: storyboardIds, plans: summary });
   }

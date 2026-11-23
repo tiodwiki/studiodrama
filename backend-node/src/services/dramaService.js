@@ -496,11 +496,10 @@ function saveOutline(db, log, dramaId, req) {
       req.metadata &&
       typeof req.metadata === 'object' &&
       !Array.isArray(req.metadata) &&
-      ('style_prompt_zh' in req.metadata || 'style_prompt_en' in req.metadata);
+      ('style_prompt_en' in req.metadata);
     if (!hasExplicitStylePrompt && styleVal) {
       const preset = resolveStylePreset(styleVal);
       if (preset) {
-        mergedMetadata.style_prompt_zh = preset.zh;
         mergedMetadata.style_prompt_en = preset.en;
       }
     }

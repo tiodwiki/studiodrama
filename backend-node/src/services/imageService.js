@@ -214,11 +214,7 @@ async function buildQuadGridPrompt(db, log, cfg, storyboardId, model) {
   log.info('[Four-panel] last.prompt:\n' + last.prompt);
 
   const rawStyle = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
-  const styleZhGrid = (cfg?.style?.default_style_zh || '').toString().trim();
-  const styleHeadGrid = [
-    styleZhGrid ? `[Art style — top priority] ${styleZhGrid}` : '',
-    rawStyle && rawStyle !== styleZhGrid ? `MANDATORY ART STYLE: ${rawStyle}.` : rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '',
-  ].filter(Boolean).join('\n');
+  const styleHeadGrid = rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '';
   const styleNote = !styleHeadGrid && rawStyle ? `. Art style: ${rawStyle}` : '';
   const quadCore = `Create a 2x2 grid storyboard image with EXACTLY 4 equal-sized panels arranged in 2 rows and 2 columns (like a coordinate quadrant layout). Each panel occupies exactly one quadrant of the image. NO borders of any color (black, white, gray), NO dividing lines, NO frames between panels — the 4 panels must be seamlessly adjacent with no gaps or separators${styleNote}.
 
@@ -276,11 +272,7 @@ async function buildNineGridPrompt(db, log, cfg, storyboardId, model) {
   frames.forEach((f, i) => log.info(`[Nine-panel] panel${i}.prompt:\n` + f.prompt));
 
   const rawStyle = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
-  const styleZhGrid = (cfg?.style?.default_style_zh || '').toString().trim();
-  const styleHeadGrid = [
-    styleZhGrid ? `[Art style — top priority] ${styleZhGrid}` : '',
-    rawStyle && rawStyle !== styleZhGrid ? `MANDATORY ART STYLE: ${rawStyle}.` : rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '',
-  ].filter(Boolean).join('\n');
+  const styleHeadGrid = rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '';
   const styleNote = !styleHeadGrid && rawStyle ? `. Art style: ${rawStyle}` : '';
   const ROWS = [
     [0, 1, 2],
@@ -1197,13 +1189,9 @@ async function processImageGeneration(db, log, imageGenId) {
         if (anyTextConfig) {
           log.info('[Image gen] Step3.5 text-AI prompt optimization started', { id: imageGenId, elapsed: elapsed() });
           const rawSt = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
-          const styleZh = (cfg?.style?.default_style_zh || '').toString().trim();
-          const style = rawSt || styleZh || 'cinematic movie still, anamorphic lens, film grain, dramatic lighting, shallow depth of field, professional cinematography';
+          const style = rawSt || 'cinematic movie still, anamorphic lens, film grain, dramatic lighting, shallow depth of field, professional cinematography';
           const styleBlockLines = [];
-          if (styleZh) styleBlockLines.push(`[Art style — top priority] ${styleZh}`);
-          if (rawSt && rawSt !== styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${rawSt}.`);
-          else if (rawSt && !styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${rawSt}.`);
-          else if (!styleZh && !rawSt) styleBlockLines.push(`MANDATORY ART STYLE: ${style}.`);
+          styleBlockLines.push(`MANDATORY ART STYLE: ${style}.`);
           const assetNames = (reference_context_note || '').split('\n')
             .map((l) => l.replace(/^Image \d+: [^"]*"([^"]+)".*/, '$1'))
             .filter(Boolean).join(', ');

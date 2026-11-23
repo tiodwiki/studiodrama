@@ -30,7 +30,6 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     }
   } catch (_) {}
 
-  let styleZh = '';
   let styleEn = '';
   try {
     const loadConfig = require('../config').loadConfig;
@@ -38,7 +37,6 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     let cfg = loadConfig();
     cfg = mergeCfgStyleWithDrama(cfg, dramaRow || {});
     styleEn = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').trim();
-    styleZh = (cfg?.style?.default_style_zh || '').trim();
   } catch (_) {}
 
   const chunk = (k, v) => {
@@ -274,7 +272,7 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
   } else {
     imageSlotMapBlock = [
       'IMAGE_SLOT_MAP (reference image order when submitting video in universal mode; the body may only use the placeholders below, matching the API):',
-      ...slots.map((s) => `${s.tag} = ${s.kind}「${s.summary}」`),
+      ...slots.map((s) => `${s.tag} = ${s.kind} "${s.summary}"`),
     ].join('\n');
     line3Required =
       slots[0].kind === 'scene'
@@ -309,7 +307,6 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     `STYLE_HINT:`,
     chunk('DRAMA_TITLE', dramaTitle),
     chunk('DRAMA_GENRE', genreHint),
-    chunk('STYLE_ZH', styleZh),
     chunk('STYLE_EN', styleEn),
   ]
     .filter(Boolean)

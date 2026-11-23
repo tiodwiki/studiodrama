@@ -67,7 +67,7 @@ function inferSignRegion(host, explicit) {
 /**
  * Forward ModelArk / Ark "private asset library" requests.
  *
- * - open_api_query：POST {base}?Action=…&Version=…，JSON body。
+ * - open_api_query: POST {base}?Action=...&Version=..., JSON body.
  *   Control-plane endpoints must use **auth_mode: volc_sign** (Access Key signing); the ARK API Key + Bearer used for inference returns Invalid Authorization.
  * - asset_subpath / flat: some relays still accept Bearer.
  */

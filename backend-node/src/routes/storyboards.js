@@ -49,13 +49,13 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
     const pieces = full
       .replace(/\r\n/g, '\n')
       .trim()
-      .split(/。+/)
+      .split(/[.!?]+/)
       .map((x) => x.trim())
       .filter(Boolean);
     for (let piece of pieces) {
       piece = piece.replace(/\s*=\s*VideoRatio\s*:/gi, '=VideoRatio:').trim();
       if (!piece) continue;
-      const labeled = /^(Scene|Shot title|Action|Dialogue|Result|Shot size|Camera angle|Camera movement|Atmosphere|Emotion|Emotion intensity|Music|Sound effects|Duration|Style|Narration)[:：]/.test(
+      const labeled = /^(Scene|Shot title|Action|Dialogue|Result|Shot size|Camera angle|Camera movement|Atmosphere|Emotion|Emotion intensity|Music|Sound effects|Duration|Style|Narration):/.test(
         piece
       );
       const hasRatio = /=VideoRatio\s*:/i.test(piece);
@@ -66,7 +66,7 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
       let c = piece;
       if (/^Camera angle/.test(c) && c.length > 920) c = `${c.slice(0, 920)}…`;
       else if (c.length > 560) c = `${c.slice(0, 560)}…`;
-      if (!/[。．…]$/.test(c)) c += '。';
+      if (!/[.!?…]$/.test(c)) c += '.';
       out.push(c);
     }
   }
@@ -74,7 +74,7 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
 }
 
 /** Classic video polish: long context from neighbouring shots (connects the plot with existing video copy) */
-const MOVEMENT_LABEL_ZH = {
+const MOVEMENT_LABEL = {
   static: 'Static shot',
   push: 'Push in',
   pull: 'Pull out',
@@ -87,7 +87,7 @@ const MOVEMENT_LABEL_ZH = {
   handheld: 'Handheld',
 };
 
-const LIGHTING_LABEL_ZH = {
+const LIGHTING_LABEL = {
   natural: 'Natural light',
   front: 'Front light',
   side: 'Side light',
@@ -102,7 +102,7 @@ const LIGHTING_LABEL_ZH = {
   neon: 'Neon',
 };
 
-const DEPTH_LABEL_ZH = {
+const DEPTH_LABEL = {
   extreme_shallow: 'Extremely shallow depth of field',
   shallow: 'Shallow depth of field',
   medium: 'Medium depth of field',
@@ -112,31 +112,31 @@ const DEPTH_LABEL_ZH = {
 function movementDisplay(sbRow) {
   const raw = sbRow.movement != null ? String(sbRow.movement).trim() : '';
   if (!raw) return '';
-  const zh = MOVEMENT_LABEL_ZH[raw];
-  return zh ? `${zh}（${raw}）` : raw;
+  const label = MOVEMENT_LABEL[raw];
+  return label ? `${label} (${raw})` : raw;
 }
 
 function lightingDisplay(sbRow) {
   const raw = sbRow.lighting_style != null ? String(sbRow.lighting_style).trim() : '';
   if (!raw) return '';
-  const zh = LIGHTING_LABEL_ZH[raw];
-  return zh ? `${zh}（${raw}）` : raw;
+  const label = LIGHTING_LABEL[raw];
+  return label ? `${label} (${raw})` : raw;
 }
 
 function depthDisplay(sbRow) {
   const raw = sbRow.depth_of_field != null ? String(sbRow.depth_of_field).trim() : '';
   if (!raw) return '';
-  const zh = DEPTH_LABEL_ZH[raw];
-  return zh ? `${zh}（${raw}）` : raw;
+  const label = DEPTH_LABEL[raw];
+  return label ? `${label} (${raw})` : raw;
 }
 
 /** Structured angle: English label + English phrase, for the must-cover list in polishing */
 function angleCoverageLine(sbRow) {
   if (sbRow.angle_h && sbRow.angle_v && sbRow.angle_s) {
     try {
-      const zh = angleService.toChineseLabel(sbRow.angle_h, sbRow.angle_v, sbRow.angle_s);
+      const label = angleService.toEnglishLabel(sbRow.angle_h, sbRow.angle_v, sbRow.angle_s);
       const en = angleService.toPromptFragment(sbRow.angle_h, sbRow.angle_v, sbRow.angle_s);
-      return `Camera angle (position/shot size): ${zh}; ${en}`;
+      return `Camera angle (position/shot size): ${label}; ${en}`;
     } catch (_) {
       return sbRow.angle ? String(sbRow.angle).trim() : '';
     }
@@ -151,9 +151,9 @@ function buildClassicRequiredCoverageDigest(sbRow, linkedSceneText) {
   const lines = [];
   const add = (label, text) => {
     const s = text != null ? String(text).trim() : '';
-    if (s) lines.push(`- ${label}：${s}`);
+    if (s) lines.push(`- ${label}: ${s}`);
   };
-  const sceneLocTime = [sbRow.location, sbRow.time].filter((x) => x != null && String(x).trim()).join('，');
+  const sceneLocTime = [sbRow.location, sbRow.time].filter((x) => x != null && String(x).trim()).join(', ');
   add('Scene (location and time)', sceneLocTime);
   if (linkedSceneText) add('Linked scene library (location/time/summary)', linkedSceneText);
   add('Shot title', sbRow.title);
@@ -426,7 +426,6 @@ function routes(db, log) {
         } catch (_) {}
 
         // Art style: mergeCfgStyleWithDrama expands the dramas.style value (e.g. cartoon) into the full prompt, matching image generation
-        let styleZh = '';
         let styleEn = '';
         try {
           const loadConfig = require('../config').loadConfig;
@@ -437,17 +436,12 @@ function routes(db, log) {
             : null;
           cfg = mergeCfgStyleWithDrama(cfg, dr || {});
           styleEn = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').trim();
-          styleZh = (cfg?.style?.default_style_zh || '').trim();
         } catch (_) {}
         const styleForTokens =
           styleEn ||
-          styleZh ||
           'cinematic movie still, anamorphic lens, film grain, dramatic lighting, shallow depth of field, professional cinematography';
         const styleBlockLines = [];
-        if (styleZh) styleBlockLines.push(`[Art style — top priority] ${styleZh}`);
-        if (styleEn && styleEn !== styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${styleEn}.`);
-        else if (styleEn && !styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${styleEn}.`);
-        else if (!styleZh && !styleEn) styleBlockLines.push(`MANDATORY ART STYLE: ${styleForTokens}.`);
+        styleBlockLines.push(`MANDATORY ART STYLE: ${styleForTokens}.`);
 
         // Fetch the context of the surrounding shots (including the previous shot's continuity snapshot)
         let prevDesc = '(first shot)';
@@ -790,7 +784,6 @@ function routes(db, log) {
       } catch (_) {}
 
       let styleEn = '';
-      let styleZh = '';
       let videoRatio = '9:16';
       try {
         const loadConfig = require('../config').loadConfig;
@@ -801,7 +794,6 @@ function routes(db, log) {
           : null;
         cfg = mergeCfgStyleWithDrama(cfg, dr || {});
         styleEn = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').trim();
-        styleZh = (cfg?.style?.default_style_zh || '').trim();
         try {
           const meta = dr?.metadata ? JSON.parse(dr.metadata) : {};
           if (meta?.aspect_ratio && String(meta.aspect_ratio).trim()) {
@@ -810,7 +802,7 @@ function routes(db, log) {
         } catch (_) {}
       } catch (_) {}
 
-      const autoComposed = episodeStoryboardService.composeStoryboardVideoPrompt(sbRow, styleEn || styleZh, videoRatio);
+      const autoComposed = episodeStoryboardService.composeStoryboardVideoPrompt(sbRow, styleEn, videoRatio);
       const draftRaw =
         req.body && req.body.draft_video_prompt != null ? String(req.body.draft_video_prompt) : '';
       const draftTrim = draftRaw.trim();
@@ -887,11 +879,11 @@ function routes(db, log) {
             .get(sbRow.scene_id);
           if (sc) {
             const bits = [sc.location, sc.time].filter((x) => x != null && String(x).trim());
-            const head = bits.join('，');
+            const head = bits.join(', ');
             const pr = sc.prompt != null ? String(sc.prompt).trim() : '';
             linkedSceneText = [head, pr ? `Scene library copy summary: ${clipClassicCtx(pr, 280)}` : '']
               .filter(Boolean)
-              .join('；');
+              .join('; ');
           }
         }
       } catch (_) {}
@@ -974,7 +966,7 @@ function routes(db, log) {
           ? retentionClauses.map((c, i) => `${i + 1}. ${c}`).join('\n')
           : '(No labelled clauses such as "Scene: / Music: / Camera angle: / =VideoRatio:" were parsed; write the full information of CURRENT_VIDEO_DRAFT into the polished draft as-is, without dropping any clause class.)',
         '',
-        `VISUAL_STYLE (weave it into the polished draft; English mood descriptions and texture words are both fine):\nSTYLE_ZH: ${styleZh || '(none)'}\nSTYLE_EN: ${styleEn || '(none)'}`,
+        `VISUAL_STYLE (weave it into the polished draft; English mood descriptions and texture words are both fine):\nSTYLE_EN: ${styleEn || '(none)'}`,
       ].join('\n');
 
       res.status(200);

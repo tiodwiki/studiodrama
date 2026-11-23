@@ -818,11 +818,6 @@ async function extractDescriptionFromImage(db, log, entityType, imageUrl, entity
 function isRefusalResponse(text) {
   if (!text) return false;
   const refusalPatterns = [
-    /无法识别.*人物/,
-    /无法.*识别.*特征/,
-    /无法.*分析.*人物/,
-    /无法.*描述.*人物/,
-    /抱歉.*无法.*识别/,
     /cannot identify/i,
     /can't identify/i,
     /unable to identify/i,

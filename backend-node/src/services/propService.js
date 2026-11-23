@@ -136,7 +136,6 @@ async function generatePropPromptOnly(db, log, cfg, propId, modelName, style) {
       ...polishCfg,
       style: {
         ...polishCfg.style,
-        default_style_zh: so,
         default_style_en: so,
         default_style: so,
       },

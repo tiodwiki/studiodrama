@@ -649,7 +649,7 @@ function shouldUseVolcOmniMultiReference(protocol, modelName, referenceUrls) {
 
 /**
  * Volcano Seedance series: normalize duration (seconds) by model version.
- * - 2.x：4–15
+ * - 2.x: 4-15
  * - 1.5 Pro/Lite: 5–12 (official docs)
  * - 1.0 Pro/Lite: only 5 or 10
  */
@@ -887,7 +887,7 @@ async function callVolcengineOmniVideoApi(config, log, opts) {
  * Kling Omni-Video
  * - Official (api.klingai.com / api-beijing.klingai.com): POST {base}/v1/videos/omni-video, poll GET {base}/v1/videos/omni-video/{taskId}
  * - Relays like ffir: POST {base}/kling/v1/videos/omni-video, query GET {base}/kling/v1/images/omni-image/{taskId}
- * model_name：kling-video-o1 / kling-v3-omni
+ * model_name: kling-video-o1 / kling-v3-omni
  */
 async function callKlingOmniVideoApi(config, log, opts) {
   const cfg = applyKlingOmniEnvOverrides(config);
@@ -1130,8 +1130,8 @@ function isAgnesBuiltinQueryEndpoint(ep) {
 
 /**
  * Agnes result query:
- * - Video 2.5 / 2.5 Flash：GET {origin}/agnesapi?video_id=&model_name=
- * - Video V2.0：GET {origin}/v1/videos/{task_id}
+ * - Video 2.5 / 2.5 Flash: GET {origin}/agnesapi?video_id=&model_name=
+ * - Video V2.0: GET {origin}/v1/videos/{task_id}
  */
 function isAgnesVideo25Model(model) {
   return /agnes-video-2\.5/i.test(String(model || ''));

@@ -15,14 +15,12 @@ function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Parse character names out of character anchor lines */
+/** Parse character names out of character anchor lines (English "Character: Name" lines only) */
 function parseCharacterNameFromAnchorLine(line) {
   const s = String(line || '').trim();
   if (!s) return null;
   const en = s.match(/^Character:\s*([^;]+)/i);
   if (en) return en[1].trim();
-  const zh = s.match(/^([\u4e00-\u9fa5·]{1,10})/);
-  if (zh) return zh[1].trim();
   return null;
 }
 
@@ -37,7 +35,7 @@ function parseNamesFromAnchorLines(anchorLines) {
 
 function isReferenceAppearanceParen(inner) {
   const t = String(inner || '').trim();
-  return /参考图|reference\s*image/i.test(t);
+  return /reference\s*image/i.test(t);
 }
 
 /** Normalize the parenthesised appearance description of allowed characters to "the character in the reference image" */
@@ -47,11 +45,6 @@ function normalizeAllowedCharacterAppearance(text, allowedNames) {
   for (const name of allowedNames || []) {
     if (!name) continue;
     const esc = escapeRegExp(name);
-    out = out.replace(new RegExp(`${esc}（([^）]*)）`, 'g'), (match, inner) => {
-      if (isReferenceAppearanceParen(inner)) return match;
-      hits.push({ name, removed_appearance: inner.slice(0, 120) });
-      return `${name} (the character in the reference image)`;
-    });
     out = out.replace(new RegExp(`${esc}\\(([^)]*)\\)`, 'g'), (match, inner) => {
       if (isReferenceAppearanceParen(inner)) return match;
       hits.push({ name, removed_appearance: inner.slice(0, 120) });
@@ -76,11 +69,7 @@ function stripUnlistedCharacterClauses(text, allowedNames, allDramaNames) {
     if (!name || allowed.has(name)) continue;
     const esc = escapeRegExp(name);
     const before = out;
-    out = out.replace(new RegExp(`[，,]?${esc}（[^）]*）`, 'g'), '');
-    out = out.replace(
-      new RegExp(`[，,]?${esc}(?:位于|站在|坐在|表情|眼神|面向|背对)[^，,]+`, 'g'),
-      ''
-    );
+    out = out.replace(new RegExp(`${esc}\\s*\\([^)]*\\)`, 'g'), '');
     if (out !== before) hits.push({ name });
   }
 
@@ -89,28 +78,15 @@ function stripUnlistedCharacterClauses(text, allowedNames, allDramaNames) {
 
 /** Common appearance-description fragments in scene/environment sentences (when there is no character-name prefix) */
 const SCENE_APPEARANCE_FRAGMENTS = [
-  /面容[\u4e00-\u9fa5a-zA-Z]{0,20}/g,
-  /眉眼[\u4e00-\u9fa5a-zA-Z]{0,20}/g,
-  /面部轮廓[\u4e00-\u9fa5a-zA-Z]{0,20}/g,
-  /眉头微皱/g,
-  /眼神[\u4e00-\u9fa5]{0,12}/g,
-  /长发[\u4e00-\u9fa5]{0,16}/g,
-  /短发[\u4e00-\u9fa5]{0,16}/g,
-  /束发[\u4e00-\u9fa5]{0,12}/g,
-  /马尾[\u4e00-\u9fa5]{0,12}/g,
-  /发色[\u4e00-\u9fa5]{0,12}/g,
-  /肤质[\u4e00-\u9fa5]{0,12}/g,
-  /皮肤纹理[\u4e00-\u9fa5]{0,12}/g,
-  /毛孔清晰可见/g,
-  /hair\s+(style|color|length)[^,，.]*/gi,
-  /facial\s+features[^,，.]*/gi,
-  /face\s+shape[^,，.]*/gi,
+  /hair\s+(style|color|length)[^,.]*/gi,
+  /facial\s+features[^,.]*/gi,
+  /face\s+shape[^,.]*/gi,
 ];
 
 function stripSceneAppearanceFragments(text) {
   const hits = [];
   let out = String(text || '');
-  const sceneSegRe = /(场景为[^，,。]+|环境[^，,。]+|背景[^，,。]{0,80})/g;
+  const sceneSegRe = /(The scene is[^.]{0,300}|Environment[^.]{0,300}|Background[^.]{0,300})/gi;
   out = out.replace(sceneSegRe, (seg) => {
     let s = seg;
     let fragmentCount = 0;
@@ -121,7 +97,7 @@ function stripSceneAppearanceFragments(text) {
         return '';
       });
     }
-    const cleaned = s.replace(/[，,]{2,}/g, '，').replace(/^[，,\s]+|[，,\s]+$/g, '');
+    const cleaned = s.replace(/,\\s*,/g, ',').replace(/^[,\\s]+|[,\\s]+$/g, '');
     if (fragmentCount > 0) {
       hits.push({ scene_segment_preview: seg.slice(0, 80), fragments_removed: fragmentCount });
     }
@@ -133,7 +109,7 @@ function stripSceneAppearanceFragments(text) {
 /** After an absent character is removed, subject-less placement clauses such as ", standing on the right of the frame" may be left behind */
 function stripOrphanPositionClauses(text) {
   const hits = [];
-  const out = String(text || '').replace(/[，,](位于画面[^，,]+)/g, (full, clause, offset, str) => {
+  const out = String(text || '').replace(/,\s*((?:standing|sitting|positioned|located)\b[^,]*(?:frame|picture|shot)[^,]*)/gi, (full, clause, offset, str) => {
     const before = str.slice(Math.max(0, offset - 100), offset);
     if (/reference image\)/i.test(before)) return full;
     hits.push({ removed_clause: clause });
@@ -142,18 +118,13 @@ function stripOrphanPositionClauses(text) {
   return { text: out, hits };
 }
 
-/** Boilerplate about modern indoor prop sizes injected by old first/last-frame templates (copied into period storyboards regardless of era; must be removed) */
-const MODERN_PROP_BOILERPLATE_PATTERNS = [
-  /所有道具严格真实物理比例[，,]?智能手机为正常[\d.\-–—]+英寸平放于茶几上[，,]?画面高度占比[\d.%\-–—]+[，,]?绝不可立起或夸大[，,]?茶几高度约[\d]+cm[，,]?书籍和遥控器均为真实家居小尺寸[，,]?所有道具均为次要环境元素/g,
-  /智能手机为正常[\d.\-–—]+英寸平放于茶几上[，,]?画面高度占比[\d.%\-–—]+[，,]?绝不可立起或夸大/g,
-  /智能手机(?:\/平板)?(?:为|是)?(?:真实|正常)[\d.\-–—]+英寸[^，,。]*/g,
-  /书籍和遥控器均为真实家居小尺寸/g,
-  /遥控器均为真实家居小尺寸/g,
-  /A5\/A4(?:真实|家居)?尺寸/g,
-  /画面高度占比(?:严格)?[\d.%\-–—]+(?:以内)?/g,
-  /平放于茶几(?:表面|上)[^，,。]*/g,
-  /茶几高度约[\d]+cm/g,
-];
+/**
+ * Boilerplate about modern indoor prop sizes injected by old first/last-frame templates.
+ * The old patterns matched Chinese boilerplate text stored in legacy prompts; they were
+ * removed with the switch to English-only prompts, so this step is now a no-op.
+ * Old Chinese prompts are no longer cleaned (English-only by design).
+ */
+const MODERN_PROP_BOILERPLATE_PATTERNS = [];
 
 function stripModernPropBoilerplate(text) {
   const hits = [];
@@ -170,10 +141,11 @@ function stripModernPropBoilerplate(text) {
 
 function cleanupPunctuation(text) {
   return String(text || '')
-    .replace(/[，,]{2,}/g, '，')
-    .replace(/，\s*，/g, '，')
-    .replace(/^[，,\s]+|[，,\s]+$/g, '')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/,{2,}/g, ',')
+    .replace(/,\s*,/g, ',')
+    .replace(/,\s*\./g, '.')
+    .replace(/^[,\\s]+|[,\\s]+$/g, '')
+    .replace(/\\s{2,}/g, ' ')
     .trim();
 }
 
@@ -230,7 +202,6 @@ function logSanitizeReport(log, report, ctx) {
     log.info(`[Frame prompt sanitize] Step hit: ${step.step}`, {
       ...base,
       hit_count: step.hit_count,
-      removed_chars: step.removed_chars,
       hits: step.hits,
     });
   }

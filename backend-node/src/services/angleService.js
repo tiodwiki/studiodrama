@@ -90,30 +90,31 @@ function toPromptFragment(h, v, s) {
 // ─── Legacy text parsing (backward compatible) ────────────────────────────────────────────────────
 
 /**
- * Legacy keyword -> enum value mapping (loose matching). Chinese keywords are kept so older stored values still parse.
+ * Legacy keyword -> enum value mapping (loose matching, English only).
+ * Old Chinese stored values no longer parse (English-only by design).
  */
-const ZH_H_MAP = [
-  { keys: ['背后', '背面', '从背', 'back'],                          val: 'back' },
-  { keys: ['前左', '左前', 'front-left', 'front_left'],              val: 'front_left' },
-  { keys: ['前右', '右前', 'front-right', 'front_right'],            val: 'front_right' },
-  { keys: ['左侧', '正侧', '侧面', 'side', 'left'],                  val: 'left' },
-  { keys: ['右侧', 'right'],                                          val: 'right' },
-  { keys: ['后左', '左后', 'back-left', 'back_left'],                val: 'back_left' },
-  { keys: ['后右', '右后', 'back-right', 'back_right'],              val: 'back_right' },
-  { keys: ['正面', '前方', '面向', 'front'],                         val: 'front' },
+const H_MAP = [
+  { keys: ['back'],                          val: 'back' },
+  { keys: ['front-left', 'front_left'],              val: 'front_left' },
+  { keys: ['front-right', 'front_right'],            val: 'front_right' },
+  { keys: ['side', 'left'],                  val: 'left' },
+  { keys: ['right'],                                          val: 'right' },
+  { keys: ['back-left', 'back_left'],                val: 'back_left' },
+  { keys: ['back-right', 'back_right'],              val: 'back_right' },
+  { keys: ['front'],                         val: 'front' },
 ];
 
-const ZH_V_MAP = [
-  { keys: ['虫眼', '极低', 'worm'],               val: 'worm' },
-  { keys: ['仰', 'low angle', 'low-angle'],       val: 'low' },
-  { keys: ['俯', 'high angle', 'bird'],            val: 'high' },
-  { keys: ['平视', 'eye-level', 'eye level'],     val: 'eye_level' },
+const V_MAP = [
+  { keys: ['worm'],               val: 'worm' },
+  { keys: ['low angle', 'low-angle'],       val: 'low' },
+  { keys: ['high angle', 'bird'],            val: 'high' },
+  { keys: ['eye-level', 'eye level'],     val: 'eye_level' },
 ];
 
-const ZH_S_MAP = [
-  { keys: ['特写', '近景', 'close'],              val: 'close_up' },
-  { keys: ['全景', '远景', '大全', 'wide', 'long shot', 'establishing'], val: 'wide' },
-  { keys: ['中景', '半身', 'medium'],             val: 'medium' },
+const S_MAP = [
+  { keys: ['close'],              val: 'close_up' },
+  { keys: ['wide', 'long shot', 'establishing'], val: 'wide' },
+  { keys: ['medium'],             val: 'medium' },
 ];
 
 function matchMap(text, map) {
@@ -135,9 +136,9 @@ function matchMap(text, map) {
 function parseFromLegacyText(angleText, shotType = '') {
   const combined = `${angleText || ''} ${shotType || ''}`;
 
-  const h = matchMap(combined, ZH_H_MAP) || 'front';
-  const v = matchMap(combined, ZH_V_MAP) || 'eye_level';
-  const s = matchMap(combined, ZH_S_MAP) || 'medium';
+  const h = matchMap(combined, H_MAP) || 'front';
+  const v = matchMap(combined, V_MAP) || 'eye_level';
+  const s = matchMap(combined, S_MAP) || 'medium';
 
   return { h, v, s };
 }
@@ -154,13 +155,13 @@ function fromLegacyText(angleText, shotType = '') {
 }
 
 /**
- * Convert the structured angle triplet into a short label (for frontend display). The function name is kept for compatibility; labels are now English.
+ * Convert the structured angle triplet into a short English label (for frontend display).
  * @param {string} h
  * @param {string} v
  * @param {string} s
  * @returns {string}
  */
-function toChineseLabel(h, v, s) {
+function toEnglishLabel(h, v, s) {
   const hLabel = { front:'Front', front_left:'Front-left', left:'Left side', back_left:'Back-left', back:'Back', back_right:'Back-right', right:'Right side', front_right:'Front-right' }[h] || 'Front';
   const vLabel = { worm:'Worm\'s-eye up', low:'Low-angle up', eye_level:'Eye level', high:'High-angle down' }[v] || 'Eye level';
   const sLabel = { close_up:'Close-up', medium:'Medium shot', wide:'Long shot' }[s] || 'Medium shot';
@@ -178,7 +179,7 @@ function listAllAngles() {
       for (const s of Object.values(SHOT_SIZE)) {
         result.push({
           h, v, s,
-          label: toChineseLabel(h, v, s),
+          label: toEnglishLabel(h, v, s),
           prompt_fragment: toPromptFragment(h, v, s),
         });
       }
@@ -217,18 +218,18 @@ const MOVEMENT_DESC = {
   handheld: 'handheld shot, subtle natural camera shake, documentary feel',
 };
 
-/** Legacy keyword -> movement enum (Chinese keywords kept for older stored values) */
-const ZH_MOVEMENT_MAP = [
-  { keys: ['固定', '不动', 'static', 'locked'],                      val: 'static'   },
-  { keys: ['推镜', '推进', '推', 'push in', 'dolly in', 'push'],    val: 'push'     },
-  { keys: ['拉镜', '拉出', '拉', 'pull back', 'dolly out', 'pull'], val: 'pull'     },
-  { keys: ['横移', '横摇', '摇镜', '摇', 'pan'],                    val: 'pan'      },
-  { keys: ['纵摇', '上摇', '下摇', 'tilt'],                         val: 'tilt'     },
-  { keys: ['跟镜', '跟拍', '跟随', 'track'],                        val: 'tracking' },
-  { keys: ['升镜', '向上', 'crane up'],                              val: 'crane_up' },
-  { keys: ['降镜', '向下', 'crane down'],                            val: 'crane_dn' },
-  { keys: ['环绕', '绕', 'orbit', 'arc'],                           val: 'orbit'    },
-  { keys: ['手持', 'handheld'],                                      val: 'handheld' },
+/** Legacy keyword -> movement enum (English keywords only) */
+const MOVEMENT_MAP = [
+  { keys: ['static', 'locked'],                      val: 'static'   },
+  { keys: ['push in', 'dolly in', 'push'],    val: 'push'     },
+  { keys: ['pull back', 'dolly out', 'pull'], val: 'pull'     },
+  { keys: ['pan'],                    val: 'pan'      },
+  { keys: ['tilt'],                         val: 'tilt'     },
+  { keys: ['track'],                        val: 'tracking' },
+  { keys: ['crane up'],                              val: 'crane_up' },
+  { keys: ['crane down'],                            val: 'crane_dn' },
+  { keys: ['orbit', 'arc'],                           val: 'orbit'    },
+  { keys: ['handheld'],                                      val: 'handheld' },
 ];
 
 /**
@@ -243,7 +244,7 @@ function movementToPrompt(movement) {
   if (MOVEMENT_DESC[m]) return MOVEMENT_DESC[m];
   // Then try the legacy keyword match
   const lower = m.toLowerCase();
-  for (const entry of ZH_MOVEMENT_MAP) {
+  for (const entry of MOVEMENT_MAP) {
     if (entry.keys.some(k => lower.includes(k.toLowerCase()))) {
       return MOVEMENT_DESC[entry.val] || null;
     }
@@ -285,20 +286,20 @@ const LIGHTING_DESC = {
   neon:        'vivid neon lighting, colored artificial lights, cyberpunk atmosphere',
 };
 
-/** Legacy lighting keywords -> enum (Chinese keywords kept for older stored values) */
-const ZH_LIGHTING_MAP = [
-  { keys: ['自然光', '日光', 'natural'],          val: 'natural'     },
-  { keys: ['顺光', '正面光', 'front light'],      val: 'front'       },
-  { keys: ['侧光', 'side light'],                 val: 'side'        },
-  { keys: ['逆光', '背光', 'backlit', 'back light'], val: 'backlit'  },
-  { keys: ['顶光', '头顶光', 'top light'],        val: 'top'         },
-  { keys: ['底光', '脚灯', 'under light'],        val: 'under'       },
-  { keys: ['柔光', '散射', 'soft light'],         val: 'soft'        },
-  { keys: ['戏剧', '明暗', '强对比', 'dramatic', 'chiaroscuro'], val: 'dramatic' },
-  { keys: ['黄金时段', '黄昏', '金色光', 'golden hour'], val: 'golden_hour' },
-  { keys: ['蓝调', '傍晚', 'blue hour'],          val: 'blue_hour'   },
-  { keys: ['夜景', '夜晚', '低调', 'night'],      val: 'night'       },
-  { keys: ['霓虹', '赛博', 'neon', 'cyberpunk'],  val: 'neon'        },
+/** Legacy lighting keywords -> enum (English keywords only) */
+const LIGHTING_MAP = [
+  { keys: ['natural'],          val: 'natural'     },
+  { keys: ['front light'],      val: 'front'       },
+  { keys: ['side light'],                 val: 'side'        },
+  { keys: ['backlit', 'back light'], val: 'backlit'  },
+  { keys: ['top light'],        val: 'top'         },
+  { keys: ['under light'],        val: 'under'       },
+  { keys: ['soft light'],         val: 'soft'        },
+  { keys: ['dramatic', 'chiaroscuro'], val: 'dramatic' },
+  { keys: ['golden hour'], val: 'golden_hour' },
+  { keys: ['blue hour'],          val: 'blue_hour'   },
+  { keys: ['night'],      val: 'night'       },
+  { keys: ['neon', 'cyberpunk'],  val: 'neon'        },
 ];
 
 function lightingToPrompt(lighting) {
@@ -306,7 +307,7 @@ function lightingToPrompt(lighting) {
   const l = String(lighting).trim();
   if (LIGHTING_DESC[l]) return LIGHTING_DESC[l];
   const lower = l.toLowerCase();
-  for (const entry of ZH_LIGHTING_MAP) {
+  for (const entry of LIGHTING_MAP) {
     if (entry.keys.some(k => lower.includes(k.toLowerCase()))) {
       return LIGHTING_DESC[entry.val] || null;
     }
@@ -332,12 +333,12 @@ const DOF_DESC = {
   deep:            'deep focus, everything sharp from foreground to background, wide depth of field',
 };
 
-/** Legacy depth-of-field keywords -> enum (Chinese keywords kept for older stored values) */
-const ZH_DOF_MAP = [
-  { keys: ['极浅', '大光圈', 'extreme shallow', 'razor thin'],   val: 'extreme_shallow' },
-  { keys: ['浅Depth of field', '浅', 'shallow', 'bokeh'],                  val: 'shallow'         },
-  { keys: ['中Depth of field', '适中', 'medium dof'],                      val: 'medium'          },
-  { keys: ['深Depth of field', '全焦', '超焦', 'deep focus', 'deep dof'],  val: 'deep'            },
+/** Legacy depth-of-field keywords -> enum (English keywords only) */
+const DOF_MAP = [
+  { keys: ['extreme shallow', 'razor thin'],   val: 'extreme_shallow' },
+  { keys: ['shallow', 'bokeh'],                  val: 'shallow'         },
+  { keys: ['medium dof'],                      val: 'medium'          },
+  { keys: ['deep focus', 'deep dof'],  val: 'deep'            },
 ];
 
 function dofToPrompt(dof) {
@@ -345,7 +346,7 @@ function dofToPrompt(dof) {
   const d = String(dof).trim();
   if (DOF_DESC[d]) return DOF_DESC[d];
   const lower = d.toLowerCase();
-  for (const entry of ZH_DOF_MAP) {
+  for (const entry of DOF_MAP) {
     if (entry.keys.some(k => lower.includes(k.toLowerCase()))) {
       return DOF_DESC[entry.val] || null;
     }
@@ -384,29 +385,29 @@ function inferPhotographyParams(sb) {
 
   // ── Lighting inference (in priority order) ──
   let lighting = null;
-  if (/霓虹|赛博|neon|cyberpunk/.test(combined))                              lighting = 'neon';
-  else if (/逆光|背光|backlit|轮廓光|rim light/.test(combined))               lighting = 'backlit';
-  else if (/戏剧|明暗|强对比|chiaroscuro|dramatic|noir/.test(combined))       lighting = 'dramatic';
-  else if (/黄金时段|黄昏|金色光|夕阳|落日|golden/.test(combined))            lighting = 'golden_hour';
-  else if (/蓝调|蓝光|暮色|blue hour|twilight/.test(combined))                lighting = 'blue_hour';
-  else if (/夜晚|夜景|深夜|午夜|night/.test(combined))                        lighting = 'night';
-  else if (/顶光|头顶|top light/.test(combined))                              lighting = 'top';
-  else if (/底光|脚灯|underlight/.test(combined))                             lighting = 'under';
-  else if (/侧光|side light|侧面光/.test(combined))                           lighting = 'side';
-  else if (/柔光|散射|soft light|soft/.test(combined))                        lighting = 'soft';
-  else if (/顺光|正面光|front light/.test(combined))                          lighting = 'front';
-  else if (/自然光|日光|阳光|natural light|sunlight/.test(combined))          lighting = 'natural';
-  else if (/白天|清晨|午后|daytime|morning|afternoon/.test(combined))         lighting = 'natural';
+  if (/neon|cyberpunk/.test(combined))                              lighting = 'neon';
+  else if (/backlit|rim light/.test(combined))               lighting = 'backlit';
+  else if (/chiaroscuro|dramatic|noir/.test(combined))       lighting = 'dramatic';
+  else if (/golden/.test(combined))            lighting = 'golden_hour';
+  else if (/blue hour|twilight/.test(combined))                lighting = 'blue_hour';
+  else if (/night/.test(combined))                        lighting = 'night';
+  else if (/top light/.test(combined))                              lighting = 'top';
+  else if (/underlight/.test(combined))                             lighting = 'under';
+  else if (/side light/.test(combined))                           lighting = 'side';
+  else if (/soft light|soft/.test(combined))                        lighting = 'soft';
+  else if (/front light/.test(combined))                          lighting = 'front';
+  else if (/natural light|sunlight/.test(combined))          lighting = 'natural';
+  else if (/daytime|morning|afternoon/.test(combined))         lighting = 'natural';
 
   // ── Depth of field inference (by shot size) ──
   let dof = null;
   const angleS = sb.angle_s || '';
   const shotType = (sb.shot_type || '').toLowerCase();
-  if (angleS === 'close_up' || /特写|close.?up|extreme close/.test(shotType)) {
+  if (angleS === 'close_up' || /close.?up|extreme close/.test(shotType)) {
     dof = 'shallow';
-  } else if (angleS === 'wide' || /大远景|远景|long shot|wide shot/.test(shotType)) {
+  } else if (angleS === 'wide' || /long shot|wide shot/.test(shotType)) {
     dof = 'deep';
-  } else if (angleS === 'medium' || /中景|medium shot/.test(shotType)) {
+  } else if (angleS === 'medium' || /medium shot/.test(shotType)) {
     dof = 'medium';
   }
 
@@ -418,7 +419,7 @@ function inferPhotographyParams(sb) {
     movement = MOVEMENT_DESC[rawMovement] ? rawMovement : null;
     if (!movement) {
       const lower = rawMovement.toLowerCase();
-      for (const entry of ZH_MOVEMENT_MAP) {
+      for (const entry of MOVEMENT_MAP) {
         if (entry.keys.some(k => lower.includes(k.toLowerCase()))) {
           movement = entry.val;
           break;
@@ -446,6 +447,6 @@ module.exports = {
   inferPhotographyParams,
   parseFromLegacyText,
   fromLegacyText,
-  toChineseLabel,
+  toEnglishLabel,
   listAllAngles,
 };

@@ -11,7 +11,6 @@ function applySceneStyleOverride(cfg, styleOverride) {
     ...cfg,
     style: {
       ...(cfg?.style || {}),
-      default_style_zh: o,
       default_style_en: o,
       default_style: o,
     },
@@ -150,19 +149,16 @@ function getSceneById(db, id) {
  * Merge the text AI's four-view description + layout instructions + style into a complete image prompt for the image AI
  * Counterpart of the character buildFourViewImagePrompt (style pinned at the top + restated at the end)
  */
-function buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
+function buildSceneFourViewImagePrompt(fourViewDescription, styleEn) {
   const imageLayoutInstruction = promptI18n.getSceneGenerateImagePrompt();
-  const zh = (styleZh || '').trim();
   const en = (styleEn || '').trim();
 
   const styleLines = [];
-  if (zh) styleLines.push(`[Art style — top priority] Unified across the four panels: ${zh}`);
-  if (en && en !== zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
-  else if (en && !zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
+  if (en) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
   const styleHeader = styleLines.length ? `${styleLines.join('\n')}\n\n` : '';
 
   const tailParts = [];
-  if (zh || en) tailParts.push(`Reiterate: same art style as above (${en || zh}). No people, no text.`);
+  if (en) tailParts.push(`Reiterate: same art style as above (${en}). No people, no text.`);
   const tail = tailParts.length ? `\n\n---\n\n${tailParts.join(' ')}` : '';
 
   return `${styleHeader}${imageLayoutInstruction}\n\n---\n\n${fourViewDescription}${tail}`;
@@ -171,19 +167,16 @@ function buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
 /**
  * Merge the text AI's single-image scene description + layout instructions + style into a complete image prompt for the image AI
  */
-function buildSceneSingleImagePrompt(description, styleEn, styleZh) {
+function buildSceneSingleImagePrompt(description, styleEn) {
   const imageLayoutInstruction = promptI18n.getSceneGenerateSingleImagePrompt();
-  const zh = (styleZh || '').trim();
   const en = (styleEn || '').trim();
 
   const styleLines = [];
-  if (zh) styleLines.push(`[Art style — top priority] ${zh}`);
-  if (en && en !== zh) styleLines.push(`MANDATORY ART STYLE: ${en}.`);
-  else if (en && !zh) styleLines.push(`MANDATORY ART STYLE: ${en}.`);
+  if (en) styleLines.push(`MANDATORY ART STYLE: ${en}.`);
   const styleHeader = styleLines.length ? `${styleLines.join('\n')}\n\n` : '';
 
   const tailParts = [];
-  if (zh || en) tailParts.push(`Reiterate: same art style as above (${en || zh}). No people, no text.`);
+  if (en) tailParts.push(`Reiterate: same art style as above (${en}). No people, no text.`);
   const tail = tailParts.length ? `\n\n---\n\n${tailParts.join(' ')}` : '';
 
   return `${styleHeader}${imageLayoutInstruction}\n\n---\n\n${description}${tail}`;
@@ -239,8 +232,7 @@ async function generateScenePromptOnly(db, log, cfg, sceneId, modelName, style) 
   }
 
   const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
-  const styleZh = (mergedCfg.style.default_style_zh || '').trim();
-  const polishedPrompt = buildSceneFourViewImagePrompt(fourViewDescription.trim(), styleEn, styleZh);
+  const polishedPrompt = buildSceneFourViewImagePrompt(fourViewDescription.trim(), styleEn);
 
   db.prepare('UPDATE scenes SET polished_prompt = ?, updated_at = ? WHERE id = ?').run(
     polishedPrompt, new Date().toISOString(), Number(sceneId)
@@ -294,8 +286,7 @@ async function generateSceneSinglePromptOnly(db, log, cfg, sceneId, modelName, s
   }
 
   const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
-  const styleZh = (mergedCfg.style.default_style_zh || '').trim();
-  const polishedPrompt = buildSceneSingleImagePrompt(singleViewDescription.trim(), styleEn, styleZh);
+  const polishedPrompt = buildSceneSingleImagePrompt(singleViewDescription.trim(), styleEn);
 
   db.prepare('UPDATE scenes SET polished_prompt_single = ?, updated_at = ? WHERE id = ?').run(
     polishedPrompt, new Date().toISOString(), Number(sceneId)
@@ -353,8 +344,7 @@ async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, styl
     }
 
     const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
-    const styleZh = (mergedCfg.style.default_style_zh || '').trim();
-    imagePrompt = buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh);
+    imagePrompt = buildSceneFourViewImagePrompt(fourViewDescription, styleEn);
 
     // Save it along the way for reuse next time
     try {
@@ -431,8 +421,7 @@ async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style)
     }
 
     const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
-    const styleZh = (mergedCfg.style.default_style_zh || '').trim();
-    imagePrompt = buildSceneSingleImagePrompt(singleViewDescription, styleEn, styleZh);
+    imagePrompt = buildSceneSingleImagePrompt(singleViewDescription, styleEn);
 
     try {
       db.prepare('UPDATE scenes SET polished_prompt_single = ?, updated_at = ? WHERE id = ?').run(
