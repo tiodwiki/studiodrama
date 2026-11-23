@@ -1,254 +1,254 @@
-# AI 配置指南
+# AI Configuration Guide
 
-**导航：[项目主页](../README.md) | [快速开始](quickstart.md) | [English](en.md)**
-
----
-
-## 目录
-
-- [配置入口](#配置入口)
-- [三类模型配置](#三类模型配置)
-- [阿里云 DashScope（通义）](#阿里云-dashscope通义)
-  - [申请 API Key](#申请-api-key)
-  - [可用模型](#可用模型)
-  - [配置示例](#配置示例)
-- [火山引擎 Volcengine（豆包）](#火山引擎-volcengine豆包)
-  - [申请 API Key](#申请-api-key-1)
-  - [可用模型](#可用模型-1)
-  - [配置示例](#配置示例-1)
-- [本地部署模型（Ollama 等）](#本地部署模型ollama-等)
-- [其他 OpenAI 兼容接口](#其他-openai-兼容接口)
-- [一键配置功能](#一键配置功能)
-- [连接测试](#连接测试)
-- [常见问题](#常见问题)
+**Navigation: [Project Home](../README.md) | [Quick Start](quickstart.md) | [English](en.md)**
 
 ---
 
-## 配置入口
+## Contents
 
-点击软件右上角 **「AI 配置」** 按钮，进入 AI 服务管理页面。
-
-页面分为三个 Tab：
-- **文本生成** — 用于生成剧本、分镜脚本、提示词等
-- **图片生成** — 用于生成角色图、场景图、分镜图
-- **视频生成** — 用于生成分镜视频片段
-
-每类模型可独立配置不同的服务商和模型，互不影响。
+- [Where to Configure](#where-to-configure)
+- [Three Model Types](#three-model-types)
+- [Alibaba Cloud DashScope (Qwen)](#alibaba-cloud-dashscope-qwen)
+  - [Getting an API Key](#getting-an-api-key)
+  - [Available Models](#available-models)
+  - [Example Configuration](#example-configuration)
+- [Volcengine (Doubao)](#volcengine-doubao)
+  - [Getting an API Key](#getting-an-api-key-1)
+  - [Available Models](#available-models-1)
+  - [Example Configuration](#example-configuration-1)
+- [Locally Deployed Models (Ollama, etc.)](#locally-deployed-models-ollama-etc)
+- [Other OpenAI-Compatible Endpoints](#other-openai-compatible-endpoints)
+- [One-Click Setup](#one-click-setup)
+- [Connection Test](#connection-test)
+- [FAQ](#faq)
 
 ---
 
-## 三类模型配置
+## Where to Configure
 
-| 类型 | 用途 | 推荐服务商 |
+Click the **"AI Config"** button in the top-right of the app to open the AI service management page.
+
+The page has three tabs:
+- **Text generation** — script generation, storyboard scripts, prompt writing, etc.
+- **Image generation** — character portraits, scene backgrounds, storyboard frames
+- **Video generation** — storyboard video clips
+
+Each model type can use a different provider and model, independently of the others.
+
+---
+
+## Three Model Types
+
+| Type | Used for | Recommended providers |
 |------|------|----------|
-| 文本生成 | 剧本生成、角色提取、分镜脚本、提示词优化 | 通义 Qwen、豆包 Pro |
-| 图片生成 | 角色形象图、场景背景图、分镜静帧图 | 通义万象、豆包图片 |
-| 视频生成 | 分镜视频片段 | 豆包 Seedance（经典单链路或 **Seedance 2.0 多图 / 全能模式**） |
+| Text generation | Script generation, character extraction, storyboard scripts, prompt optimization | Qwen, Doubao Pro |
+| Image generation | Character portraits, scene backgrounds, storyboard stills | Qwen Wanx, Doubao images |
+| Video generation | Storyboard video clips | Doubao Seedance (classic single pipeline or **Seedance 2.0 multi-image / Universal mode**) |
 
 ---
 
-## 阿里云 DashScope（通义）
+## Alibaba Cloud DashScope (Qwen)
 
-### 申请 API Key
+### Getting an API Key
 
-1. 访问 [阿里云百炼控制台](https://bailian.console.aliyun.com/)
-2. 注册/登录阿里云账号
-3. 进入「模型广场」，开通你需要的模型（文本类、图片类等）
-4. 左侧菜单点击「API-KEY 管理」，创建新的 API Key
-5. 复制 API Key（以 `sk-` 开头）
+1. Go to the [Alibaba Cloud Bailian console](https://bailian.console.aliyun.com/)
+2. Register / sign in to your Alibaba Cloud account
+3. Open the "Model Gallery" and enable the models you need (text, image, etc.)
+4. In the left menu, click "API-KEY Management" and create a new API key
+5. Copy the API key (starts with `sk-`)
 
-> 新用户通常有免费额度，建议先用免费额度测试。
+> New users usually get free quota — test with that first.
 
-### 可用模型
+### Available Models
 
-**文本生成：**
-| 模型名 | 说明 |
+**Text generation:**
+| Model | Notes |
 |--------|------|
-| `qwen-turbo` | 速度快、成本低，适合批量生成 |
-| `qwen-plus` | 性能均衡，推荐日常使用 |
-| `qwen-max` | 最强文本能力，适合剧本生成 |
-| `qwen-long` | 超长上下文，适合长剧本 |
+| `qwen-turbo` | Fast and cheap, good for batch generation |
+| `qwen-plus` | Balanced performance, recommended for daily use |
+| `qwen-max` | Strongest text capability, good for script generation |
+| `qwen-long` | Very long context, good for long scripts |
 
-**图片生成：**
-| 模型名 | 说明 |
+**Image generation:**
+| Model | Notes |
 |--------|------|
-| `wanx2.1-t2i-turbo` | 速度快，通用图片生成 |
-| `wanx2.1-t2i-plus` | 更高质量 |
-| `wanx-v1` | 经典版本 |
+| `wanx2.1-t2i-turbo` | Fast general image generation |
+| `wanx2.1-t2i-plus` | Higher quality |
+| `wanx-v1` | Classic version |
 
-**视频生成：**
-| 模型名 | 说明 |
+**Video generation:**
+| Model | Notes |
 |--------|------|
-| `wan2.1-t2v-turbo` | 文字转视频，速度较快 |
-| `wan2.1-t2v-plus` | 更高质量 |
+| `wan2.1-t2v-turbo` | Text-to-video, faster |
+| `wan2.1-t2v-plus` | Higher quality |
 
-### 配置示例
+### Example Configuration
 
-在「AI 配置」页面新增配置：
+Add a new config on the "AI Config" page:
 
 ```
-服务商：DashScope
-Base URL：https://dashscope.aliyuncs.com/compatible-mode/v1
-API Key：sk-xxxxxxxxxxxxxxxx
-模型：qwen-plus（文本）/ wanx2.1-t2i-turbo（图片）/ wan2.1-t2v-turbo（视频）
+Provider: DashScope
+Base URL: https://dashscope.aliyuncs.com/compatible-mode/v1
+API Key: sk-xxxxxxxxxxxxxxxx
+Model: qwen-plus (text) / wanx2.1-t2i-turbo (image) / wan2.1-t2v-turbo (video)
 ```
 
 ---
 
-## 火山引擎 Volcengine（豆包）
+## Volcengine (Doubao)
 
-### 申请 API Key
+### Getting an API Key
 
-1. 访问 [火山方舟控制台](https://console.volcengine.com/ark)
-2. 注册/登录火山引擎账号
-3. 进入「模型广场」，开通所需模型（文本/图片/视频）
-4. 左侧点击「API Key 管理」，创建 API Key
-5. 复制 API Key
+1. Go to the [Volcengine Ark console](https://console.volcengine.com/ark)
+2. Register / sign in to your Volcengine account
+3. Open the "Model Gallery" and enable the models you need (text / image / video)
+4. Click "API Key Management" on the left and create an API key
+5. Copy the API key
 
-> 💡 视频生成（Seedance）需要单独开通，且按生成时长计费，注意控制用量。
+> 💡 Video generation (Seedance) must be enabled separately and is billed by generated duration — watch your usage.
 
-### 可用模型
+### Available Models
 
-**文本生成：**
-| 模型名 | API 端点 ID | 说明 |
+**Text generation:**
+| Model | API endpoint ID | Notes |
 |--------|------------|------|
-| `Doubao-pro-32k` | `doubao-pro-32k-241215` | 通用高性能模型 |
-| `Doubao-lite-32k` | `doubao-lite-32k-241215` | 低成本模型 |
-| `Doubao-pro-128k` | `doubao-pro-128k-241215` | 超长上下文 |
+| `Doubao-pro-32k` | `doubao-pro-32k-241215` | General high-performance model |
+| `Doubao-lite-32k` | `doubao-lite-32k-241215` | Low-cost model |
+| `Doubao-pro-128k` | `doubao-pro-128k-241215` | Very long context |
 
-**图片生成：**
-| 模型名 | API 端点 ID | 说明 |
+**Image generation:**
+| Model | API endpoint ID | Notes |
 |--------|------------|------|
-| `Doubao-seedream-4.5` | `doubao-seedream-4-5-251128` | 高质量图片生成 |
+| `Doubao-seedream-4.5` | `doubao-seedream-4-5-251128` | High-quality image generation |
 
-**视频生成：**
-| 模型名 | API 端点 ID | 说明 |
+**Video generation:**
+| Model | API endpoint ID | Notes |
 |--------|------------|------|
-| `Doubao-Seedance-1.0-pro-fast` | `doubao-seedance-1-0-pro-250528` | 较快速度 |
-| `Doubao-Seedance-1.5-pro` | `doubao-seedance-1-5-pro-251215` | 高质量版 |
-| `Doubao-Seedance-2.0-pro` | `doubao-seedance-2-0-260128` | **Seedance 2.0**，方舟多参考图；配合接口规范 **`volcengine_omni`** 与分镜**全能模式** |
-| `Doubao-Seedance-2.0-fast` | `doubao-seedance-2-0-fast-260128` | Seedance 2.0 快速版 |
+| `Doubao-Seedance-1.0-pro-fast` | `doubao-seedance-1-0-pro-250528` | Faster |
+| `Doubao-Seedance-1.5-pro` | `doubao-seedance-1-5-pro-251215` | Higher quality |
+| `Doubao-Seedance-2.0-pro` | `doubao-seedance-2-0-260128` | **Seedance 2.0**, Ark multi-reference images; use with API spec **`volcengine_omni`** and the storyboard **Universal mode** |
+| `Doubao-Seedance-2.0-fast` | `doubao-seedance-2-0-fast-260128` | Seedance 2.0 fast version |
 
-> ⚠️ 配置中填写模型名时，系统会自动映射到正确的 API 端点 ID，两种写法均可。
+> ⚠️ When you type a model name in the config, the system automatically maps it to the correct API endpoint ID — either form works.
 
-**分镜「全能模式」与接口规范（v1.2.5+，v1.2.7 增强校验）：**
+**Storyboard "Universal Mode" and API specs (v1.2.5+, validation strengthened in v1.2.7):**
 
-- 制作页单个分镜可切换为 **「全能模式」**：中间编辑区为**片段描述**，可用 **`@图片1`、`@图片2`…** 对应参考图顺序（一般为场景 → 角色 → 物品；不含经典分镜中间主图；`@图片N` 后建议加**半角空格**）。若该框有内容，生视频时**只发送这段文本**，不会拼接下方结构化「视频提示词」。
-- 在 **AI 配置 → 视频生成** 中，将 **接口规范** 选为 **`volcengine_omni`**（火山即梦 Seedance 2.0 等多图参考）或 **`kling_omni`**（可灵 Omni）。Seedance **2.x** 单段时长由后端吸附到 **4–15 秒**；方舟多图侧最多 **9** 张参考图。
-- **v1.2.7**：单条生视频前会检测配置是否匹配（`kling_omni`，或 `volcengine_omni` + Seedance 2.x 模型名）；不匹配时弹窗说明，可选强制继续（降级为场景图 / 分镜主图参考）。**经典模式**无分镜参考图时会提示先生成分镜图，不提供纯文案强行生成。
-- 亦可使用 **可灵 Omni** 走同一套全能分镜工作流，详见 AI 配置页内嵌说明。
+- A single storyboard shot on the production page can switch to **"Universal Mode"**: the middle editing area is a **segment description**, where you can use **`@Image1`, `@Image2`…** to refer to reference images in order (usually scene → character → props; not including the classic storyboard's middle main image; add a **half-width space** after `@ImageN`). If this box has content, only this text is sent when generating the video — the structured "video prompt" below is not appended.
+- Under **AI Config → Video generation**, set the **API spec** to **`volcengine_omni`** (Volcengine Jimeng Seedance 2.0 multi-image reference) or **`kling_omni`** (Kling Omni). Seedance **2.x** clip length is snapped by the backend to **4–15 seconds**; Ark multi-image supports up to **9** reference images.
+- **v1.2.7**: before each video generation, the config is checked for a match (`kling_omni`, or `volcengine_omni` + a Seedance 2.x model name); on mismatch a dialog explains the issue and offers to force-continue (falling back to the scene image / storyboard main image as reference). In **classic mode**, if a storyboard has no reference image you are prompted to generate the storyboard image first — plain text-only forced generation is not offered.
+- You can also run the same Universal storyboard workflow with **Kling Omni** — see the inline notes on the AI Config page.
 
-### 配置示例
+### Example Configuration
 
 ```
-服务商：Volcengine
-Base URL：https://ark.cn-beijing.volces.com/api/v3
-API Key：xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-模型：Doubao-pro-32k（文本）/ Doubao-seedream-4.5（图片）/ Doubao-Seedance-1.0-pro-fast（视频）
+Provider: Volcengine
+Base URL: https://ark.cn-beijing.volces.com/api/v3
+API Key: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+Model: Doubao-pro-32k (text) / Doubao-seedream-4.5 (image) / Doubao-Seedance-1.0-pro-fast (video)
 ```
 
-**视频生成参数（可选）：**
-| 参数 | 说明 | 默认值 |
+**Video generation parameters (optional):**
+| Parameter | Notes | Default |
 |------|------|--------|
-| 分辨率 | `720p` / `1080p` / `480p` | `720p` |
-| 视频时长 | 每段分镜的视频秒数（4 / 5 / 8 / 10s） | `5` |
-| seed | 随机种子，固定可复现结果 | 随机 |
-| camera_fixed | 是否固定摄像机 | `false` |
-| watermark | 是否添加水印 | `false` |
+| Resolution | `720p` / `1080p` / `480p` | `720p` |
+| Video length | Seconds per storyboard clip (4 / 5 / 8 / 10s) | `5` |
+| seed | Random seed — fixed seeds reproduce results | random |
+| camera_fixed | Whether the camera is fixed | `false` |
+| watermark | Whether to add a watermark | `false` |
 
 ---
 
-## 本地部署模型（Ollama 等）
+## Locally Deployed Models (Ollama, etc.)
 
-如果你在本机或内网部署了兼容 OpenAI 接口的模型服务（如 Ollama、LM Studio、vLLM 等）：
+If you run an OpenAI-compatible model service locally or on your LAN (Ollama, LM Studio, vLLM, etc.):
 
 ```
-服务商：自定义 / OpenAI 兼容
-Base URL：http://localhost:11434/v1   （Ollama 示例）
-API Key：ollama   （或任意字符串，本地服务通常不验证）
-模型：qwen2.5:7b   （你下载的模型名）
+Provider: Custom / OpenAI-compatible
+Base URL: http://localhost:11434/v1   (Ollama example)
+API Key: ollama   (or any string — local services usually don't validate it)
+Model: qwen2.5:7b   (the model name you downloaded)
 ```
 
-> ⚠️ 本地模型仅适用于**文本生成**，图片和视频生成通常需要专用的云端 API。
+> ⚠️ Local models are only suitable for **text generation** — image and video generation usually need dedicated cloud APIs.
 
 ---
 
-## 其他 OpenAI 兼容接口
+## Other OpenAI-Compatible Endpoints
 
-任何支持 OpenAI Chat Completions 协议的接口均可接入：
+Any endpoint supporting the OpenAI Chat Completions protocol works:
 
 ```
-Base URL：https://your-api-endpoint/v1
-API Key：your-api-key
-模型：your-model-name
+Base URL: https://your-api-endpoint/v1
+API Key: your-api-key
+Model: your-model-name
 ```
 
-常见兼容服务商：DeepSeek、硅基流动（SiliconFlow）、Groq、OpenRouter 等。
+Common compatible providers: DeepSeek, SiliconFlow, Groq, OpenRouter, and others.
 
 ---
 
-## 一键配置功能
+## One-Click Setup
 
-在「AI 配置」页面，点击顶部的：
-- **「一键配置通义」** — 自动创建阿里云 DashScope 的文本/图片/视频三套配置模板
-- **「一键配置火山」** — 自动创建火山引擎的文本/图片/视频三套配置模板
-- **「一键配置 Agnes」**（v1.2.8+）— 自动创建 Agnes AI 的文本/图片/视频三套配置模板（`agnes-2.0-flash` / `agnes-image-2.1-flash` / `agnes-video-v2.0`）
+On the "AI Config" page, click at the top:
+- **"One-click Qwen setup"** — auto-creates text/image/video config templates for Alibaba Cloud DashScope
+- **"One-click Volcengine setup"** — auto-creates text/image/video config templates for Volcengine
+- **"One-click Agnes setup"** (v1.2.8+) — auto-creates text/image/video config templates for Agnes AI (`agnes-2.0-flash` / `agnes-image-2.1-flash` / `agnes-video-v2.0`)
 
-一键配置后，只需填入你的 API Key，其他参数已预填好，点击「保存」即可使用。
+After one-click setup, just fill in your API key — the other parameters are pre-filled — and click "Save".
 
 ---
 
-## 图床配置（v1.2.8+）
+## Image Hosting Config (v1.2.8+)
 
-部分 AI 接口（如 Gemini 图生、Seedance 2.0 角色认证）需要将本地图片上传到公网图床。可在 `backend-node/configs/config.yaml` 的 `image_proxy` 段配置：
+Some AI endpoints (e.g. Gemini image-to-image, Seedance 2.0 character verification) need local images uploaded to a public image host. Configure it in the `image_proxy` section of `backend-node/configs/config.yaml`:
 
 ```yaml
 image_proxy:
-  expire_hours: 2              # 缓存有效期（小时）
+  expire_hours: 2              # cache lifetime (hours)
   use_for_video: true
-  upload_timeout_seconds: 180  # 上传超时（秒），默认 180
-  upload_max_attempts: 2       # 失败重试次数
+  upload_timeout_seconds: 180  # upload timeout (seconds), default 180
+  upload_max_attempts: 2       # retry attempts on failure
   # upload_url: https://your-proxy.example.com/api/upload
 ```
 
-未配置 `upload_url` 时使用内置默认中转地址。缓存 URL 在使用前会探测是否仍有效，失效则自动重新上传。
+If `upload_url` is not set, a built-in default relay is used. Cached URLs are probed for validity before use and re-uploaded automatically if expired.
 
 ---
 
-## 连接测试
+## Connection Test
 
-每条 AI 配置记录右侧有「测试」按钮，点击后会发送一条简短请求验证连接是否正常。  
-测试成功显示绿色提示，失败会显示具体错误信息（如认证失败、模型不存在等）。
-
----
-
-## 常见问题
-
-### Q: API Key 填错了或过期了怎么办？
-
-在「AI 配置」页面找到对应记录，点击编辑，修改 API Key 后保存即可立即生效。
+Each AI config record has a "Test" button on the right — clicking it sends a short request to verify the connection.  
+A successful test shows a green message; a failure shows the specific error (e.g. auth failure, model not found).
 
 ---
 
-### Q: 生成图片时提示「image size must be at least 3686400 pixels」
+## FAQ
 
-这是火山引擎图片生成 API 的最低像素要求。本系统会自动根据项目设定的画面比例计算合适的分辨率（最低 2560×1440），通常无需手动处理。如果仍然报错，请检查是否配置了自定义的 size 参数。
+### Q: What if my API key is wrong or expired?
 
----
-
-### Q: 视频生成提示「model does not exist」
-
-火山引擎视频模型的 API 端点 ID 与展示名称不同。请确认你已在火山方舟控制台开通了该模型，并使用正确的模型名称。系统内置了常见模型名称的映射，两种写法（展示名 / 端点 ID）均支持。
+Find the record on the "AI Config" page, click Edit, fix the API key, and save — it takes effect immediately.
 
 ---
 
-### Q: 生成速度很慢怎么办？
+### Q: Image generation reports "image size must be at least 3686400 pixels"
 
-- 图片生成通常需要 15–60 秒
-- 视频生成通常需要 1–5 分钟（取决于时长和分辨率）
-- 建议使用 `turbo` 或 `fast` 后缀的模型加快速度
-- 如频繁遇到 429 限流，系统会自动重试，无需手动干预
+That's Volcengine's minimum pixel requirement for image generation. The system automatically computes a suitable resolution from the project's aspect ratio (minimum 2560×1440), so usually no action is needed. If it still errors, check whether a custom `size` parameter is configured.
 
 ---
 
-[← 返回项目主页](../README.md)
+### Q: Video generation reports "model does not exist"
+
+Volcengine video models have API endpoint IDs that differ from their display names. Confirm the model is enabled in the Volcengine Ark console and that you use the correct model name. The system has built-in mappings for common model names, and both forms (display name / endpoint ID) are supported.
+
+---
+
+### Q: Generation is very slow — what can I do?
+
+- Image generation usually takes 15–60 seconds
+- Video generation usually takes 1–5 minutes (depending on length and resolution)
+- Use models with a `turbo` or `fast` suffix to speed things up
+- On frequent 429 rate limits, the system retries automatically — no manual action needed
+
+---
+
+[← Back to Project Home](../README.md)

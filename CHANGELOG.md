@@ -1,8 +1,8 @@
 # Changelog
 
-所有版本的重要改动记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
+All notable changes to this project are documented in this file, following [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-**官方仓库：**
+**Official repos:**
 [![GitHub](https://img.shields.io/badge/GitHub-xuanyustudio%2FLocalMiniDrama-181717?logo=github)](https://github.com/xuanyustudio/LocalMiniDrama)
 [![Gitee](https://img.shields.io/badge/Gitee-bi__shang__a%2Flocalminidrama-C71D23?logo=gitee)](https://gitee.com/bi_shang_a/localminidrama)
 
@@ -10,442 +10,442 @@
 
 ## [1.2.9] - 2026-10-16
 
-### 新增
+### Added
 
-- **剧内助手**：剧集页、制作页、画布页右下角可对话操作当前短剧，包括查看项目、写剧本、改角色 / 场景 / 分镜和出图；删除需用户确认。内置短剧技能，也可在数据目录的 `skills/<名字>/SKILL.md` 里追加说明
+- **In-drama assistant**: chat in the bottom-right of the drama page, production page, and canvas page to operate on the current short drama — view the project, write scripts, edit characters / scenes / storyboards, and generate images; deletion requires user confirmation. Includes a built-in short drama skill; you can also add notes in `skills/<name>/SKILL.md` in the data directory
 
-### 优化
+### Changed
 
-- **桌面运行时**：Electron 升到 44，以便在安装包内运行助手
+- **Web runtime**: this fork drops the Electron desktop shell — the app runs as a web app (see [About This Fork](../README.md#about-this-fork) in the README)
 
-### 修复
+### Fixed
 
-- **助手文本模型**：AI 配置的模型字段存了多个模型时，只发送默认模型，不再把整段 JSON 名单当作模型名
+- **Assistant text model**: when the AI config's model field holds multiple models, only the default model is sent — the whole JSON list is no longer used as the model name
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md`、`index.html`、各子包 README 同步 **v1.2.9**
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 与 lock 文件顶层 **version** 统一为 **1.2.9**
+- Root `README.md`, `docs/en.md`, `index.html`, and each sub-package README synced to **v1.2.9**
+- `frontweb` / `backend-node` `package.json` and lock file top-level **version** unified to **1.2.9**
 
 ---
 
 ## [1.2.8] - 2026-07-01
 
-### 新增
+### Added
 
-- **Agnes AI 接入**：新增 `agnes` 接口协议与厂商预设，支持文本（`agnes-2.0-flash`）、图片（`agnes-image-2.1-flash`）、视频（`agnes-video-v2.0`）；AI 配置页提供「一键配置 Agnes」，一个 Key 覆盖文本 / 图片 / 视频三类服务
-- **画布模式大幅增强**：
-  - **剧本节点**：画布内直接预览、编辑剧本，支持 AI 生成故事与角色/场景/道具提取
-  - **右键菜单 / 浮动工具栏 / 新建对话框**：可在画布上新建分镜、集、角色、场景、道具
-  - **节点内操作面板**：资源节点、分镜节点、媒体节点面板完善；节点状态遮罩实时显示生成进度
-  - **整集生成 composable**：`useCanvasEpisodeGenerate` 支持在画布内批量触发角色/场景/道具/分镜图/视频生成
-  - **画布 CRUD**：`useCanvasCrud` 支持在画布内创建、删除实体，无需切回列表页
-- **ModelArk 私有资产库配置**：新增 `model_ark_asset` 服务类型与 `modelArkAssetConfigService`，AI 配置页可管理 BytePlus ModelArk / 火山方舟私有资产库（AK/SK 签名 / Bearer 多种鉴权、资产组创建与管理）；角色 SD2 认证优先使用即梦2角色认证，未配置时回退到此处
-- **图床配置项化**：`config.yaml` 的 `image_proxy` 支持自定义 `upload_url`、`upload_timeout_seconds`（默认 **180 秒**）、`upload_max_attempts`；不再硬编码上传地址与超时
-- **风格缩略图扩充**：新增国风、仙侠、韩漫、都市言情等 8 种风格预览图（`public/style-thumbs/`）
+- **Agnes AI support**: new `agnes` API protocol and vendor preset, supporting text (`agnes-2.0-flash`), image (`agnes-image-2.1-flash`), and video (`agnes-video-v2.0`); the AI Config page offers "One-click Agnes setup" — one key covers text / image / video
+- **Canvas mode greatly enhanced**:
+  - **Script node**: preview and edit the script directly on the canvas; supports AI story generation and character/scene/prop extraction
+  - **Right-click menu / floating toolbar / create dialogs**: create shots, episodes, characters, scenes, and props on the canvas
+  - **In-node action panels**: resource, storyboard, and media node panels improved; node status overlays show generation progress live
+  - **Whole-episode generation composable**: `useCanvasEpisodeGenerate` batch-triggers character/scene/prop/storyboard-image/video generation from the canvas
+  - **Canvas CRUD**: `useCanvasCrud` creates and deletes entities on the canvas, no need to switch back to the list
+- **ModelArk private asset library config**: new `model_ark_asset` service type and `modelArkAssetConfigService`; the AI Config page can manage BytePlus ModelArk / Volcengine Ark private asset libraries (AK/SK signing / Bearer auth, asset group creation and management); character SD2 verification prefers Jimeng 2 character verification and falls back here when unconfigured
+- **Image hosting as config**: `config.yaml`'s `image_proxy` supports custom `upload_url`, `upload_timeout_seconds` (default **180 seconds**), and `upload_max_attempts`; the upload URL and timeout are no longer hard-coded
+- **More style thumbnails**: 8 new style preview images added — Chinese style, xianxia, Korean manhwa, modern romance, and more (`public/style-thumbs/`)
 
-### 优化
+### Changed
 
-- **Seedance 2.0 认证加强**：角色 SD2 认证流程重构，支持 ModelArk 资产库对接、图床 URL 缓存复用与失效重传；`Sd2AssetManagement` 配置面板补充鉴权方式、路径模式、工程名等说明
-- **图床缓存校验**：`getProxyCacheValidated` 在使用缓存 URL 前探测远端是否仍可访问，404 / 超时则删缓存并触发重新上传
-- **提示词优化**：`promptI18n.js`、`framePromptService.js`、`storyGenerationService.js` 等多处提示词改进，提升剧本/分镜生成质量
-- **任务服务**：新增 `taskService` 与 `/api/task` 路由，统一异步任务状态查询
+- **Seedance 2.0 verification strengthened**: the character SD2 verification flow was rebuilt with ModelArk asset library integration, image-host URL cache reuse and re-upload on expiry; the `Sd2AssetManagement` config panel adds notes on auth methods, path modes, project names, etc.
+- **Image-host cache validation**: `getProxyCacheValidated` probes whether a cached URL is still reachable before use; on 404 / timeout it deletes the cache entry and triggers a re-upload
+- **Prompt improvements**: prompts improved in `promptI18n.js`, `framePromptService.js`, `storyGenerationService.js`, and elsewhere, improving script/storyboard generation quality
+- **Task service**: new `taskService` and `/api/task` route, unifying async task status queries
 
-### 修复
+### Fixed
 
-- **分镜图片数量上限**：修复分镜图片生成时数量限制未正确生效的 bug
+- **Storyboard image count limit**: fixed the bug where the count limit was not applied correctly when generating storyboard images
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md`、`index.html`、各子包 README 同步 **v1.2.8**
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 与 lock 文件顶层 **version** 统一为 **1.2.8**
+- Root `README.md`, `docs/en.md`, `index.html`, and each sub-package README synced to **v1.2.8**
+- `frontweb` / `backend-node` `package.json` and lock file top-level **version** unified to **1.2.8**
 
 ---
 
 ## [1.2.7] - 2026-06-02
 
-### 新增
+### Added
 
-- **尾帧衔接**：分镜视频区「尾帧衔接」按钮；后端 `tailFrameLinkService` 用 **ffmpeg** 提取当前镜已完成视频的末帧，写入 `image_generations` 并设为**下一镜首帧**（`first_frame_image_id` / `image_url` / `local_path`），便于镜间画面连续
-- **分镜首帧 / 尾帧独立绑定**：`storyboardFrameBinding` 将尾帧写入 `last_frame_*` 字段，避免尾帧图污染分镜主图或历史记录；支持 `storyboard_first` / `storyboard_last` 等别名归一化
-- **导出分镜表**：制作页一键导出当前集分镜为 **HTML 表格**（`exportStoryboardSheet`），含镜号、景别、运镜、场景/角色/道具、对白、解说、提示词、全能片段等列，便于审阅与对外协作
-- **统一生成任务进度**：新增 `generationTaskStore` 与 `useGenerationTaskSync`，角色/场景/道具/分镜图（含首帧、尾帧）/分镜视频/流水线等异步任务共用轮询、去重与超时清理；刷新页面后可恢复进行中的任务状态
-- **全能片段多子分镜版式统一**：`universalOmniMultiBeatFormat` 与批量分镜生成、「生成 / 润色全能提示词」共用同一套 **分镜1 / 分镜2…** 段落格式与 `@图片1` 环境约束说明
-- **Seedance 2.0 角色素材守护**：`seedance2AssetGuards` 在角色主图变更时自动将已认证 `seedance2_asset` / 音色参考标为 **stale**，避免视频引用过期素材
-- **媒体画幅规格**：`mediaAspectRatioSpec` 统一图片 / 视频请求的宽高比解析与归一化
-- **故事生成 composable**：`useStoryGeneration` 抽离「从梗概生成剧本」流程；`scriptEpisodes` 辅助多集剧本分段
+- **Tail-frame link**: a "Tail-Frame Link" button in the storyboard video area; the backend `tailFrameLinkService` uses **ffmpeg** to extract the last frame of the current shot's completed video, writes it to `image_generations`, and sets it as the **next shot's first frame** (`first_frame_image_id` / `image_url` / `local_path`) for continuity between shots
+- **Separate first/last frame binding**: `storyboardFrameBinding` writes the tail frame to `last_frame_*` fields so it doesn't pollute the storyboard's main image or history; supports alias normalization for `storyboard_first` / `storyboard_last`, etc.
+- **Export storyboard sheet**: one-click export of the current episode's shots as an **HTML table** (`exportStoryboardSheet`), with columns for shot number, shot size, camera move, scene/character/props, dialogue, narration, prompts, and universal segments — for review and collaboration
+- **Unified generation task progress**: new `generationTaskStore` and `useGenerationTaskSync`; async tasks for characters/scenes/props/storyboard images (incl. first and tail frames)/storyboard videos/pipelines share polling, dedup, and timeout cleanup; in-progress task state is restored after a page refresh
+- **Unified Universal segment multi-shot layout**: `universalOmniMultiBeatFormat`, batch storyboard generation, and "Generate / Polish Universal Prompt" share the same **Shot 1 / Shot 2…** paragraph format and `@Image1` context constraints
+- **Seedance 2.0 character asset guards**: `seedance2AssetGuards` automatically marks verified `seedance2_asset` / voice references as **stale** when a character's main image changes, so videos don't reference expired assets
+- **Media aspect-ratio spec**: `mediaAspectRatioSpec` unifies aspect-ratio parsing and normalization for image / video requests
+- **Story generation composable**: `useStoryGeneration` extracts the "generate script from premise" flow; `scriptEpisodes` helps split multi-episode scripts
 
-### 优化
+### Changed
 
-- **全能模式生视频校验**：单条「生成 / 重新生成」视频前检测 AI 配置是否为 **`kling_omni`**，或 **`volcengine_omni` + Seedance 2.x 模型**；不匹配时弹窗说明并可选 **强制继续**（降级为仅场景图或分镜主图参考，不再走多图 Omni）
-- **传统模式缺图拦截**：经典分镜在无分镜参考图时弹窗提示「需先生成或上传分镜图片」，不再提供纯文案强行生成
-- **分镜 / 视频 / 导入导出**：`episodeStoryboardService`、`storyboardService`、`framePromptService`、`dramaImportService` / `dramaExportService` 等与全能字段、尾帧、提示词清洗（`framePromptSanitize`）联动优化
-- **工程结构**：桌面壳统一使用仓库内 `backend-node`，移除重复的 `desktop/backend-app-secure` 副本目录
+- **Universal mode video validation**: before each "Generate / Regenerate" video, the AI config is checked for **`kling_omni`** or **`volcengine_omni` + a Seedance 2.x model**; on mismatch a dialog explains and offers **Force Continue** (falling back to scene image or storyboard main image as reference, no longer multi-image Omni)
+- **Classic mode missing-image guard**: classic storyboards without a reference image show a dialog saying "Generate or upload a storyboard image first" — plain-text forced generation is no longer offered
+- **Storyboard / video / import-export**: `episodeStoryboardService`, `storyboardService`, `framePromptService`, `dramaImportService` / `dramaExportService`, etc. optimized to work with Universal fields, tail frames, and prompt sanitization (`framePromptSanitize`)
+- **Project structure**: the desktop shell now uses the repo's `backend-node` directly; the duplicate `desktop/backend-app-secure` copy directory was removed (desktop app removed in this fork — see the v1.2.9 note)
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md`、`index.html`、各子包 README 同步 **v1.2.7**（版本徽章、下载链接示例、最新亮点）
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 与 lock 文件顶层 **version** 统一为 **1.2.7**
+- Root `README.md`, `docs/en.md`, `index.html`, and each sub-package README synced to **v1.2.7** (version badges, download link examples, latest highlights)
+- `frontweb` / `backend-node` `package.json` and lock file top-level **version** unified to **1.2.7**
 
 ---
 
 ## [1.2.6] - 2026-04-12
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md`、桌面/后端/前端 README 同步 **v1.2.6**（版本徽章、示例 exe 路径、「最新亮点」标题）
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 与各自 `package-lock.json` 顶层 **version** 统一为 **1.2.6**
+- Root `README.md`, `docs/en.md`, and backend/frontend READMEs synced to **v1.2.6** (version badges, example exe paths, "Latest Highlights" heading)
+- `frontweb` / `backend-node` `package.json` and their `package-lock.json` top-level **version** unified to **1.2.6**
 
-### 说明
+### Notes
 
-- 与 **v1.2.5** 相比无新增功能；主要为**桌面安装包/便携 exe 显示与产物版本号**提升至 **1.2.6**，并与仓库内各包版本对齐
+- No new features vs **v1.2.5**; mainly bumps the **desktop installer / portable exe display and build version numbers** to **1.2.6** and aligns versions across packages in the repo
 
 ---
 
 ## [1.2.5] - 2026-04-09
 
-### 新增
+### Added
 
-- **火山方舟 Seedance 2.0 视频**：后端 `videoClient.js` 支持方舟「全能 / 多参考图」链路；**AI 配置 → 视频** 可选接口规范 **`volcengine_omni`**，模型填控制台接入点（如 `doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`，以控制台为准）；参考图按 `role: reference_image` 提交，Seedance **2.x** 时长自动吸附到 **4–15 秒**
-- **分镜「全能模式」**：制作页分镜可在「经典分镜」与「全能模式」间切换；全能模式中间为**片段描述**（独立字段 `universal_segment_text` 落库），可用「根据分镜生成提示词」由文本模型生成含运镜、机位等的描述；生视频时若片段描述非空则**仅提交该段**，不拼接下方结构化「视频提示词」，避免覆盖 `@图片N` 编排
-- **多图参考与 `@图片1`…**：全能模式下列出场景、角色、物品、分镜主图等为参考图（顺序与界面说明一致，方舟侧最多 **9** 张）；提示词中用 **`@图片1`**、**`@图片2`**… 引用（`@图片N` 后建议加半角空格）；可与 **`kling_omni`**（可灵 Omni）或 **`volcengine_omni`**（火山 Seedance 2.0 等）配合使用
+- **Volcengine Ark Seedance 2.0 video**: backend `videoClient.js` supports the Ark "Universal / multi-reference image" pipeline; **AI Config → Video** can select API spec **`volcengine_omni`**, with the model set to the console endpoint (e.g. `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`, per the console); reference images are submitted with `role: reference_image`, and Seedance **2.x** durations snap to **4–15 seconds**
+- **Storyboard "Universal Mode"**: a storyboard on the production page can switch between "Classic" and "Universal Mode"; Universal Mode's middle field is a **segment description** (stored in its own field `universal_segment_text`), which can be generated from the storyboard by the text model with camera moves, angles, etc.; when generating video, if the segment description is non-empty **only that text is submitted** — the structured "video prompt" below is not appended, so it can't override the `@ImageN` layout
+- **Multi-image references with `@Image1`…**: Universal Mode lists scenes, characters, props, the storyboard main image, etc. as reference images (in the same order as the UI shows; up to **9** on the Ark side); reference them in prompts with **`@Image1`**, **`@Image2`**… (add a half-width space after `@ImageN`); works with **`kling_omni`** (Kling Omni) or **`volcengine_omni`** (Volcengine Seedance 2.0, etc.)
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md`、桌面/后端/前端 README、`docs/configuration.md` 同步 **v1.2.5** 说明（Seedance 2.0、全能模式、接口规范）
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 版本号统一为 **1.2.5**
+- Root `README.md`, `docs/en.md`, backend/frontend READMEs, and `docs/configuration.md` synced to **v1.2.5** notes (Seedance 2.0, Universal Mode, API specs)
+- `frontweb` / `backend-node` `package.json` versions unified to **1.2.5**
 
 ---
 
 ## [1.2.3] - 2026-03-24
 
-### 新增
+### Added
 
-- **分镜解说旁白（narration）**：分镜生成请求支持 `include_narration`；数据库 `storyboards` 表新增 `narration` 字段；提示词要求与角色对白 `dialogue` 分离的纪录片式/第三人称解说文案
-- **导出解说 SRT**：前端按分镜顺序与 `duration` 累计时间轴，导出非空解说为 SubRip 文件；项目 `metadata.storyboard_include_narration` 持久化勾选状态
-- **解说 TTS**：分镜视频区在存在解说文案时提供「解说配音」按钮，沿用现有音频合成接口
+- **Storyboard narration**: storyboard generation requests support `include_narration`; the `storyboards` table gains a `narration` field; prompts require documentary-style / third-person narration copy, separate from character `dialogue`
+- **Export narration SRT**: the frontend exports non-empty narration as a SubRip file, building the timeline from shot order and `duration`; the project `metadata.storyboard_include_narration` persists the checkbox state
+- **Narration TTS**: the storyboard video area shows a "Narration Voiceover" button when narration text exists, reusing the existing audio synthesis endpoint
 
-### 修复
+### Fixed
 
-- **首镜（及前几镜）解说永久为空**：流式增量写入会先插入不完整对象；原逻辑在最终 `saveStoryboards` 时跳过已插入行且不再更新，导致 `narration` 等后出字段无法落库；改为对增量已写入的 `storyboard_number` 用最终解析结果执行 `UPDATE` 合并（`deriveStoryboardFieldsFromAi` + `updateStoryboardRowFromDerived`）
-- **解说漏写**：用户提示与系统提示增加最高优先级说明（首镜开场解说、全镜非空等），减少模型将建立镜头留空
+- **First shot (and early shots) narration permanently empty**: streaming incremental writes inserted incomplete objects first; the old logic skipped already-inserted rows in the final `saveStoryboards` and never updated them, so late-appearing fields like `narration` were never saved; now incrementally written `storyboard_number` rows are merged with an `UPDATE` from the final parsed result (`deriveStoryboardFieldsFromAi` + `updateStoryboardRowFromDerived`)
+- **Missing narration**: user and system prompts gained top-priority instructions (opening narration on the first shot, non-empty for all shots, etc.) to reduce the model leaving establishing shots blank
 
-### 优化
+### Changed
 
-- **解说相关 UI**：`FilmCreate.vue` 中解说多行输入框、复选框说明与「导出解说 SRT」按钮在浅色/深色主题下的字色与背景对比度；导出按钮白字紫底
+- **Narration UI**: text/background contrast for the narration textarea, checkbox labels, and "Export Narration SRT" button in `FilmCreate.vue` in light and dark themes; the export button is white text on purple
 
-### 文档
+### Docs
 
-- 根目录 `README.md`、`docs/en.md` 版本徽章与「最新亮点」同步至 v1.2.3
-- `frontweb` / `backend-node` / `desktop` 的 `package.json` 版本号统一为 1.2.3
+- Root `README.md` and `docs/en.md` version badges and "Latest Highlights" synced to v1.2.3
+- `frontweb` / `backend-node` `package.json` versions unified to 1.2.3
 
 ---
 
 ## [1.2.2] - 2026-03-17
 
-### 新增
+### Added
 
-- **视频帧连贯性（连贯帧模式）**：批量生成分镜视频新增「连贯帧模式」开关；启用后强制顺序生成，每条视频完成后自动用浏览器 Canvas 提取末帧，上传后作为下一条视频的 `first_frame_url` 参考图，有效减少视频片段间的跳跃感；tooltip 详细说明支持的模型（kling-video、wan2.2-kf2v-flash 等）及不支持模型的静默降级行为
-- **小说/长文章节导入**：故事生成区域新增「导入小说」按钮；支持粘贴文本或上传 `.txt/.md` 文件；后端基于正则识别章节标题自动分割，可选 AI 改写为剧本格式；返回章节列表自动填入剧本编辑区，每章对应一集（`novelImportService.js`）
-- **场景 AI 生成 tooltip**：场景 AI 生成按钮悬停提示改为「多角度图一张（正/侧/俯/仰）」，原重复的「多视角」独立按钮已移除
-- **ffmpeg 自动解压**：安装包首次启动时自动将内置的 `ffmpeg.exe`/`ffprobe.exe` 从 `resources/ffmpeg/` 复制到 userData 工作目录，无需用户手动配置；已存在则跳过，支持用户手动替换版本；`electron-builder-lite.json` 通过 `extraResources` 将 `backend-node/tools/ffmpeg` 打包进安装包
+- **Video frame continuity (continuous-frame mode)**: batch storyboard video generation gains a "Continuous-Frame Mode" toggle; when enabled, videos are generated strictly in order, and after each video completes the browser Canvas extracts its last frame, uploads it, and uses it as the next video's `first_frame_url` reference image, greatly reducing jumpiness between clips; the tooltip details supported models (kling-video, wan2.2-kf2v-flash, etc.) and the silent fallback for unsupported models
+- **Novel / long-text chapter import**: the story generation area gains an "Import Novel" button; paste text or upload `.txt/.md` files; the backend auto-splits chapters by regex-detecting chapter titles, with optional AI rewriting into script format; the returned chapter list auto-fills the script editor, one chapter per episode (`novelImportService.js`)
+- **Scene AI generation tooltip**: the scene AI generation button's hover tip now says "One multi-angle image (front / side / top / bottom)"; the duplicate standalone "Multi-view" button was removed
+- **ffmpeg auto-extract**: on first launch the installer automatically copies the bundled `ffmpeg.exe`/`ffprobe.exe` from `resources/ffmpeg/` to the userData working directory, no manual setup needed; skips if already present and supports manual version replacement; `electron-builder-lite.json` bundles `backend-node/tools/ffmpeg` into the installer via `extraResources` (desktop installer removed in this fork — see the v1.2.9 note)
 
-### 修复
+### Fixed
 
-- **doubao/火山引擎模型分镜 JSON 解析失败**：修复 doubao-1-5-pro 等模型将 JSON 数组包装成 `{"storyboards":[...]}` 对象格式、叠加 max_tokens 截断导致全部修复策略失效的问题；新增 `extractWrappedArrayStr()` 函数，检测到包装对象后提取内部数组候选串，再走截断修复 → jsonrepair 兜底流水线；同样适用于流式增量保存路径（`tryIncrementalSave`）
-- **分镜截断后续写内容重复**：续写 prompt 原只携带末尾 5 条分镜，AI 不知道前面已覆盖哪些情节，导致母亲关怀、雪儿致歉等段落反复出现；改为将全量已生成分镜标题列表（`镜号. [段落] 标题`）一并传入，明确禁止 AI 重复，续写连贯性大幅提升
-- **分镜生成默认 max_tokens 过小**：默认不传 max_tokens 导致 doubao 等模型使用 4096 token 默认上限，12000 字符即截断；改为默认传 `max_tokens: 16384`；若模型返回参数错误（HTTP 4xx 含 max_tokens/length/token 关键字），自动降级为不传 max_tokens 重试，所有尝试均记录日志
-- **JSON 字符串内原始换行符**：中文 AI 模型在对话/描述字段直接输出换行字节（非 `\n` 转义），导致 `JSON.parse` 报 "Unterminated string"；在 `safeParseAIJSON` 预处理阶段新增 `escapeNewlinesInStrings()` 字符级状态机扫描，将字符串值内的 `\n`/`\r`/`\t` 原始字节转义，修复后所有截断修复策略均可正常执行
+- **doubao / Volcengine model storyboard JSON parse failure**: fixed doubao-1-5-pro and similar models wrapping the JSON array in a `{"storyboards":[...]}` object, combined with max_tokens truncation, which defeated all repair strategies; added `extractWrappedArrayStr()` to extract the inner array candidate string when a wrapper object is detected, then run the truncation repair → jsonrepair fallback pipeline; also applies to the streaming incremental save path (`tryIncrementalSave`)
+- **Duplicated content when continuing after storyboard truncation**: the continuation prompt used to carry only the last 5 storyboards, so the AI didn't know which plot points were already covered and repeated passages like a mother's care or Xue'er's apology; now the full list of generated storyboard titles (`Shot #. [Segment] Title`) is passed along with an explicit no-duplication instruction, greatly improving continuation coherence
+- **Storyboard generation default max_tokens too small**: not passing max_tokens made doubao and similar models use their 4096-token default, truncating at ~12,000 characters; now `max_tokens: 16384` is passed by default; if a model returns a parameter error (HTTP 4xx mentioning max_tokens/length/token), it automatically falls back to retrying without max_tokens, with all attempts logged
+- **Raw newlines inside JSON strings**: Chinese AI models output literal newline bytes (not `\n` escapes) in dialogue/description fields, causing `JSON.parse` to throw "Unterminated string"; the `safeParseAIJSON` preprocessing stage now adds a character-level state machine scan, `escapeNewlinesInStrings()`, which escapes raw `\n`/`\r`/`\t` bytes inside string values — after the fix all truncation repair strategies work
 
-### 优化
+### Changed
 
-- **火山引擎默认文本模型**：一键配置和手动选择时，文本/对话默认模型由 doubao-1-5-pro-32k 改为 deepseek-v3-2-251201，生成质量更稳定
-- **首页隐藏「自由创作」和「素材库」按钮**：功能待完善，暂时注释隐藏，路由与页面代码保留
+- **Volcengine default text model**: for one-click setup and manual selection, the default text/chat model changed from doubao-1-5-pro-32k to deepseek-v3-2-251201 for more stable generation quality
+- **Home page hides "Free Create" and "Asset Library" buttons**: features still in progress, temporarily commented out; routes and page code kept
 
 ---
 
 ## [1.2.1] - 2026-03-17
 
-### 新增
+### Added
 
-- **可灵 Kling AI 接入**：新增可灵图片生成协议（kling-image / kling-omni-image）及视频生成协议（kling-video / kling-omni-video / kling-motion-control），AI 配置页可直接选择可灵作为服务商，Base URL / 端点自动填充
-- **场景/道具"加入本集"**：场景库和道具库弹窗新增「加入本集」按钮，与角色库体验对齐；后端 `createScene` / `create`（prop）补充保存 `image_url`、`local_path` 字段，确保素材图片 URL 正确保存
-- **视频历史记录与主视频选择**：分镜视频重新生成后保留历史版本，下方缩略图条带一览可选；点击历史缩略图即切换主视频，并将选择持久化到分镜记录的 `video_url`；合成视频时后端优先使用用户选定版本，兜底取最新生成记录
-- **参考图独立字段（ref_image）**：角色、场景、道具各自新增 `ref_image` 数据库字段，专门存储用户手动上传的参考图，与 AI 生成的主图（`image_url`/`local_path`）完全分离，互不干扰；`migrate.js` 自动迁移
-- **编辑弹窗参考图区域（角色/道具/场景）**：添加与编辑模式均显示参考图上传区；编辑时优先展示已保存的 `ref_image`，其次半透明展示主图；上传新参考图后点击保存自动上传并持久化到 `ref_image` 字段；支持"移除参考图"操作
-- **从参考图提取描述**：参考图存在时一键调用视觉 AI 提取角色外貌/场景/道具描述，直接填入对应文本框；`resolveEntityImageSource` 优先使用 `ref_image`（高于主图和 `extra_images`）
+- **Kling AI support**: new Kling image generation protocols (kling-image / kling-omni-image) and video generation protocols (kling-video / kling-omni-video / kling-motion-control); Kling can be selected directly as a provider on the AI Config page, with Base URL / endpoints auto-filled
+- **Scenes/props "Add to This Episode"**: the scene and prop library dialogs gain an "Add to This Episode" button, matching the character library experience; backend `createScene` / `create` (prop) now also saves the `image_url` and `local_path` fields so asset image URLs are stored correctly
+- **Video history and main video selection**: regenerating a storyboard video keeps earlier versions, listed in a thumbnail strip below for selection; clicking a history thumbnail switches the main video and persists the choice to the storyboard record's `video_url`; when assembling, the backend prefers the user-selected version and falls back to the latest generated record
+- **Dedicated reference-image field (`ref_image`)**: characters, scenes, and props each gain a `ref_image` database field for user-uploaded reference images, fully separate from the AI-generated main image (`image_url`/`local_path`); `migrate.js` migrates automatically
+- **Reference-image area in edit dialogs (character/prop/scene)**: both add and edit modes show a reference-image upload area; in edit mode the saved `ref_image` is shown first, then the main image semi-transparent; uploading a new reference image and clicking save uploads and persists it to the `ref_image` field; supports a "Remove Reference Image" action
+- **Extract description from a reference image**: when a reference image exists, one click calls vision AI to extract the character appearance / scene / prop description and fill the corresponding text box; `resolveEntityImageSource` prefers `ref_image` (over the main image and `extra_images`)
 
-### 修复
+### Fixed
 
-- **合成视频主视频不对**：`getVideoUrlForStoryboard` 调整为优先读 `storyboard.video_url`（用户选定主视频），再兜底 `video_generations ORDER BY created_at DESC`，修复合成时始终取最新生成记录、忽略用户已选定历史视频的问题
-- **重新生成视频后主视频混乱**：`onGenerateSbVideo` / `startBatchVideoGeneration` 在提交新生成任务前自动清除 `storyboard.video_url` 及前端 `sbSelectedVideoId`，确保新视频生成完成后合成使用最新记录
-- **视觉 AI 返回空内容（o4-mini）**：`max_tokens: 400` 过小导致推理模型（o4-mini）推理过程耗尽 token 而输出为空；改为 `max_tokens: 2000`；同时检测模型名是否以 `o数字` 开头，推理模型改用 `max_completion_tokens`（不能同时传两个参数），并跳过 `temperature` 参数（推理模型不支持）
-- **视觉 API system 消息兼容性**：推理模型（o1/o3/o4 系列）不识别 `system` role，改为将 system prompt 合并到 user 消息前缀传入
-- **提取描述后保存的参考图覆盖主图**：修复原先将参考图存为 `image_url/local_path`（覆盖 AI 生成主图）的问题，改为存入独立的 `ref_image` 字段；`putImage` 路由调整为只有明确传入 `image_url` 时才更新主图
-- **场景导入重复**：工程导入时按 `location|time` 去重，避免多次导入同名场景累积重复条目
+- **Wrong main video in assembled video**: `getVideoUrlForStoryboard` now prefers `storyboard.video_url` (the user-selected main video), falling back to `video_generations ORDER BY created_at DESC` — fixing assembly always using the latest generated record and ignoring the user's selected history video
+- **Main video confusion after regenerating a video**: `onGenerateSbVideo` / `startBatchVideoGeneration` now clear `storyboard.video_url` and the frontend `sbSelectedVideoId` before submitting a new generation task, so assembly uses the latest record once the new video is done
+- **Vision AI returns empty content (o4-mini)**: `max_tokens: 400` was too small — the reasoning model (o4-mini) exhausted its tokens during reasoning and output nothing; changed to `max_tokens: 2000`; also detects model names starting with `o` + a digit, and reasoning models now use `max_completion_tokens` instead (the two can't be passed together) and skip the `temperature` parameter (unsupported by reasoning models)
+- **Vision API `system` message compatibility**: reasoning models (o1/o3/o4 series) don't recognize the `system` role, so the system prompt is now merged into the user message prefix
+- **Reference image overwrote the main image after extracting a description**: fixed reference images being saved as `image_url/local_path` (overwriting the AI-generated main image); they now go into the dedicated `ref_image` field; the `putImage` route now updates the main image only when `image_url` is explicitly passed
+- **Duplicate scenes on import**: project import now dedups by `location|time`, so importing the same scenes multiple times no longer accumulates duplicates
 
-### 优化
+### Changed
 
-- **视觉提示词重构**：角色外貌提取提示词改为"角色造型设计"语境（cosplay/概念图），明确要求描述发型/五官/体型/服装四维度，忽略背景，并加入推断指引和拒绝检测（`isRefusalResponse`）；场景/道具提示词同步优化
-- **提示词单一来源**：`EXTRACT_PROMPTS` 常量统一在 `aiClient.js` 定义并导出，`characterLibraryService`、`sceneService`、`propService` 直接引用，消除多处重复维护
+- **Vision prompt rework**: character appearance extraction prompts now use a "character design" framing (cosplay / concept art), explicitly requiring four dimensions — hairstyle / facial features / build / clothing — ignoring the background, plus inference guidance and refusal detection (`isRefusalResponse`); scene/prop prompts optimized in sync
+- **Single source of prompts**: the `EXTRACT_PROMPTS` constants are now defined and exported in one place (`aiClient.js`), referenced directly by `characterLibraryService`, `sceneService`, and `propService`, eliminating duplicated maintenance
 
-### 文档
+### Docs
 
-- README 新增「AI 生成实拍效果」章节，展示即梦 1.0 生成的 3 段连续分镜视频，验证跨镜头角色一致性
-- README 新增 3 张界面截图（角色管理、专业分镜参数、场景库加入本集）
-- AI 服务商表格加入可灵 Kling AI（图片 + 视频）
+- README gains an "AI-Generated Results" section, showing 3 consecutive storyboard videos generated by Jimeng 1.0 to demonstrate cross-shot character consistency
+- README gains 3 new UI screenshots (character management, pro storyboard parameters, scene library "Add to This Episode")
+- AI provider table adds Kling AI (image + video)
 
 ---
 
 ## [1.2.0] - 2026-03-14
 
-### 新增
+### Added
 
-- **角色图生提示词（polished_prompt）**：提取角色后异步自动生成 AI 润色的最终图像提示词并保存到数据库；编辑弹窗展示该提示词，支持手动编辑与一键重新生成；生成图片时直接使用该提示词，无需临时拼接
-- **道具图生提示词（prompt）**：同上，道具提取后异步生成专业英文图像提示词，展示在编辑弹窗，可编辑和重新生成
-- **场景四视图提示词（polished_prompt）**：场景提取后异步生成完整四视图图像提示词，展示在编辑弹窗，与角色/道具体验一致
-- **结构化镜头角度三元组**：新增 `angleService.js`，定义 8 水平方向 × 4 仰俯角度 × 3 景别共 96 种组合，分镜表新增 `angle_h`、`angle_v`、`angle_s` 字段；分镜编辑区原单行文本输入替换为三个下拉选择器（景别 / 俯仰 / 方向），旁边实时显示中文标签（如「特写·俯拍·正面」）
-- **分镜道具自动关联**：分镜 AI 生成时自动提取该镜头使用的道具 ID，写入 `storyboard_props` 表；分镜卡片显示关联道具，编辑弹窗可手动调整
-- **分镜段落分组（segment）**：分镜生成时 AI 自动分配幕次/段落（`segment_index` + `segment_title`），前端以段落标题分组展示（如「第一幕：相遇」）
-- **角色身份类型下拉**：编辑角色弹窗将「身份/定位」由文本框改为下拉选择器（主角 / 配角 / 次要角色），与 AI 提取的固定值 `main/supporting/minor` 对齐；角色卡片名称旁显示对应颜色 Tag
-- **风格双语提示词**：24 种创作风格每项新增 `promptEn`（英文）字段，`prompt` 保留中文说明；图像/视频 AI 调用时自动使用英文版（效果更好），中文版用于界面展示；`getSelectedStylePrompt()` 返回英文，`getSelectedStylePromptZh()` 返回中文
-- **分镜图片/视频提示词全中文**：重构 `generateImagePrompt` / `generateVideoPrompt`，输出全中文提示词，角度部分使用中文标签（`特写·俯拍·正面`），视频提示词同时附上英文括号说明兼容双语模型
-- **配置文件统一**：合并 `config.yaml` 与 `config.example.yaml` 为单一 `config.yaml`，简化配置管理；Electron 打包与开发环境均只依赖 `config.yaml`
+- **Character image prompt (`polished_prompt`)**: after character extraction, an AI-polished final image prompt is generated asynchronously and saved to the database; the edit dialog shows it, with manual editing and one-click regeneration; image generation uses it directly, no ad-hoc assembly needed
+- **Prop image prompt (`prompt`)**: same as above — after prop extraction, a professional English image prompt is generated asynchronously, shown in the edit dialog, editable and regenerable
+- **Scene four-view prompt (`polished_prompt`)**: after scene extraction, a complete four-view image prompt is generated asynchronously, shown in the edit dialog, consistent with the character/prop experience
+- **Structured shot-angle triplets**: new `angleService.js` defines 8 horizontal directions × 4 vertical angles × 3 shot sizes = 96 combinations; the storyboard table gains `angle_h`, `angle_v`, and `angle_s` fields; the storyboard editor's single-line text input is replaced with three dropdowns (shot size / tilt / direction), with a live label beside them (e.g. "Close-up · High angle · Front")
+- **Auto-link storyboard props**: storyboard AI generation now auto-extracts the prop IDs used in each shot and writes them to the `storyboard_props` table; storyboard cards show linked props, adjustable in the edit dialog
+- **Storyboard segment grouping**: storyboard generation has the AI assign acts/segments (`segment_index` + `segment_title`); the frontend groups shots by segment title (e.g. "Act 1: The Encounter")
+- **Character role type dropdown**: the edit-character dialog changes "Role" from a text box to a dropdown (Lead / Supporting / Minor), aligned with the AI-extracted fixed values `main/supporting/minor`; character cards show a color tag next to the name
+- **Bilingual style prompts**: each of the 24 creation styles gains a `promptEn` (English) field, while `prompt` keeps the Chinese description; image/video AI calls automatically use the English version (better results), the Chinese version is for UI display; `getSelectedStylePrompt()` returns English, `getSelectedStylePromptZh()` returns Chinese
+- **Storyboard image/video prompts fully in Chinese**: `generateImagePrompt` / `generateVideoPrompt` were rebuilt to output fully Chinese prompts, with Chinese labels for angles (e.g. "Close-up · High angle · Front"); video prompts also include English parenthetical notes for bilingual models
+- **Unified config file**: `config.yaml` and `config.example.yaml` merged into a single `config.yaml`, simplifying config management; both the Electron build and dev environment now only depend on `config.yaml` (desktop build removed in this fork — see the v1.2.9 note)
 
-### 优化
+### Changed
 
-- **编辑弹窗体验**：角色、道具、场景编辑弹窗宽度从固定 720px 改为屏幕 75%；所有多行文本框改为 `autosize` 自适应高度（最少 3~5 行，内容多时自动撑高最多 16 行），提示词框不再需要手动滚动
-- **默认风格质量描述**：`config.yaml` 中 `default_role_style`、`default_scene_style`、`default_prop_style` 改为风格无关的通用画质描述词，不再预置特定艺术风格，避免覆盖用户在 UI 选择的风格
+- **Edit dialog experience**: character, prop, and scene edit dialogs changed from a fixed 720px width to 75% of the screen; all multi-line text boxes now use `autosize` height (min 3–5 rows, growing to max 16 rows with content), so prompt boxes no longer need manual scrolling
+- **Default style quality descriptions**: `config.yaml`'s `default_role_style`, `default_scene_style`, and `default_prop_style` are now style-neutral generic quality descriptors instead of preset art styles, so they don't override the style the user picks in the UI
 
-### 修复
+### Fixed
 
-- **场景 polished_prompt 前端轮询不结束**：修正 Axios 拦截器自动解包 `data` 层导致的路径多嵌套问题（`res?.data?.scene` → `res?.scene`），轮询现可正确检测到生成完成
-- **分镜段落生成后刷新丢失**：`dramaService.rowToStoryboard` 和 `storyboardService` 补充返回 `segment_index`、`segment_title`、`angle_h`、`angle_v`、`angle_s` 字段，刷新页面后分组和角度信息不再丢失
-- **分镜道具批量保存缺失**：`saveStoryboards`（整批保存路径）补充道具关联写入逻辑，与 `insertOneStoryboard`（流式逐条路径）保持一致
-- **风格切换不生效**：修复 `backgroundExtractionService.js` 未将请求 `style` 参数透传给异步 `generateScenePromptOnly` 的问题；修复 `generationStyleOptions` value 字段曾改为长描述导致旧项目 v-model 不匹配的问题
+- **Scene `polished_prompt` frontend polling never ends**: fixed the over-nested path caused by the Axios interceptor auto-unwrapping the `data` layer (`res?.data?.scene` → `res?.scene`); polling now correctly detects completion
+- **Storyboard segments lost on refresh after generation**: `dramaService.rowToStoryboard` and `storyboardService` now also return `segment_index`, `segment_title`, `angle_h`, `angle_v`, and `angle_s`, so grouping and angle info survive a page refresh
+- **Missing batch save of storyboard props**: `saveStoryboards` (the batch save path) now also writes prop links, matching `insertOneStoryboard` (the streaming one-by-one path)
+- **Style switching not working**: fixed `backgroundExtractionService.js` not passing the request `style` parameter through to async `generateScenePromptOnly`; fixed `generationStyleOptions` values having been changed to long descriptions, which broke v-model matching for older projects
 
-### 架构
+### Architecture
 
-- 新增 `angleService.js`：结构化角度定义、`toChineseLabel()`、`toPromptFragment()`、`parseFromLegacyText()` 方法
-- 新增迁移文件：`15_storyboard_angle_structured.sql`、`16_character_polished_prompt.sql`（`migrate.js` 自动执行）
-- `characterLibraryService` 新增 `generateCharacterPromptOnly()`；`sceneService` 新增 `generateScenePromptOnly()`；`propService` 新增 `generatePropPromptOnly()`
-- 新增 API 路由：`GET /characters/:id`、`POST /characters/:id/generate-prompt`；`GET /scenes/:id`、`POST /scenes/:id/generate-prompt`；`GET /props/:id`、`POST /props/:id/generate-prompt`
+- New `angleService.js`: structured angle definitions, `toChineseLabel()`, `toPromptFragment()`, `parseFromLegacyText()` methods
+- New migration files: `15_storyboard_angle_structured.sql`, `16_character_polished_prompt.sql` (auto-run by `migrate.js`)
+- `characterLibraryService` gains `generateCharacterPromptOnly()`; `sceneService` gains `generateScenePromptOnly()`; `propService` gains `generatePropPromptOnly()`
+- New API routes: `GET /characters/:id`, `POST /characters/:id/generate-prompt`; `GET /scenes/:id`, `POST /scenes/:id/generate-prompt`; `GET /props/:id`, `POST /props/:id/generate-prompt`
 
 ---
 
 ## [1.1.16] - 2026-03-14
 
-### 修复
+### Fixed
 
-- **场景四视图生成后不显示**：`createAndGenerateImage` 新增 `scene_id` 参数支持，图片存储目录从 hardcode `characters/` 改为动态判断（`scenes/` / `characters/`），生成成功后自动回写 `scenes.image_url` / `scenes.local_path`
-- **分镜图生成结果仍为宫格布局**：修正 Gemini 多模态输入结构，参考图说明文字与图片数据严格交替排列（`[说明] → [图] → [说明] → [图] → [生成指令]`），移除错误的 `systemInstruction` 字段，在生成指令中明确要求输出单张图
-- **角色参考图干扰分镜布局**：优先使用拆分后的单张面板作为参考（场景取 `quad_panel_0` 建立远景，角色取 `quad_panel_1` 正面全身），无拆分面板时 fallback 到四视图合图
-- **拆分角色面板无法按 ID 查询**：`splitQuadGridToImages` INSERT 时补充 `character_id` 字段，确保面板图片可关联到对应角色
-- **参考图标签与传图数量不对齐**：`extra_images` 推入逻辑移入主图存在分支，`refLabels` 强制裁剪到 `refs.length`，Gemini parts 构建时同步对齐
+- **Scene four-view images not showing after generation**: `createAndGenerateImage` now supports a `scene_id` parameter; the image storage directory changed from hard-coded `characters/` to dynamic selection (`scenes/` / `characters/`); on success it writes back `scenes.image_url` / `scenes.local_path` automatically
+- **Storyboard images still coming out as a grid layout**: fixed the Gemini multimodal input structure — reference-image captions and image data now strictly alternate (`[caption] → [image] → [caption] → [image] → [generation instruction]`), the wrong `systemInstruction` field was removed, and the generation instruction explicitly requires a single image output
+- **Character reference images interfering with storyboard layout**: split single panels are now preferred as references (scenes use `quad_panel_0` for the wide shot, characters use `quad_panel_1` for the front full-body); falls back to the four-view composite when no split panels exist
+- **Split character panels not queryable by ID**: `splitQuadGridToImages` INSERT now includes the `character_id` field so panel images link to their character
+- **Reference-image labels misaligned with image count**: the `extra_images` push logic moved into the main-image-exists branch, `refLabels` is force-trimmed to `refs.length`, and Gemini parts are built in sync
 
-### 架构
+### Architecture
 
-- `imageClient.js`：`callGeminiImageApi` 重构多模态 parts 构建逻辑；`MAX_GEMINI_REF_IMAGES` 从 3 提升至 4（支持场景参考图 1 张 + 角色参考图最多 3 张）；`createAndGenerateImage` 支持 `scene_id`，回写 `scenes` 表
-- `imageService.js`：`splitQuadGridToImages` INSERT 增加 `character_id`；Step 2 参考图解析优先取拆分面板；移除 Step 2.5 冗余的 `CRITICAL OUTPUT REQUIREMENT` 文字注入；`callImageApi` 调用时传入 `system_prompt`（含参考图标签映射）
-- `sceneService.js`：`createAndGenerateImage` 调用时传入 `scene_id`
+- `imageClient.js`: `callGeminiImageApi` rebuilt the multimodal parts construction; `MAX_GEMINI_REF_IMAGES` raised from 3 to 4 (1 scene reference image + up to 3 character reference images); `createAndGenerateImage` supports `scene_id` and writes back to the `scenes` table
+- `imageService.js`: `splitQuadGridToImages` INSERT adds `character_id`; Step 2 reference-image resolution prefers split panels; removed the redundant Step 2.5 `CRITICAL OUTPUT REQUIREMENT` text injection; `callImageApi` now receives `system_prompt` (with the reference-image label mapping)
+- `sceneService.js`: `createAndGenerateImage` calls now pass `scene_id`
 
 ---
 
 ## [1.1.15] - 2026-02-28
 
-### 新增
+### Added
 
-- **多集剧本生成**：故事生成区新增「生成集数」下拉（1 / 2 / 3 / 4 / 5 / 6 集，默认 1），AI 一次性输出对应集数的连续剧本；返回格式统一为 JSON 数组，每集含 `episode`（序号）、`title`（标题）、`content`（约 800 字正文），多集剧情前后衔接、结尾留悬念；前端自动将所有集数保存到项目并默认选中第 1 集
-- **标签优化**：故事生成区「风格」改为「故事风格」、「类型」改为「剧本类型」，语义更清晰
-- **AI 并发生成（图片 & 视频）**：「AI 配置 → 生成设置」新增「图片并发数」和「视频并发数」选项（默认各 3，可选 1/2/3/5/8/10 或自定义）；一键生成流水线（角色图 → 场景图 → 分镜图 → 分镜视频）及「补全并生成」均采用 `runConcurrently()` 并发执行，不再串行等待
-- **实时任务进度**：流水线运行时底部状态栏同步展示当前正在执行的所有并发任务标签（如「分镜图 #3」「角色图 #1」），含脉冲动画
-- **可视化风格选择器（StylePickerButton）**：一键生成视频的「生成风格」从普通下拉框升级为图文选择器弹窗，每种风格显示缩略图（本地 `public/style-thumbs/`）与梯度色块兜底，支持按分类浏览和名称搜索，弹窗尺寸为 `90vw`（最大 1100px），可一次预览更多风格
-- **AI JSON 输出强化**：分镜生成、角色提取、场景提取、道具提取全面启用 `json_mode: true`（向兼容模型发送 `response_format: { type: "json_object" }` 约束），从模型层面减少非法 JSON 输出概率
-- **jsonrepair 自动修复**：`safeParseAIJSON` 集成 `jsonrepair` 库作为兜底修复策略，自动处理未引号字符串值、括号内容、尾逗号等 AI 常见畸形 JSON；修复时输出 WARN 日志记录修复策略、成功挽救的条目数、原文长度等，方便统计破损率
-- **`min_max_tokens` 机制**：`aiClient.generateText` 新增 `min_max_tokens` 参数，调用方可声明最低 token 需求；若用户 AI 配置的 `settings.max_tokens` 低于此需求，自动提升并打 WARN 日志，确保多集剧本等长输出任务不被截断
-- **全局设置持久化**：后端新增 `global_settings` 表与 `settingsService`（`getGlobalSetting` / `setGlobalSetting`），并暴露 `GET/PUT /settings/generation` 接口，持久化并发数等全局生成配置
-- **AI 配置端点预览**：AI 配置弹窗选择厂商/协议后自动显示实际请求 URL（图片提交地址、视频提交地址），方便排查配置是否正确；特别处理 Google Gemini 的端点拼接规则
+- **Multi-episode script generation**: the story generation area gains an "Episode Count" dropdown (1 / 2 / 3 / 4 / 5 / 6 episodes, default 1); the AI outputs a continuous script for that many episodes in one go; the response is a uniform JSON array, each episode with `episode` (number), `title`, and `content` (~800 characters of body text), with coherent plot across episodes and cliffhanger endings; the frontend auto-saves all episodes to the project and selects episode 1 by default
+- **Label improvements**: in the story generation area, "Style" became "Story Style" and "Type" became "Script Type" — clearer wording
+- **Concurrent AI generation (images & videos)**: "AI Config → Generation Settings" gains "Image concurrency" and "Video concurrency" options (default 3 each; 1/2/3/5/8/10 or custom); the one-click pipeline (character images → scene images → storyboard images → storyboard videos) and "Complete & Generate" now run via `runConcurrently()` instead of waiting serially
+- **Live task progress**: while the pipeline runs, the bottom status bar shows labels for all currently running concurrent tasks (e.g. "Storyboard Image #3", "Character Image #1"), with a pulsing animation
+- **Visual style picker (`StylePickerButton`)**: the one-click video generation "Generation Style" upgraded from a plain dropdown to an image+text picker dialog; each style shows a thumbnail (local `public/style-thumbs/`) with a gradient swatch fallback, browsable by category and searchable by name; the dialog is `90vw` (max 1100px) to preview more styles at once
+- **Stronger AI JSON output**: storyboard generation, character extraction, scene extraction, and prop extraction now all enable `json_mode: true` (sending `response_format: { type: "json_object" }` to compatible models), reducing invalid JSON output at the model level
+- **jsonrepair auto-fix**: `safeParseAIJSON` integrates the `jsonrepair` library as a fallback repair strategy, automatically fixing common AI malformed JSON — unquoted string values, bracket contents, trailing commas, etc.; repairs log a WARN with the repair strategy, number of salvaged entries, original length, etc., to help track breakage rates
+- **`min_max_tokens` mechanism**: `aiClient.generateText` gains a `min_max_tokens` parameter so callers can declare a minimum token need; if the user's AI config `settings.max_tokens` is below it, it's auto-raised with a WARN log, so long outputs like multi-episode scripts aren't truncated
+- **Persistent global settings**: the backend adds a `global_settings` table and `settingsService` (`getGlobalSetting` / `setGlobalSetting`), exposing `GET/PUT /settings/generation` to persist global generation settings like concurrency
+- **AI config endpoint preview**: after picking a vendor/protocol in the AI config dialog, the actual request URLs are shown automatically (image submit URL, video submit URL) to help verify the config; Google Gemini's endpoint-joining rules are handled specially
 
-### 修复
+### Fixed
 
-- **供应商锁定 `api_protocol` 丢失**：`applyVendorLock` 的 `INSERT` 语句补充 `api_protocol` 字段，修复锁定厂商的打包 exe 中视频 API 协议路由错误（如 Vidu 接口返回 `images is required`）
-- **导入配置 `api_protocol` 未恢复**：`importConfigs` 中的 `aiAPI.create` 调用补充 `api_protocol`，修复导入旧配置后协议字段丢失问题
-- **打包 exe 分镜图片 `fetch failed`**：`uploadService.js` 中图片下载从 Node.js 原生 `fetch` 改为自定义 `downloadBufferViaNodeHttp`（`http`/`https` 模块），支持 3 次重试、30s 超时、自动跟随重定向和 `User-Agent`，解决 Electron 打包环境网络兼容性问题
-- **`no such table: storyboard_characters` 警告**：`migrate.js` 补充 `CREATE TABLE IF NOT EXISTS storyboard_characters`，消除九宫格提示词生成时的数据库报错
-- **端点预览 URL 重复 `/v1`**：OpenAI 图片端点和 MiniMax 视频端点的预览 URL 去除重复拼接的 `/v1`
+- **Vendor-locked `api_protocol` lost**: `applyVendorLock`'s `INSERT` statement now includes the `api_protocol` field, fixing video API protocol routing errors in the vendor-locked packaged exe (e.g. Vidu returning `images is required`)
+- **Imported configs lost `api_protocol`**: the `aiAPI.create` call in `importConfigs` now includes `api_protocol`, fixing the protocol field being lost after importing old configs
+- **Packaged exe storyboard images `fetch failed`**: image downloading in `uploadService.js` switched from Node.js native `fetch` to a custom `downloadBufferViaNodeHttp` (`http`/`https` modules), with 3 retries, 30s timeout, automatic redirect following, and a `User-Agent` — fixing network compatibility in the Electron packaged environment (desktop app removed in this fork — see the v1.2.9 note)
+- **`no such table: storyboard_characters` warning**: `migrate.js` now adds `CREATE TABLE IF NOT EXISTS storyboard_characters`, removing the database error during nine-grid prompt generation
+- **Endpoint preview URL duplicated `/v1`**: the OpenAI image endpoint and MiniMax video endpoint preview URLs no longer append `/v1` twice
 
-### 架构
+### Architecture
 
-- **后端**：`safeJson.js` 引入 `jsonrepair` 包；`migrate.js` 新增 `storyboard_characters`、`global_settings` 表；`settingsService.js` 新增全局 KV 设置读写；`routes/settings.js` 暴露并发数 API；`routes/index.js` 注册新路由并向 `settingsRoutes` 传递 `db`；`storyGenerationService.js` 重写为多集 JSON 数组模式；`aiClient.js` 支持 `min_max_tokens`；分镜/角色/背景/道具服务统一启用 `json_mode`
-- **前端**：新增 `StylePickerButton.vue` 可视化风格选择器组件；`FilmCreate.vue` 新增 `runConcurrently()` 并发工具函数、`pipelineActiveTasks` 任务进度集合、`storyEpisodeCount` 集数控制、多集 `onGenerateStory` 逻辑；`AIConfigContent.vue` 新增「生成设置」Tab（图片/视频并发数）及端点预览面板；`api/prompts.js` 新增 `generationSettingsAPI`；`public/style-thumbs/` 新增 30 张本地风格缩略图
+- **Backend**: `safeJson.js` imports the `jsonrepair` package; `migrate.js` adds the `storyboard_characters` and `global_settings` tables; `settingsService.js` adds global KV setting read/write; `routes/settings.js` exposes the concurrency API; `routes/index.js` registers the new routes and passes `db` to `settingsRoutes`; `storyGenerationService.js` rewritten to multi-episode JSON array mode; `aiClient.js` supports `min_max_tokens`; storyboard/character/background/prop services all enable `json_mode`
+- **Frontend**: new `StylePickerButton.vue` visual style picker component; `FilmCreate.vue` gains the `runConcurrently()` concurrency helper, the `pipelineActiveTasks` task progress set, `storyEpisodeCount` episode control, and multi-episode `onGenerateStory` logic; `AIConfigContent.vue` gains a "Generation Settings" tab (image/video concurrency) and an endpoint preview panel; `api/prompts.js` gains `generationSettingsAPI`; `public/style-thumbs/` gains 30 local style thumbnails
 
 ---
 
 ## [1.1.14] - 2026-02-28
 
-### 新增
+### Added
 
-- **官方仓库链接**：`README.md`、`backend-node/README.md`、`CHANGELOG.md` 均新增 GitHub 与 Gitee 官方仓库徽章链接，方便用户直接提交 Issue 或 PR
-- **文档规范化**：`backend-node/README.md` 顶部新增官方仓库说明及 Issue 反馈引导
+- **Official repo links**: `README.md`, `backend-node/README.md`, and `CHANGELOG.md` all gain GitHub and Gitee official repo badge links, so users can file Issues or PRs directly
+- **Docs standardization**: `backend-node/README.md` gains an official repo note and Issue guidance at the top
 
 ---
 
 ## [1.1.13] - 2026-03-09
 
-### 新增
+### Added
 
-- **分镜图相机角度视角修正**：`framePromptService.js` 新增 `expandAngleDescription()`，将分镜的 `angle` 字段（平视/仰视/俯视/侧面/背面）翻译为完整的相机透视描述，注入图像提示词上下文，使 AI 生成的背景视角与镜头角度一致
-- **四宫格序列图模式（后端拆分）**：分镜配置区新增全局「四宫格序列图」开关。开启后：
-  - 生成分镜图时传 `frame_type: 'quad_grid'`，后端并行生成首帧/关键帧×2/尾帧共 4 个帧提示词，拼装为 2×2 象限布局提示词调用一次图片 API
-  - 图片保存到本地后，后端使用 `sharp` 自动将整图拆分为 4 张子图（左上/右上/左下/右下），每张子图左上角叠加位置标签，分别存为独立的 `image_generation` 记录（`frame_type = quad_panel_0~3`）
-  - 4 张子图与普通生成图完全一致，支持点击缩略图切换主图、重新生成自动更新、历史记录保留
-  - 主图选择持久化到 `storyboard.image_url / local_path`，刷新页面后自动从后端恢复
+- **Storyboard camera angle perspective fix**: `framePromptService.js` gains `expandAngleDescription()`, which translates a storyboard's `angle` field (eye-level / low / high / side / back) into a full camera perspective description injected into the image prompt context, so AI-generated background perspectives match the shot angle
+- **Quad-grid sequence image mode (backend split)**: the storyboard config area gains a global "Quad-Grid Sequence" toggle. When enabled:
+  - When generating a storyboard image, `frame_type: 'quad_grid'` is passed; the backend generates 4 frame prompts in parallel (first frame / 2 key frames / tail frame) and assembles them into a 2×2 quadrant-layout prompt for a single image API call
+  - After the image is saved locally, the backend uses `sharp` to split it into 4 sub-images (top-left / top-right / bottom-left / bottom-right), each with a position label overlaid in its top-left corner, stored as separate `image_generation` records (`frame_type = quad_panel_0~3`)
+  - The 4 sub-images behave exactly like normal generated images — click thumbnails to switch the main image, regeneration auto-updates them, history is kept
+  - The main image choice is persisted to `storyboard.image_url / local_path` and restored from the backend automatically after a refresh
 
-### 修复
+### Fixed
 
-- **分镜主图刷新后恢复**：`dramaService.rowToStoryboard()` 和 `storyboardService.getStoryboardById()` 均补充返回 `image_url`、`local_path`、`main_panel_idx` 字段，前端 `restoreSelectionsFromBackend()` 可正确从后端数据比对恢复主图选中状态
-- **四宫格生成无变化**：移除前端 Canvas 拆分逻辑后，重新生成触发新的后端拆分，不再受旧内存缓存影响
-- **四宫格图片白框**：prompt 改为"NO borders of any color (black, white, gray)，panels must be seamlessly adjacent with no gaps"，杜绝任何颜色边框
+- **Storyboard main image restored after refresh**: `dramaService.rowToStoryboard()` and `storyboardService.getStoryboardById()` now also return `image_url`, `local_path`, and `main_panel_idx`, so the frontend `restoreSelectionsFromBackend()` can correctly restore the main image selection from backend data
+- **Quad-grid regeneration shows no change**: after removing the frontend Canvas split logic, regenerating triggers a fresh backend split, no longer affected by the old in-memory cache
+- **Quad-grid image white borders**: the prompt now says "NO borders of any color (black, white, gray), panels must be seamlessly adjacent with no gaps", eliminating borders of any color
 
-### 架构
+### Architecture
 
-- **后端**：`imageService.js` 新增 `splitQuadGridToImages()`（依赖 `sharp`），Step 7 自动触发；`buildQuadGridPrompt()` 组装四宫格提示词；`storyboards` 表新增 `image_url`、`local_path`、`main_panel_idx` 列（migrate.js 自动迁移）
-- **前端**：删除全部 Canvas 拆分相关代码（`sbQuadPanels`、`splitImageIntoQuadrants`、`triggerSplitQuadGrid`、`_persistPanelToBackend` 等约 120 行），四宫格子图完全复用普通单张图片的展示与选择流程；缩略图条对 `quad_panel_*` 类型图片自动显示位置标签
+- **Backend**: `imageService.js` gains `splitQuadGridToImages()` (depends on `sharp`), auto-triggered at Step 7; `buildQuadGridPrompt()` assembles the quad-grid prompt; the `storyboards` table gains `image_url`, `local_path`, and `main_panel_idx` columns (auto-migrated by migrate.js)
+- **Frontend**: removed all Canvas splitting code (`sbQuadPanels`, `splitImageIntoQuadrants`, `triggerSplitQuadGrid`, `_persistPanelToBackend`, ~120 lines); quad-grid sub-images now fully reuse the normal single-image display and selection flow; the thumbnail strip auto-shows position labels for `quad_panel_*` images
 
 ---
 
 ## [1.1.11] - 2026-03-06
 
-### 新增
+### Added
 
-- **批量生成分镜图 / 批量生成分镜视频**：在「重新生成分镜」按钮右侧新增两个右对齐批量按钮，支持一键为所有缺图分镜生成图片、为所有缺视频分镜生成视频，含实时进度、错误日志和随时停止功能
-- **角色/场景影响分镜面板**：角色、场景卡片描述下方新增「影响的分镜：#XX #ZZ」标签行及「↻ 重新生成分镜图」按钮，点击可批量重新生成与该资源关联的所有分镜图片，含确认弹窗和实时进度显示
-- **多并发 AI 生成转圈**：同时点击多个角色/道具/场景的「AI生成」或「重新生成」按钮，每个按钮独立保持转圈状态，互不干扰（底层由 `ref(null)` 改为 `reactive(new Set())` 实现）
-- **提示词管理动态同步**：`promptOverrides.js` 中的 `default_body` 和 `locked_suffix` 改为从 `promptI18n.js` 动态读取，新增 `getDefaultPromptBody(key)` 和 `getLockedSuffix(key)` 导出函数，UI 展示内容与运行时提示词始终一致，彻底消除双维护问题
-- **userData 路径统一**：`desktop/main.js` 将开发模式与打包 exe 的用户数据目录统一固定为 `localminidrama-desktop`，并在首次运行时自动迁移旧路径 `LocalMiniDrama` 下的数据，彻底解决开发/发布切换时数据丢失问题
+- **Batch-generate storyboard images / batch-generate storyboard videos**: two new right-aligned batch buttons next to "Regenerate Storyboards" generate images for all shots missing images and videos for all shots missing videos in one click, with live progress, error logs, and stop-anytime
+- **Character/scene affected-storyboards panel**: character and scene cards gain an "Affected storyboards: #XX #ZZ" tag row below the description plus a "↻ Regenerate Storyboard Images" button, which batch-regenerates all storyboard images linked to that asset, with a confirmation dialog and live progress
+- **Independent spinners for concurrent AI generation**: clicking "AI Generate" or "Regenerate" on multiple characters/props/scenes at once keeps each button spinning independently (implemented by changing `ref(null)` to `reactive(new Set())`)
+- **Prompt management dynamic sync**: `promptOverrides.js`'s `default_body` and `locked_suffix` are now read dynamically from `promptI18n.js`, with new `getDefaultPromptBody(key)` and `getLockedSuffix(key)` exports, so the UI text and runtime prompts always match — no more dual maintenance
+- **Unified userData path**: `desktop/main.js` pins the user data directory to `localminidrama-desktop` for both dev mode and the packaged exe, and auto-migrates data from the old `LocalMiniDrama` path on first run, fully fixing data loss when switching between dev and release (desktop app removed in this fork — see the v1.2.9 note)
 
-### 修复
+### Fixed
 
-- **手动选择角色不进入分镜生成**：`FilmCreate.vue` 中 `onStoryboardCharacterChange` / `onStoryboardSceneChange` 函数原来为空，导致用户在分镜卡片上手动多选角色或切换场景后，选择不会持久化到后端。现已实现调用 `storyboardsAPI.update`，确保分镜脚本生成时使用用户手动指定的角色/场景
-- **道具/角色参考图不生效**：修复 `imageClient.js` 中 `resolveImageRef` 函数的 `isLocalhost` 判断逻辑，使其同时检测 URL 字符串本身是否包含 `localhost/127.0.0.1`；修复 `imageService.js` 在构建分镜参考图列表时未读取 `extra_images` 字段的问题
-- **分镜数量控制优化**：当用户指定分镜数量时，在系统提示词末尾动态追加 HIGHEST PRIORITY 级别的数量约束覆盖指令，防止系统提示词中的「独立动作数量匹配」规则与用户数量约束冲突
-- **角色数量与分镜动作不一致**：强化 `promptI18n.js` 中的 `character_constraint`、`getStoryboardUserPromptSuffix` 及系统提示词，明确要求 `characters` 数组只填写在本镜头 `action/dialogue` 中有实际描写行为的角色，数量必须与动作描述中出现的人物一致
+- **Manually selected characters not included in storyboard generation**: `onStoryboardCharacterChange` / `onStoryboardSceneChange` in `FilmCreate.vue` were empty, so manually multi-selecting characters or switching scenes on a storyboard card never persisted to the backend. They now call `storyboardsAPI.update`, so storyboard generation uses the user's manual choices
+- **Prop/character reference images not working**: fixed the `isLocalhost` check in `imageClient.js`'s `resolveImageRef` so it also detects whether the URL string itself contains `localhost/127.0.0.1`; fixed `imageService.js` not reading the `extra_images` field when building the storyboard reference-image list
+- **Storyboard count control improved**: when the user specifies a shot count, a HIGHEST PRIORITY count-constraint override is dynamically appended to the end of the system prompt, preventing the system prompt's "match the count of independent actions" rule from conflicting with the user's count
+- **Character count mismatch with storyboard actions**: strengthened `character_constraint`, `getStoryboardUserPromptSuffix`, and the system prompts in `promptI18n.js` to require the `characters` array to list only characters with actual described behavior in the shot's `action/dialogue`, with the count matching the people appearing in the action description
 
-### 架构
+### Architecture
 
-- `promptI18n.js` 新增 `getDefaultPromptBody(key)` / `getLockedSuffix(key)` 两个导出函数，作为提示词默认内容的唯一来源
-- `promptOverrides.js` 精简为只维护提示词元数据（key / label / description），彻底去除内容冗余副本
+- `promptI18n.js` gains `getDefaultPromptBody(key)` / `getLockedSuffix(key)` exports as the single source of default prompt content
+- `promptOverrides.js` slimmed down to only prompt metadata (key / label / description), removing all redundant content copies
 
 ---
 
 ## [1.1.10] - 2026-03-05
 
-### 新增
+### Added
 
-- **Google Gemini 图片生成支持**：新增 `callGeminiImageApi`，使用 `generateContent` 接口，支持 `gemini-2.5-flash-image`、`gemini-3.1-flash-image-preview`、`gemini-3-pro-image-preview` 等模型
-- **Google Gemini (Veo) 视频生成支持**：新增 `callGeminiVideoApi`，支持 `veo-3.1-generate-preview`、`veo-3.0-generate-preview`、`veo-3.0-fast-generate-preview` 等模型，含异步任务轮询
-- **Gemini 参考图支持（图床方案）**：分镜图片生成时，参考图先上传至中转图床获取公开 URL，再通过 `fileData.fileUri` 传给 Gemini，彻底解决 `inlineData` base64 导致的 503 内存溢出问题
-- **图床上传缓存**：新增 `image_proxy_cache` 表，本地图片路径与图床 URL 一一映射，相同图片只上传一次，命中缓存时跳过上传（附 `migrations/12_image_proxy_cache.sql`）
-- **API 接口规范字段**：数据库新增 `api_protocol` 列（`migrations/11_add_api_protocol.sql`），可为每条 AI 配置显式指定接口类型（`openai` / `volcengine` / `dashscope` / `gemini` / `nano_banana`），优先级高于厂商自动推断，解决中转站自定义配置走错接口的问题
-- **AI 配置页面「接口规范」字段**：自定义厂商时显示下拉框供用户选择接口类型；预设厂商自动填充，无需手动选
-- **Gemini 作为分镜图片生成厂商**：在 AI 配置页面，分镜图片生成 (`storyboard_image`) 服务类型增加 Gemini 系列模型选项
-- **Gemini 作为视频生成厂商**：在 AI 配置页面，视频生成 (`video`) 服务类型增加 Google Gemini (Veo) 系列模型选项
-- **图片/视频风格扩展**：在 `DramaDetail.vue`、`FilmCreate.vue`、`FilmList.vue` 三处将风格选项从 8 个扩展至 29 个，按写实、动漫、中国风、绘画、幻想、数字六大类使用 `el-option-group` 分组展示
-- **新增 3:4 竖版比例**：画面比例选项新增「3:4 竖版」
-- **分镜生成数量上限提升**：前端 `storyboardCount` 最大值从 50 提升至 200
-- **全链路生成日志**：图片生成全链路（接收请求 → 解析参考图 → 图床上传 → Gemini API → 保存图片）均打印带计时的结构化日志，便于排查耗时瓶颈
-- **`max_tokens` 自适应上限**：`aiClient.generateText` 读取 AI 配置 `settings.max_tokens` 作为上限，调用方传入值超出时自动截断并打印警告，避免不同模型因上限差异导致 400 错误
+- **Google Gemini image generation**: new `callGeminiImageApi` using the `generateContent` endpoint, supporting `gemini-2.5-flash-image`, `gemini-3.1-flash-image-preview`, `gemini-3-pro-image-preview`, and more
+- **Google Gemini (Veo) video generation**: new `callGeminiVideoApi`, supporting `veo-3.1-generate-preview`, `veo-3.0-generate-preview`, `veo-3.0-fast-generate-preview`, and more, with async task polling
+- **Gemini reference images (image-host approach)**: when generating storyboard images, reference images are first uploaded to a relay image host to get a public URL, then passed to Gemini via `fileData.fileUri` — fully fixing the 503 out-of-memory errors caused by `inlineData` base64
+- **Image-host upload cache**: new `image_proxy_cache` table mapping local image paths to image-host URLs one-to-one; the same image is uploaded only once, and cache hits skip the upload (see `migrations/12_image_proxy_cache.sql`)
+- **API spec field**: the database gains an `api_protocol` column (`migrations/11_add_api_protocol.sql`); each AI config can explicitly specify its API type (`openai` / `volcengine` / `dashscope` / `gemini` / `nano_banana`), taking priority over vendor auto-detection and fixing custom relay configs hitting the wrong API
+- **AI Config page "API Spec" field**: a dropdown appears for custom vendors to pick the API type; preset vendors auto-fill it
+- **Gemini as a storyboard image provider**: on the AI Config page, the storyboard image (`storyboard_image`) service type gains Gemini model options
+- **Gemini as a video provider**: on the AI Config page, the video (`video`) service type gains Google Gemini (Veo) model options
+- **Image/video style expansion**: style options in `DramaDetail.vue`, `FilmCreate.vue`, and `FilmList.vue` expanded from 8 to 29, grouped with `el-option-group` into six categories: realistic, anime, Chinese style, painting, fantasy, and digital
+- **New 3:4 portrait ratio**: the aspect-ratio options gain "3:4 Portrait"
+- **Storyboard generation count limit raised**: the frontend `storyboardCount` maximum raised from 50 to 200
+- **Full-pipeline generation logs**: every step of image generation (receive request → parse reference images → upload to image host → Gemini API → save image) prints timed structured logs, making it easy to find time bottlenecks
+- **Adaptive `max_tokens` cap**: `aiClient.generateText` reads the AI config's `settings.max_tokens` as the cap; caller values above it are auto-truncated with a warning, avoiding 400 errors from differing model limits
 
-### 修复
+### Fixed
 
-- **修复 Gemini `MALFORMED_FUNCTION_CALL` 错误**：`generateContent` 接口的请求体中，`aspectRatio` / `numberOfImages` 必须直接放在 `generationConfig` 顶层，而非嵌套在 `imageGenerationConfig`（该字段为 Imagen 独立接口专属），嵌套写法会干扰模型内部 `google:image_gen` 工具调用
-- **修复分镜生成 `max_tokens` 超限 400 错误**：移除 `episodeStoryboardService.js` 中写死的 `32768`，由 AI 配置的 `settings.max_tokens` 控制或由模型使用默认值
-- **修复分镜生成静默失败**：`onGenerateStoryboard` 轮询超时时间从 6 分钟延长至 15 分钟；正确检查 `pollRes.status` 只在 `completed` 时显示成功提示；超时/失败给出明确提示
-- **修复 HTTP 500 错误信息不清晰**：`request.js` Axios 拦截器将后端具体错误信息写回 `error.message`，消除「Request failed with status code 500」的模糊提示
-- **图床上传重试机制**：`uploadToImageProxy` 上传失败时自动重试最多 3 次，每次均打印尝试序号和耗时
+- **Fixed Gemini `MALFORMED_FUNCTION_CALL` error**: in the `generateContent` request body, `aspectRatio` / `numberOfImages` must sit directly at the top level of `generationConfig`, not nested under `imageGenerationConfig` (that field belongs to the standalone Imagen API); nesting breaks the model's internal `google:image_gen` tool call
+- **Fixed storyboard generation `max_tokens` overflow 400 error**: removed the hard-coded `32768` in `episodeStoryboardService.js`; the AI config's `settings.max_tokens` now controls it, or the model default applies
+- **Fixed silent storyboard generation failure**: `onGenerateStoryboard` polling timeout extended from 6 to 15 minutes; `pollRes.status` is now correctly checked so the success message only shows on `completed`; timeout/failure give a clear message
+- **Fixed vague HTTP 500 error messages**: the `request.js` Axios interceptor now writes the backend's specific error message back into `error.message`, removing the vague "Request failed with status code 500"
+- **Image-host upload retries**: `uploadToImageProxy` auto-retries up to 3 times on upload failure, logging the attempt number and duration each time
 
-### 架构
+### Architecture
 
-- 确认 `desktop/backend-app` 为构建时由 `copy-backend.js` 自动从 `backend-node` 生成，无需手动同步，日常只需维护 `backend-node`
+- Confirmed `desktop/backend-app` is auto-generated at build time by `copy-backend.js` from `backend-node`, so no manual sync is needed — only `backend-node` needs day-to-day maintenance (desktop app removed in this fork — see the v1.2.9 note)
 
 ---
 
 ## [1.1.9] - 2026-02-xx
 
-### 新增
+### Added
 
-- **厂商锁定模式**：`config.yaml` 新增 `vendor_lock` 配置项，启用后强制使用指定 AI 厂商配置，用户仅可修改 API Key 和默认模型，无法新增/删除配置；打包的 exe 每次启动自动同步锁定策略
-- **全页面 UI 美化**：四个页面（首页/剧集管理/制作页/AI配置）统一升级为极光渐变背景 + 毛玻璃 Header + 玻璃拟态卡片；Header 改为 `sticky` 吸顶
-- **品牌标识双行 Logo**：左上角改为「本地短剧助手 / LocalMiniDrama」双行设计，紫色渐变文字
-- **面包屑导航**：剧集管理页和制作页 Header 新增 `›` 分隔符 + 项目名标签；返回按钮移至项目名右侧
-- **NanoBanana 图片厂商**：新增 NanoBanana 作为独立图片生成厂商，支持 nano-banana-2 / nano-banana-pro / nano-banana 三个模型
-- **AI 配置导出 / 导入**：一键导出全部 AI 配置为 JSON 文件，换机或团队共享配置直接导入
-- **端点字段可配置**：图片、分镜、视频类型配置均可手动填写「提交端点」和「查询端点」
+- **Vendor lock mode**: `config.yaml` gains a `vendor_lock` option; when enabled, the specified vendor's config is forced — users can only change the API key and default model, not add or delete configs; the packaged exe syncs the lock policy on every launch (desktop app removed in this fork — see the v1.2.9 note)
+- **Full-page UI refresh**: all four pages (home / drama management / production / AI config) upgraded to an aurora gradient background + frosted-glass header + glassmorphism cards; the header is now `sticky`
+- **Two-line brand logo**: the top-left now shows a two-line "LocalMiniDrama" logo in purple gradient text
+- **Breadcrumb navigation**: the drama management and production page headers gain a `›` separator + project name tag; the back button moved to the right of the project name
+- **NanoBanana image provider**: NanoBanana added as a standalone image provider, supporting nano-banana-2 / nano-banana-pro / nano-banana
+- **AI config export / import**: one-click export of all AI configs as a JSON file; import directly when switching machines or sharing with a team
+- **Configurable endpoint fields**: image, storyboard, and video type configs can each manually set "submit endpoint" and "query endpoint"
 
-### 修复
+### Fixed
 
-- **角色提取优化**：移除错误的固定数量限制，改为提取剧本中所有有名字的角色；去除无实际用途的 `personality` 字段，加强中文输出约束，速度提升约 40%
-- **分镜截断修复**：`max_tokens` 从 8192 提升至 32768，新增 `repairTruncatedJsonArray` 智能修复截断 JSON
-- **分镜参考图优化**：角色图和场景参考图优先读取本地文件并转为 Base64 传给图片 API
-- **doubao-seedream 参数修正**：参考图字段名由 `imageUrls` 修正为官方规范 `image`，自动移除 `n` 参数并关闭水印
+- **Character extraction improved**: removed the wrong fixed count limit — now extracts all named characters in the script; dropped the unused `personality` field, strengthened Chinese-output constraints, ~40% faster
+- **Storyboard truncation fix**: `max_tokens` raised from 8192 to 32768, plus a new `repairTruncatedJsonArray` smart repair for truncated JSON
+- **Storyboard reference images improved**: character and scene reference images now prefer reading local files and converting them to Base64 for the image API
+- **doubao-seedream parameter fix**: the reference-image field name corrected from `imageUrls` to the official `image`, the `n` parameter auto-removed, and watermark disabled
 
 ---
 
 ## [1.1.8] - 2026-02-xx
 
-### 新增
+### Added
 
-- **提示词高级设置**：AI 配置页新增「高级设置（提示词）」Tab，支持自定义 9 个核心提示词，修改后立即生效；JSON 输出格式部分加锁保护；随时一键恢复默认
-- **AI 厂商自定义选项**：厂商下拉菜单底部新增「自定义」选项
+- **Advanced prompt settings**: the AI Config page gains an "Advanced Settings (Prompts)" tab supporting customization of 9 core prompts, effective immediately; the JSON output format section is lock-protected; one-click restore to defaults anytime
+- **Custom AI vendor option**: a "Custom" option added at the bottom of the vendor dropdown
 
-### 修复
+### Fixed
 
-- **多项 UI/UX 优化**：Aurora 渐变背景、玻璃拟态卡片、双行 Logo；DramaDetail / FilmCreate / AiConfig 页面风格统一
-- **提示词持久化**：自定义提示词通过 SQLite 持久存储（`prompt_overrides` 表），后端内存缓存加速读取
+- **Multiple UI/UX improvements**: aurora gradient background, glassmorphism cards, two-line logo; DramaDetail / FilmCreate / AiConfig page styles unified
+- **Persistent prompts**: custom prompts are stored persistently in SQLite (the `prompt_overrides` table), with an in-memory backend cache for fast reads
 
 ---
 
 ## [1.1.6] - 2026-01-xx
 
-### 新增
+### Added
 
-- **工程导出/导入**：完整打包工程为 ZIP（含图片、视频、文字、配置），换机或分享一包搞定
-- **画面比例设置**：新建项目时选定比例（16:9 / 9:16 / 1:1 / 4:3 等），后续生成全程自动适配
-- **视频参数扩展**：视频生成支持 `resolution`、`seed`、`camera_fixed`、`watermark` 等参数
-- **视频合并进度展示**：合成完整剧集视频时，前端实时展示合并进度
+- **Project export/import**: pack a whole project as a ZIP (images, videos, text, config) — switch machines or share with one file
+- **Aspect ratio setting**: pick a ratio when creating a project (16:9 / 9:16 / 1:1 / 4:3, etc.); all later generation adapts automatically
+- **More video parameters**: video generation supports `resolution`, `seed`, `camera_fixed`, `watermark`, and more
+- **Video merge progress display**: the frontend shows live merge progress while assembling a full episode video
 
-### 修复
+### Fixed
 
-- **图片生成去水印**：火山引擎图片生成默认传入 `watermark: false`
-- **导出 ZIP 修复**：修复导出文件只有 9 字节的问题
-- **导入数据关联修复**：导入时正确创建 `episode_characters`，修复导入后看不到角色/场景/道具的问题
+- **Watermark removed from image generation**: Volcengine image generation now passes `watermark: false` by default
+- **Export ZIP fix**: fixed exported files being only 9 bytes
+- **Import data linking fix**: import now correctly creates `episode_characters`, fixing characters/scenes/props being invisible after import
 
 ---
 
 ## [1.1.4] - 2026-01-xx
 
-### 新增
+### Added
 
-- **剧集管理页**：新增独立的剧集管理页面（`/drama/:id`），统一管理剧集信息、本剧资源库与分集列表
-- **资源库分层**：本剧资源库（按剧过滤）与全局素材库严格隔离
-- **素材库导入**：在剧集管理页可一键从全局素材库导入角色/场景/道具
-- **明暗主题切换**：支持暗色/浅色模式，偏好持久保存
+- **Drama management page**: a new standalone drama management page (`/drama/:id`) unifying drama info, the drama's asset library, and the episode list
+- **Library layering**: the per-drama asset library (filtered by drama) is strictly isolated from the global asset library
+- **Asset library import**: one-click import of characters/scenes/props from the global asset library on the drama management page
+- **Light/dark theme toggle**: dark and light modes with persisted preference
 
 ---
 
-## [1.1.x] - 早期版本
+## [1.1.x] - Early Versions
 
-- 一键生成流水线：自动跳过已有内容，失败自动重试最多 3 次
-- 实时进度展示：流水线执行中实时显示步骤与错误日志
-- 视频/图片提示词编辑：每个分镜可单独查看和修改提示词
-- AI 配置优化：支持多种服务商连接测试
+- One-click generation pipeline: auto-skips existing content, auto-retries failures up to 3 times
+- Live progress display: the pipeline shows steps and error logs in real time
+- Video/image prompt editing: each storyboard's prompts can be viewed and edited individually
+- AI config improvements: connection testing for multiple providers
 
 ---
 
 ## [1.0.x] - 2026-01-xx
 
-- 项目立项与基础架构搭建（Vue 3 + Node.js + Electron）
-- 剧本生成、角色/场景/道具提取
-- 分镜生成与图片/视频生成核心流程
-- SQLite 数据持久化
-- Windows exe 打包
+- Project kickoff and base architecture (Vue 3 + Node.js + Electron)
+- Script generation, character/scene/prop extraction
+- Core storyboard and image/video generation flows
+- SQLite data persistence
+- Windows exe packaging

@@ -2,17 +2,17 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 让用户在短剧项目里用一段中文描述自定义画面画风，并统一创作页/详情页入口与前后端预设列表。
+**Goal:** Let users define a custom visual style for a short drama project with a Chinese description, and unify the entry points on the creation/detail pages and the frontend/backend preset lists.
 
-**Architecture:** 自定义用 `dramas.style = 'custom'` + `metadata.style_prompt_zh/en`（中英同文）写入现有字段；StylePicker 增加自定义卡片与输入；详情页改用同一组件；后端补齐 7 个缺失预设。生成链路继续走 `mergeCfgStyleWithDrama`，无需改 schema。
+**Architecture:** Custom styles use `dramas.style = 'custom'` + `metadata.style_prompt_zh/en` (same text in both languages) written to existing fields; StylePicker gains a custom card and input; the detail page switches to the same component; the backend adds the 7 missing presets. The generation pipeline keeps using `mergeCfgStyleWithDrama` — no schema change needed.
 
-**Tech Stack:** Vue 3 + Element Plus（frontweb）、Express + 纯 JS（backend-node）、Node.js 内置 `node:test`
+**Tech Stack:** Vue 3 + Element Plus (frontweb), Express + plain JS (backend-node), Node.js built-in `node:test`
 
 **Spec:** `docs/superpowers/specs/2026-08-06-custom-drama-style-design.md`
 
 ---
 
-### Task 1: 扩展 `stylePromptMetadataForSave` + 单测
+### Task 1: Extend `stylePromptMetadataForSave` + unit tests
 
 **Files:**
 - Modify: `frontweb/src/constants/styleOptions.js`
@@ -83,7 +83,7 @@ test('findStyleOption does not treat custom as preset', () => {
 })
 ```
 
-**Step 2: Run test to verify it fails**
+**Step 2: Run the test to verify it fails**
 
 Run:
 
@@ -92,18 +92,18 @@ cd frontweb
 node --test test/styleOptions.test.js
 ```
 
-Expected: FAIL（`CUSTOM_STYLE_VALUE` / `getStyleLabel` 未导出，或 custom 分支行为不符）
+Expected: FAIL (`CUSTOM_STYLE_VALUE` / `getStyleLabel` not exported, or the custom branch behaves differently)
 
 **Step 3: Minimal implementation in `styleOptions.js`**
 
-在文件顶部（`generationStyleOptions` 之前）增加：
+Add at the top of the file (before `generationStyleOptions`):
 
 ```js
 /** 自定义画风：dramas.style 固定短标识，完整描述写在 metadata.style_prompt_* */
 export const CUSTOM_STYLE_VALUE = 'custom'
 ```
 
-替换 `stylePromptMetadataForSave`：
+Replace `stylePromptMetadataForSave`:
 
 ```js
 export function stylePromptMetadataForSave(styleValue, customPrompt) {
@@ -122,7 +122,7 @@ export function stylePromptMetadataForSave(styleValue, customPrompt) {
 }
 ```
 
-新增：
+Add:
 
 ```js
 /** 列表/触发器展示用中文名 */
@@ -135,9 +135,9 @@ export function getStyleLabel(val) {
 }
 ```
 
-同步修正 `backfillDramaStylePromptMetadataIfNeeded`：在取 `styleVal` 后若 `styleVal === CUSTOM_STYLE_VALUE` 则直接 `return drama`（避免用空 custom 覆盖；有 en 时上面已 return）。
+Also fix `backfillDramaStylePromptMetadataIfNeeded`: after reading `styleVal`, if `styleVal === CUSTOM_STYLE_VALUE`, return `drama` directly (to avoid overwriting with an empty custom value; when `en` exists it already returned above).
 
-**Step 4: Run tests — expect PASS**
+**Step 4: Run the tests — expect PASS**
 
 ```bash
 cd frontweb
@@ -153,12 +153,12 @@ git commit -m "feat: support custom style prompt metadata helpers"
 
 ---
 
-### Task 2: StylePicker 自定义 UI
+### Task 2: StylePicker Custom UI
 
 **Files:**
 - Modify: `frontweb/src/components/StylePickerButton.vue`
 
-**Step 1: 扩展 props / emits**
+**Step 1: Extend props / emits**
 
 ```js
 import { CUSTOM_STYLE_VALUE, getStyleLabel } from '@/constants/styleOptions'
@@ -174,17 +174,17 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'update:customPrompt', 'change'])
 ```
 
-**Step 2: 触发器显示**
+**Step 2: Trigger display**
 
-- `selectedOption` 仍查预设。
-- 新增 computed `displayLabel`：若 `modelValue === CUSTOM_STYLE_VALUE` → `'自定义'`；否则 `selectedOption?.label`。
-- `has-value`：`!!modelValue`。
-- 自定义时 swatch 用固定渐变，如 `linear-gradient(135deg,#5b8def,#2dd4bf)`。
-- 「已选」hint 用 `getStyleLabel(modelValue)` 或 `displayLabel`。
+- `selectedOption` still looks up presets.
+- Add a computed `displayLabel`: if `modelValue === CUSTOM_STYLE_VALUE` → `'Custom'`; otherwise `selectedOption?.label`.
+- `has-value`: `!!modelValue`.
+- For custom, the swatch uses a fixed gradient, e.g. `linear-gradient(135deg,#5b8def,#2dd4bf)`.
+- The "selected" hint uses `getStyleLabel(modelValue)` or `displayLabel`.
 
-**Step 3: 弹窗内「自定义」卡片 + 输入区**
+**Step 3: "Custom" card + input area inside the dialog**
 
-在 `spd-body` 末尾（各组之后）增加一组：
+Add a group at the end of `spd-body` (after the other groups):
 
 ```html
 <div class="spd-group-title">其他</div>
@@ -218,7 +218,7 @@ const emit = defineEmits(['update:modelValue', 'update:customPrompt', 'change'])
 </div>
 ```
 
-逻辑：
+Logic:
 
 ```js
 const CUSTOM_STYLE_VALUE = 'custom' // 或从 constants 导入
@@ -259,11 +259,11 @@ function clearAndClose() {
 }
 ```
 
-搜索过滤时「其他/自定义」始终显示（不依赖 search），或当 kw 匹配「自定义」「custom」时显示。
+When filtering by search, "Other/Custom" always shows (independent of search), or shows when the keyword matches "Custom" / "custom".
 
-**Step 4: 样式**
+**Step 4: Styling**
 
-为 `.spd-custom-editor` 增加 margin-top、textarea 与按钮间距，与现有 dialog 风格一致即可。
+Add margin-top, textarea, and button spacing to `.spd-custom-editor`, matching the existing dialog style.
 
 **Step 5: Commit**
 
@@ -274,12 +274,12 @@ git commit -m "feat: add custom style entry to StylePicker"
 
 ---
 
-### Task 3: 接线 FilmCreate
+### Task 3: Wire Up FilmCreate
 
 **Files:**
 - Modify: `frontweb/src/views/FilmCreate.vue`
 
-**Step 1: 状态与导入**
+**Step 1: State & imports**
 
 ```js
 import {
@@ -292,7 +292,7 @@ import {
 const customStylePrompt = ref('')
 ```
 
-**Step 2: 模板**
+**Step 2: Template**
 
 ```html
 <StylePickerButton
@@ -303,7 +303,7 @@ const customStylePrompt = ref('')
 />
 ```
 
-**Step 3: metadata / 加载 / 清空**
+**Step 3: metadata / loading / clearing**
 
 ```js
 function projectStylePromptMetadata() {
@@ -311,7 +311,7 @@ function projectStylePromptMetadata() {
 }
 ```
 
-在 `loadDrama` 里 `generationStyle.value = d.style || ''` 之后：
+After `generationStyle.value = d.style || ''` in `loadDrama`:
 
 ```js
 if ((d.style || '') === CUSTOM_STYLE_VALUE) {
@@ -321,11 +321,11 @@ if ((d.style || '') === CUSTOM_STYLE_VALUE) {
 }
 ```
 
-在重置项目状态处（约 `generationStyle.value = ''`）同时 `customStylePrompt.value = ''`。
+Where the project state is reset (around `generationStyle.value = ''`), also set `customStylePrompt.value = ''`.
 
-**Step 4: `runGenerateStoryFromPremise` 传入 custom**
+**Step 4: Pass custom into `runGenerateStoryFromPremise`**
 
-在调用处增加 `customStylePrompt: customStylePrompt.value`（Task 4 会改 composable 签名）。
+Add `customStylePrompt: customStylePrompt.value` at the call site (Task 4 will change the composable signature).
 
 **Step 5: Commit**
 
@@ -336,16 +336,16 @@ git commit -m "feat: wire custom style on FilmCreate"
 
 ---
 
-### Task 4: useStoryGeneration 传入 customPrompt
+### Task 4: Pass customPrompt into useStoryGeneration
 
 **Files:**
 - Modify: `frontweb/src/composables/useStoryGeneration.js`
 
-**Step 1: 参数与调用**
+**Step 1: Parameters & calls**
 
-在解构参数中增加 `customStylePrompt`（默认 `''`）。
+Add `customStylePrompt` (default `''`) to the destructured parameters.
 
-两处 `stylePromptMetadataForSave(generationStyle)` 改为：
+Change the two `stylePromptMetadataForSave(generationStyle)` calls to:
 
 ```js
 stylePromptMetadataForSave(generationStyle, customStylePrompt)
@@ -360,14 +360,14 @@ git commit -m "fix: pass custom style prompt into story generation metadata"
 
 ---
 
-### Task 5: DramaDetail 换 StylePicker
+### Task 5: Switch DramaDetail to StylePicker
 
 **Files:**
 - Modify: `frontweb/src/views/DramaDetail.vue`
 
-**Step 1: 替换表单项**
+**Step 1: Replace the form item**
 
-删除约 42–84 行硬编码 `el-select` / `el-option-group`，改为：
+Delete the hard-coded `el-select` / `el-option-group` around lines 42–84 and replace with:
 
 ```html
 <el-form-item label="图片/视频风格">
@@ -393,9 +393,9 @@ import {
 } from '@/constants/styleOptions'
 ```
 
-`infoForm` 增加 `customStylePrompt: ''`。
+Add `customStylePrompt: ''` to `infoForm`.
 
-加载 drama 时：
+When loading the drama:
 
 ```js
 infoForm.style = d.style || ''
@@ -406,13 +406,13 @@ if (infoForm.style === CUSTOM_STYLE_VALUE) {
 }
 ```
 
-`saveInfo` 中：
+In `saveInfo`:
 
 ```js
 ...stylePromptMetadataForSave(infoForm.style, infoForm.customStylePrompt),
 ```
 
-若选 custom 且描述为空，可在 `saveInfo` 开头 `ElMessage.warning` 并 return（与 Picker 确认逻辑双保险）。
+If custom is selected with an empty description, `saveInfo` can show an `ElMessage.warning` and return at the start (a second safeguard alongside the Picker's confirm logic).
 
 **Step 3: Commit**
 
@@ -423,12 +423,12 @@ git commit -m "feat: use StylePicker with custom style on DramaDetail"
 
 ---
 
-### Task 6: FilmList `formatStyle` 统一
+### Task 6: Unify FilmList `formatStyle`
 
 **Files:**
 - Modify: `frontweb/src/views/FilmList.vue`
 
-**Step 1: 替换 formatStyle**
+**Step 1: Replace formatStyle**
 
 ```js
 import { getStyleLabel } from '@/constants/styleOptions'
@@ -438,7 +438,7 @@ function formatStyle(style) {
 }
 ```
 
-删除本地大 map（含过时项）。保留对历史别名 `anime` / `sci_fi` 的兼容：可在 `getStyleLabel` 内加一小段 alias map，或在 `formatStyle` 里：
+Delete the large local map (including outdated entries). Keep compatibility with the legacy aliases `anime` / `sci_fi`: add a small alias map inside `getStyleLabel`, or in `formatStyle`:
 
 ```js
 const aliases = { anime: 'anime style', sci_fi: 'sci-fi' }
@@ -455,13 +455,13 @@ git commit -m "fix: show custom and synced style labels in FilmList"
 
 ---
 
-### Task 7: 后端同步 7 个预设
+### Task 7: Sync 7 Presets in the Backend
 
 **Files:**
 - Modify: `backend-node/src/constants/generationStylePresets.js`
 - Create: `backend-node/test/generationStylePresets.test.js`
 
-**Step 1: 失败测试**
+**Step 1: Failing test**
 
 ```js
 import test from 'node:test'
@@ -499,7 +499,7 @@ cd backend-node
 node --test test/generationStylePresets.test.js
 ```
 
-**Step 3: 在 `PRESETS` 数组中、`wuxia` 之后插入**（文案与 `styleOptions.js` 完全一致）：
+**Step 3: Insert into the `PRESETS` array, after `wuxia`** (wording identical to `styleOptions.js`):
 
 ```js
 ['2d gufeng', '国产二维古风插画，清瘦线稿与赛璐璐平涂，低饱和雅致配色，汉服与发饰精细刻画，亭台楼阁或山水留白，网文封面与番剧人设常见气质，干净无噪点数码绘', 'Chinese 2D guofeng illustration, delicate linework and cel shading, soft muted elegant palette, detailed hanfu and hair ornaments, pavilion or misty landscape, web novel cover and donghua character art style, clean digital painting'],
@@ -511,7 +511,7 @@ node --test test/generationStylePresets.test.js
 ['korean romance webtoon', '韩式条漫纯爱画风，极简干净线稿，柔和粉彩与渐变，角色清秀少年感，竖构图留白，心跳初恋氛围，柔边阴影与高光，类似韩国恋爱类网漫', 'Korean romance webtoon style, clean minimal linework, soft pastel gradients, delicate youthful characters, vertical scroll composition, innocent first love mood, soft cel shading and highlights, Korean BL or romance manhwa aesthetic'],
 ```
 
-确认 `module.exports` 仍导出 `resolveStylePreset`（及现有导出名）。
+Confirm `module.exports` still exports `resolveStylePreset` (and the existing export names).
 
 **Step 4: Run — expect PASS**
 
@@ -529,9 +529,9 @@ git commit -m "fix: sync guoman style presets with frontend"
 
 ---
 
-### Task 8: 回归测试与手工验收
+### Task 8: Regression Tests & Manual Acceptance
 
-**Step 1: 跑相关测试**
+**Step 1: Run the related tests**
 
 ```bash
 cd frontweb
@@ -541,24 +541,24 @@ cd ../backend-node
 node --test test/generationStylePresets.test.js
 ```
 
-Expected: 全部 PASS
+Expected: all PASS
 
-**Step 2: 手工清单（对照 spec 验收标准）**
+**Step 2: Manual checklist (against the spec's acceptance criteria)**
 
-1. 创作页打开风格弹窗 → 点「自定义」→ 填描述 → 确认 → 触发器显示「自定义」
-2. 刷新页面仍为自定义，再打开可编辑描述
-3. 详情页同样可选自定义并保存
-4. 项目列表 badge 显示「自定义」
-5. （有 AI key 时）生成角色/分镜，提示词含用户描述而非字面量 `custom`
-6. 选国漫「2D 古风」等新预设，仅写 style、无 metadata 的旧路径后端能 resolve
+1. On the creation page, open the style dialog → click "Custom" → fill in a description → confirm → the trigger shows "Custom"
+2. After a page refresh it's still custom, and reopening lets you edit the description
+3. The detail page can also select custom and save it
+4. The project list badge shows "Custom"
+5. (With an AI key) Generate a character/storyboard — the prompt contains the user's description, not the literal `custom`
+6. Selecting a new Chinese-animation preset like "2D Guofeng" works on the old path that only writes style with no metadata — the backend can resolve it
 
-**Step 3: 若有修复，单独 commit**
+**Step 3: If any fixes are needed, commit them separately**
 
 ---
 
-## 执行说明
+## Execution Notes
 
-- 按 Task 顺序做；每 Task 结束再 commit。
-- 不要改故事风格 / genre / FreeCreate 独立风格框。
-- 不要把 `custom` 写入后端 PRESETS。
-- Windows PowerShell 下逐条 `cd` + `node --test`，勿用 `&&`。
+- Work through the Tasks in order; commit at the end of each Task.
+- Don't change the story style / genre / FreeCreate standalone style box.
+- Don't write `custom` into the backend PRESETS.
+- On Windows PowerShell, run each `cd` + `node --test` separately; don't use `&&`.

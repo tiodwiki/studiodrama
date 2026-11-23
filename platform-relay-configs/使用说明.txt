@@ -1,1 +1,1 @@
-导入配置后，修改为对应的key为自己的key就行。注意需要每个选项下的key都修改。
+After importing a config, replace the key in each entry with your own key. Note: every key under every option must be updated.

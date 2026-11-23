@@ -1,28 +1,29 @@
 
-文件 欧先生提供@全力以赴提供
- 
-自动注入原理
-代理在收到请求后会加载对应的工作流 JSON 文件，并遍历所有节点，基于节点类型和标题识别注入点：
+Contributed by Mr. Ou (@全力以赴)
 
-CLIPTextEncode：标题中含有 "Positive" 的节点注入正向提示词，含有 "Negative" 的注入负向提示词。
-EmptyLatentImage / EmptySD3LatentImage / EmptyFlux2LatentImage：注入 width、height、batch_size。
-LoadImage：按标题中的 "Reference Image 1"、"Reference Image 2" 等序号排序后，依次注入参考图的文件名（参考图已被代理上传至 ComfyUI）。
-PrimitiveInt / INTConstant / PrimitiveFloat / FloatSlider：标题为 "Width"、"Height"、"Duration"、"FPS" 等会被注入相应的数值。
-RandomNoise / KSampler：统一注入生成用的随机种子。
-PromptRelayEncode：自动构建 local_prompts 和 segment_lengths（用于多镜头视频）。
-LTXVAddGuideMulti：根据参考图数量动态计算并注入引导帧索引。
-创建自定义工作流
-在 ComfyUI 中设计工作流，并为关键节点设置具有语义的标题（title）：
-正向提示词 CLIPTextEncode → 标题包含 "Positive"
-负向提示词 CLIPTextEncode → 标题包含 "Negative"
-宽度整数/浮点节点 → "Width"
-高度整数/浮点节点 → "Height"
-帧率节点 → "FPS"
-时长节点 → "Duration"
-参考图 LoadImage 节点 → "Reference Image 1"、"Reference Image 2" …（序号将决定注入顺序）
-保存工作流为 JSON 文件（文件名将作为 model 参数的值）。
-将 JSON 文件放入配置的 workflows_folder 目录。
-启动代理，即可通过指定 model 参数调用该工作流。
+Auto-Injection: How It Works
+After receiving a request, the proxy loads the matching workflow JSON file and walks all nodes, identifying injection points by node type and title:
+
+CLIPTextEncode: nodes whose title contains "Positive" get the positive prompt injected; nodes containing "Negative" get the negative prompt.
+EmptyLatentImage / EmptySD3LatentImage / EmptyFlux2LatentImage: width, height, and batch_size are injected.
+LoadImage: reference images are sorted by the number in the title ("Reference Image 1", "Reference Image 2", …) and their file names are injected in order (the proxy has already uploaded the reference images to ComfyUI).
+PrimitiveInt / INTConstant / PrimitiveFloat / FloatSlider: nodes titled "Width", "Height", "Duration", "FPS", etc. get the corresponding values injected.
+RandomNoise / KSampler: the generation random seed is injected uniformly.
+PromptRelayEncode: automatically builds local_prompts and segment_lengths (for multi-shot video).
+LTXVAddGuideMulti: dynamically computes and injects guide frame indexes based on the number of reference images.
+
+Creating a Custom Workflow
+Design a workflow in ComfyUI and give key nodes meaningful titles:
+Positive prompt CLIPTextEncode → title contains "Positive"
+Negative prompt CLIPTextEncode → title contains "Negative"
+Width int/float node → "Width"
+Height int/float node → "Height"
+Frame rate node → "FPS"
+Duration node → "Duration"
+Reference image LoadImage nodes → "Reference Image 1", "Reference Image 2" … (the number decides the injection order)
+Save the workflow as a JSON file (the file name becomes the value of the model parameter).
+Put the JSON file in the configured workflows_folder directory.
+Start the proxy, and the workflow can be called by specifying the model parameter.
 
 
 https://github.com/553556705-tech/ComfyUI-OpenAI-API-Refactored/blob/main/apps/rust/comfyui-openai-api/README.md

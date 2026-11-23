@@ -1,71 +1,71 @@
 ```markdown
-文件 欧先生提供@全力以赴提供
+Contributed by Mr. Ou (@全力以赴)
 
 # ComfyUI OpenAI API Proxy
 
-基于 Rust 构建的高性能反向代理，将标准 OpenAI 图像/视频生成 API 调用无缝转换为 ComfyUI 后端请求。支持多后端健康检查、智能负载均衡、WebSocket 双通道、指数退避完全抖动、令牌桶限流、幂等键缓存、请求级响应缓存以及 OpenTelemetry 可观测性，为生成服务提供生产级可靠性。
+A high-performance reverse proxy built in Rust that seamlessly converts standard OpenAI image/video generation API calls into ComfyUI backend requests. It supports multi-backend health checks, smart load balancing, dual WebSocket channels, exponential backoff with full jitter, token-bucket rate limiting, idempotency-key caching, per-request response caching, and OpenTelemetry observability — production-grade reliability for generation services.
 
-## 概述
+## Overview
 
-`comfyui-openai-api` 是 OpenAI API 兼容客户端与 ComfyUI 工作流引擎之间的桥梁，核心职责：
+`comfyui-openai-api` is the bridge between OpenAI API-compatible clients and the ComfyUI workflow engine. Its core responsibilities:
 
-- **接收** 标准 OpenAI 格式的图像/视频生成请求
-- **转换** 请求参数为 ComfyUI 工作流注入格式
-- **路由** 根据配置策略将请求分发至健康的 ComfyUI 后端
-- **管理** 异步任务生命周期，支持状态持久化与查询
-- **交付** 符合 OpenAI API 规范的响应（Base64 编码图像/视频）
+- **Receive** standard OpenAI-format image/video generation requests
+- **Convert** request parameters into ComfyUI workflow injection format
+- **Route** requests to healthy ComfyUI backends according to the configured strategy
+- **Manage** async task lifecycles, with state persistence and querying
+- **Deliver** responses conforming to the OpenAI API spec (Base64-encoded images/videos)
 
-在 **LocalMiniDrama**（本地 AI 短剧全流程创作工具）等项目生态中，本代理承载着底层生成引擎的统一 API 基座角色，为从剧本到成片的完整链路提供稳定、可扩展的推理调度能力。
+In the ecosystem of projects like **LocalMiniDrama** (a local AI short drama end-to-end creation tool), this proxy serves as the unified API base for the underlying generation engine, providing stable, scalable inference scheduling for the full pipeline from script to finished film.
 
-## 核心特性
+## Key Features
 
-### API 兼容性
-- **OpenAI 图像生成** —— `POST /v1/images/generations`，同步返回 Base64 图像
-- **视频生成扩展** —— `POST /v1/videos/generations`，异步返回 `task_id`，通过 `GET /v1/tasks/{task_id}` 查询结果
-- **任务生命周期管理** —— 查询、列出、删除任务（`GET /v1/tasks`、`GET /v1/tasks/{task_id}`、`DELETE /v1/tasks/{task_id}`）
-- **模型列表** —— `GET /v1/models` 返回所有可用工作流（模型）
-- **后端状态查询** —— `GET /v1/backends` 查看各后端健康状态
-- **健康检查** —— `GET /v1/health` 存活探针
-- **视频子系统状态** —— `GET /v1/videos/health`
-- **Prometheus 指标** —— `GET /v1/metrics`
-- **API 帮助文档** —— `GET /v1/help`
+### API Compatibility
+- **OpenAI image generation** — `POST /v1/images/generations`, synchronously returns a Base64 image
+- **Video generation extension** — `POST /v1/videos/generations`, asynchronously returns a `task_id`; query results via `GET /v1/tasks/{task_id}`
+- **Task lifecycle management** — query, list, and delete tasks (`GET /v1/tasks`, `GET /v1/tasks/{task_id}`, `DELETE /v1/tasks/{task_id}`)
+- **Model list** — `GET /v1/models` returns all available workflows (models)
+- **Backend status query** — `GET /v1/backends` shows the health status of each backend
+- **Health check** — `GET /v1/health` liveness probe
+- **Video subsystem status** — `GET /v1/videos/health`
+- **Prometheus metrics** — `GET /v1/metrics`
+- **API help docs** — `GET /v1/help`
 
-### 多后端管理
-- 支持配置多个 ComfyUI 后端节点，按名称 (`?backend=xxx`) 显式指定或自动选择
-- **定期健康检查**：通过请求每个后端的 `/system_stats`，连续失败达阈值自动摘除，恢复后自动加入
-- **负载均衡策略**：轮询（Round Robin）、最少连接数（Least Connections）、随机（Random），可在配置文件中切换
+### Multi-Backend Management
+- Configure multiple ComfyUI backend nodes; select one explicitly by name (`?backend=xxx`) or automatically
+- **Periodic health checks**: each backend's `/system_stats` is polled; a backend is automatically removed after consecutive failures reach the threshold and rejoins automatically once recovered
+- **Load balancing strategies**: Round Robin, Least Connections, Random — switchable in the config file
 
-### 前置条件
+### Prerequisites
 - Rust 1.70+
-- ComfyUI 后端（需启用 `--api` 模式）
+- ComfyUI backend (must be started in `--api` mode)
 
 
-### 运行
+### Run
 
 ./target/release/comfyui-openai-api
 
 
 
-## API 端点详解
+## API Endpoints in Detail
 
-所有端点均以 `/v1` 为前缀。以下是完整列表：
+All endpoints are prefixed with `/v1`. Full list:
 
-| 端点 | 方法 | 说明 |
+| Endpoint | Method | Description |
 |------|------|------|
-| `/v1/models` | GET | 列出所有可用模型（工作流文件名） |
-| `/v1/health` | GET | 简单存活检查 |
-| `/v1/backends` | GET | 查看所有后端健康状态 |
-| `/v1/images/generations` | POST | 图像生成，同步返回 |
-| `/v1/videos/generations` | POST | 视频生成，异步返回 `task_id` |
-| `/v1/tasks` | GET | 列出所有任务状态 |
-| `/v1/tasks/{task_id}` | GET / DELETE | 查询或删除单个任务 |
-| `/v1/videos/health` | GET | 视频生成子系统状态 |
-| `/v1/metrics` | GET | Prometheus 指标导出 |
-| `/v1/help` | GET | API 帮助文档（JSON） |
+| `/v1/models` | GET | List all available models (workflow file names) |
+| `/v1/health` | GET | Simple liveness check |
+| `/v1/backends` | GET | View health status of all backends |
+| `/v1/images/generations` | POST | Image generation, synchronous response |
+| `/v1/videos/generations` | POST | Video generation, async response with `task_id` |
+| `/v1/tasks` | GET | List the status of all tasks |
+| `/v1/tasks/{task_id}` | GET / DELETE | Query or delete a single task |
+| `/v1/videos/health` | GET | Video generation subsystem status |
+| `/v1/metrics` | GET | Prometheus metrics export |
+| `/v1/help` | GET | API help docs (JSON) |
 
-### 1. 图像生成 `POST /v1/images/generations`
+### 1. Image Generation `POST /v1/images/generations`
 
-**请求示例**
+**Request example**
 ```bash
 curl -X POST 'http://localhost:8080/v1/images/generations?backend=backend-a' \
   -H 'Content-Type: application/json' \
@@ -82,26 +82,26 @@ curl -X POST 'http://localhost:8080/v1/images/generations?backend=backend-a' \
   }'
 ```
 
-**请求参数（Body）**
+**Request parameters (Body)**
 
-| 参数 | 类型 | 必填 | 说明 |
+| Parameter | Type | Required | Description |
 |------|------|------|------|
-| `model` | string | 是 | 工作流文件名（不含 `.json`） |
-| `prompt` | string | 否 | 正向提示词 |
-| `negative_prompt` | string | 否 | 负向提示词 |
-| `size` | string | 否 | 尺寸，如 `"1024x1024"`（可被配置文件覆盖） |
-| `seed` | integer | 否 | 随机种子 |
-| `n` | integer | 否 | 生成数量（批次大小） |
-| `reference_images` | array | 否 | 参考图数组 `[{name, data}]` |
-| `image` | array | 否 | Base64 图片字符串数组（等效于 `reference_images`） |
+| `model` | string | Yes | Workflow file name (without `.json`) |
+| `prompt` | string | No | Positive prompt |
+| `negative_prompt` | string | No | Negative prompt |
+| `size` | string | No | Size, e.g. `"1024x1024"` (can be overridden by config) |
+| `seed` | integer | No | Random seed |
+| `n` | integer | No | Number of images to generate (batch size) |
+| `reference_images` | array | No | Reference image array `[{name, data}]` |
+| `image` | array | No | Array of Base64 image strings (equivalent to `reference_images`) |
 
-**查询参数**
+**Query parameters**
 
-| 参数 | 类型 | 必填 | 说明 |
+| Parameter | Type | Required | Description |
 |------|------|------|------|
-| `backend` | string | 否 | 指定后端名称，未指定时自动使用负载均衡策略 |
+| `backend` | string | No | Specify a backend name; if omitted, the load balancing strategy picks one automatically |
 
-**响应格式**
+**Response format**
 ```json
 {
   "created": 1704067200,
@@ -113,9 +113,9 @@ curl -X POST 'http://localhost:8080/v1/images/generations?backend=backend-a' \
 }
 ```
 
-### 2. 视频生成 `POST /v1/videos/generations`
+### 2. Video Generation `POST /v1/videos/generations`
 
-**请求示例**
+**Request example**
 ```bash
 curl -X POST 'http://localhost:8080/v1/videos/generations?backend=backend-b' \
   -H 'Content-Type: application/json' \
@@ -130,40 +130,40 @@ curl -X POST 'http://localhost:8080/v1/videos/generations?backend=backend-b' \
   }'
 ```
 
-**请求参数（Body）**
+**Request parameters (Body)**
 
-| 参数 | 类型 | 必填 | 说明 |
+| Parameter | Type | Required | Description |
 |------|------|------|------|
-| `model` | string | 是 | 视频工作流文件名 |
-| `content` | array | 是 | 内容数组，每项可为 `{"type":"text", "text":"..."}` 或 `{"type":"image_url", "image_url":{"url":"..."}, "role":"reference_image"}` |
-| `duration` | integer | 否 | 时长（秒），默认 5 |
-| `resolution` | string | 否 | `"720p"` 或 `"1080p"` |
-| `ratio` | string | 否 | 宽高比，如 `"16:9"` |
-| `local_prompts` | string | 否 | 多镜头提示词，格式 `[起始-结束]\n描述` |
-| `global_prompt` | string | 否 | 全局提示词 |
-| `guide_strengths` | array | 否 | 引导强度数组 |
+| `model` | string | Yes | Video workflow file name |
+| `content` | array | Yes | Content array; each item can be `{"type":"text", "text":"..."}` or `{"type":"image_url", "image_url":{"url":"..."}, "role":"reference_image"}` |
+| `duration` | integer | No | Duration (seconds), default 5 |
+| `resolution` | string | No | `"720p"` or `"1080p"` |
+| `ratio` | string | No | Aspect ratio, e.g. `"16:9"` |
+| `local_prompts` | string | No | Multi-shot prompts, format `[start-end]\nDescription` |
+| `global_prompt` | string | No | Global prompt |
+| `guide_strengths` | array | No | Guide strength array |
 
-**响应格式**
+**Response format**
 ```json
 {
   "task_id": "vid-1715432100123-789"
 }
 ```
 
-### 3. 任务查询 `GET /v1/tasks/{task_id}`
+### 3. Query a Task `GET /v1/tasks/{task_id}`
 
 ```bash
 curl http://localhost:8080/v1/tasks/vid-1715432100123-789
 ```
 
-响应示例（处理中）：
+Response example (processing):
 ```json
 {
   "status": "processing"
 }
 ```
 
-响应示例（已完成）：
+Response example (completed):
 ```json
 {
   "status": "completed",
@@ -172,7 +172,7 @@ curl http://localhost:8080/v1/tasks/vid-1715432100123-789
 }
 ```
 
-响应示例（失败）：
+Response example (failed):
 ```json
 {
   "status": "failed",
@@ -180,13 +180,13 @@ curl http://localhost:8080/v1/tasks/vid-1715432100123-789
 }
 ```
 
-### 4. 列出所有任务 `GET /v1/tasks`
+### 4. List All Tasks `GET /v1/tasks`
 
 ```bash
 curl http://localhost:8080/v1/tasks
 ```
 
-返回：
+Returns:
 ```json
 {
   "tasks": [
@@ -202,20 +202,20 @@ curl http://localhost:8080/v1/tasks
 }
 ```
 
-### 5. 删除任务 `DELETE /v1/tasks/{task_id}`
+### 5. Delete a Task `DELETE /v1/tasks/{task_id}`
 
 ```bash
 curl -X DELETE http://localhost:8080/v1/tasks/img-1715432100456-123
 ```
-成功时返回 HTTP `204 No Content`。
+Returns HTTP `204 No Content` on success.
 
-### 6. 其他端点
+### 6. Other Endpoints
 
-- **列出模型** `GET /v1/models`
+- **List models** `GET /v1/models`
 ```bash
 curl http://localhost:8080/v1/models
 ```
-响应：
+Response:
 ```json
 {
   "object": "list",
@@ -226,7 +226,7 @@ curl http://localhost:8080/v1/models
 }
 ```
 
-- **后端健康状态** `GET /v1/backends`
+- **Backend health status** `GET /v1/backends`
 ```json
 {
   "backends": [
@@ -236,82 +236,82 @@ curl http://localhost:8080/v1/models
 }
 ```
 
-- **存活探针** `GET /v1/health`：返回 `OK`
+- **Liveness probe** `GET /v1/health`: returns `OK`
 
-- **Prometheus 指标** `GET /v1/metrics`：返回标准 Prometheus 文本格式指标。
+- **Prometheus metrics** `GET /v1/metrics`: returns standard Prometheus text-format metrics.
 
 
-### 完整配置项详解
+### Full Configuration Reference
 
 ```yaml
-# 日志级别：trace, debug, info, warn, error
+# Log level: trace, debug, info, warn, error
 log_level: "info"
 
-# 代理服务绑定地址和端口
+# Proxy service bind address and port
 server:
   host: "0.0.0.0"
   port: 8080
 
-# 多后端列表，至少需要一个后端
+# Multi-backend list; at least one backend is required
 comfyui_backends:
-  - name: "backend-a"        # 唯一名称，用于通过 ?backend= 选择
-    host: "127.0.0.1"        # ComfyUI 地址
-    port: 8000               # ComfyUI 端口
-    default: true            # 是否默认后端（用于 WebSocket 连接）
+  - name: "backend-a"        # Unique name, used to select via ?backend=
+    host: "127.0.0.1"        # ComfyUI address
+    port: 8000               # ComfyUI port
+    default: true            # Whether this is the default backend (used for the WebSocket connection)
   - name: "backend-b"
     host: "192.168.1.100"
     port: 8188
     default: false
 
-# 代理内部设置
+# Proxy internal settings
 comfyui_backend:
-  client_id: "comfyui-api"         # WebSocket 客户端 ID
-  workflows_folder: "./workflows"  # 工作流 JSON 存放目录
-  use_ws: true                     # 是否启用 WebSocket 连接默认后端
-  input_dir: "./cache"             # 图片缓存目录，保存上传的参考图
+  client_id: "comfyui-api"         # WebSocket client ID
+  workflows_folder: "./workflows"  # Directory where workflow JSON files live
+  use_ws: true                     # Whether to use a WebSocket connection to the default backend
+  input_dir: "./cache"             # Image cache directory, stores uploaded reference images
 
-# 路由与运行时配置
+# Routing and runtime config
 routing:
-  timeout_seconds: 3600            # ComfyUI 任务总超时（秒）
-  max_payload_size_mb: 500         # 请求体最大大小（MB）
-  Image_Width: 1280                # 图像默认宽度（可被请求中的 size 覆盖）
-  Image_Height: 704                # 图像默认高度
-  video_Width: 1024                # 视频默认宽度
-  video_Height: 576                # 视频默认高度
-  fps: 24                          # 默认帧率
-  free_model_before_video: true    # 生成视频前是否调用 ComfyUI /free 释放显存
+  timeout_seconds: 3600            # Total ComfyUI task timeout (seconds)
+  max_payload_size_mb: 500         # Max request body size (MB)
+  Image_Width: 1280                # Default image width (can be overridden by size in the request)
+  Image_Height: 704                # Default image height
+  video_Width: 1024                # Default video width
+  video_Height: 576                # Default video height
+  fps: 24                          # Default frame rate
+  free_model_before_video: true    # Whether to call ComfyUI /free to release VRAM before video generation
 
-  # 负载均衡策略，可选值：RoundRobin, LeastConnections, Random
+  # Load balancing strategy; options: RoundRobin, LeastConnections, Random
   lb_strategy: "RoundRobin"
 
-  # 令牌桶限流（可选，注释或删除则限流不生效）
+  # Token-bucket rate limiting (optional; no limit applies if commented out or removed)
   rate_limit:
-    max_tokens: 60       # 桶容量
-    refill_rate: 1.0     # 每秒补充令牌数
+    max_tokens: 60       # Bucket capacity
+    refill_rate: 1.0     # Tokens refilled per second
 
-  # 请求级响应缓存（可选，注释或删除则缓存不生效）
+  # Per-request response cache (optional; no cache applies if commented out or removed)
   response_cache:
-    ttl_secs: 600        # 缓存有效期（秒）
-    max_entries: 500     # LRU 最大条目数
+    ttl_secs: 600        # Cache lifetime (seconds)
+    max_entries: 500     # LRU max entries
 
-  # 是否启用幂等键检查（Idempotency-Key 头）
+  # Whether to enable idempotency-key checks (Idempotency-Key header)
   enable_idempotency: true
 
-  # 优雅关闭最长等待时间（秒），超时后强制退出
+  # Max wait time for graceful shutdown (seconds); force-quit after timeout
   graceful_shutdown_timeout_secs: 30
 
-  # 健康检查间隔（秒）与连续失败阈值
+  # Health check interval (seconds) and consecutive failure threshold
   health_check_interval_secs: 15
   health_check_fail_threshold: 3
 ```
 
-## 架构与请求流程
+## Architecture & Request Flow
 
-### 架构概览
+### Architecture Overview
 
 ```
 ┌──────────────────────────────────────┐
-│         OpenAI 兼容客户端            │
+│         OpenAI-compatible client     │
 │   (Python, JS, curl, LocalMiniDrama) │
 └────────────────┬─────────────────────┘
                  │ HTTP POST /v1/images/generations
@@ -319,71 +319,74 @@ routing:
 ┌──────────────────────────────────────┐
 │        comfyui-openai-api            │
 │  ┌──────────┐ ┌────────────────┐     │
-│  │ 限流器   │ │ 幂等键检查     │     │
+│  │ Rate     │ │ Idempotency    │     │
+│  │ limiter  │ │ key check      │     │
 │  └──────────┘ └────────────────┘     │
 │  ┌──────────┐ ┌────────────────┐     │
-│  │ 工作流   │ │ 后端池 & LB    │     │
-│  │ 注入器   │ │ + 健康检查     │     │
+│  │ Workflow │ │ Backend pool   │     │
+│  │ injector │ │ & LB + health  │     │
+│  │          │ │ checks         │     │
 │  └──────────┘ └────────────────┘     │
 │  ┌──────────────────────────────┐    │
-│  │ WebSocket / HTTP 轮询        │    │
-│  │ (全抖动退避)                 │    │
+│  │ WebSocket / HTTP polling     │    │
+│  │ (full jitter backoff)        │    │
 │  └──────────────────────────────┘    │
 └────────────────┬─────────────────────┘
                  │
                  ▼
 ┌──────────────────────────────────────┐
-│  ComfyUI 后端 A (健康)               │
-│  ComfyUI 后端 B (健康)               │
-│  ComfyUI 后端 C (不健康，已摘除)     │
+│  ComfyUI backend A (healthy)         │
+│  ComfyUI backend B (healthy)         │
+│  ComfyUI backend C (unhealthy,      │
+│  removed)                            │
 └──────────────────────────────────────┘
 ```
 
-## 与 LocalMiniDrama 的生态协同
+## Working with LocalMiniDrama
 
-- **统一生成接口**：`LocalMiniDrama` 通过标准 OpenAI API 调用本代理，无需关心底层 ComfyUI 工作流细节。
-- **批量分镜生成**：逐镜生成流程可借助多后端负载均衡实现并行加速。
-- **角色一致性**：通过 `X-Consistent-Role` 头与种子追踪器联动，保持同一角色多分镜外貌一致。
-- **视频模型支持**：内置豆包 Seedance、通义万相、Vidu 等工作流注入兼容，覆盖短剧制作的多模型需求。
+- **Unified generation interface**: `LocalMiniDrama` calls this proxy through the standard OpenAI API, without caring about the underlying ComfyUI workflow details.
+- **Batch storyboard generation**: the per-shot generation flow can use multi-backend load balancing for parallel speedup.
+- **Character consistency**: the `X-Consistent-Role` header works with the seed tracker to keep the same character's appearance consistent across shots.
+- **Video model support**: built-in workflow injection compatibility for Doubao Seedance, Qwen Wanx, Vidu, and more, covering the multi-model needs of short drama production.
 
-## 故障排查
+## Troubleshooting
 
-| 现象 | 可能原因 | 排查方法 |
+| Symptom | Likely cause | How to check |
 |------|---------|---------|
-| 502 Bad Gateway | ComfyUI 后端不可达 | 检查 `comfyui_backends` 配置中 host/port 是否正确，确认 ComfyUI 已启动 `--api` |
-| 404 Workflow not found | `model` 参数对应的工作流文件不存在 | 确认 `workflows_folder` 目录下存在 `{model}.json` 文件 |
-| 400 Invalid request | 请求体格式错误或 Base64 解码失败 | 检查 JSON 格式，验证 Base64 编码有效性 |
-| 504 Timeout | 生成时间超过 `timeout_seconds` | 增大超时值或检查 ComfyUI 日志中的节点错误信息 |
-| 429 Too Many Requests | 触发令牌桶限流 | 调整 `rate_limit` 配置或降低请求频率 |
-| 后端被摘除 | 健康检查连续失败 | 检查 ComfyUI `/system_stats` 是否正常返回，网络连通性 |
+| 502 Bad Gateway | ComfyUI backend unreachable | Check that host/port in the `comfyui_backends` config are correct and that ComfyUI was started with `--api` |
+| 404 Workflow not found | No workflow file matching the `model` parameter | Confirm that a `{model}.json` file exists in the `workflows_folder` directory |
+| 400 Invalid request | Bad request body format or Base64 decode failure | Check the JSON format and verify the Base64 encoding is valid |
+| 504 Timeout | Generation took longer than `timeout_seconds` | Increase the timeout or check the ComfyUI logs for node errors |
+| 429 Too Many Requests | Token-bucket rate limit triggered | Adjust the `rate_limit` config or lower the request rate |
+| Backend removed | Consecutive health check failures | Check whether ComfyUI `/system_stats` returns normally, and network connectivity |
 
-## 版本历史
+## Version History
 
 ### v0.3.0
-- 🏗️ 模块化架构重构，拆分 handlers/backend/transport/middleware/cache/workflows
-- 🔄 多后端健康检查与负载均衡（RoundRobin / LeastConnections / Random）
-- 🔒 令牌桶限流中间件
-- 🆔 幂等键支持
-- 💾 请求级 LRU 响应缓存
-- 📡 OpenTelemetry 分布式追踪
-- 🧹 优雅关闭与任务排水
-- 🌱 角色种子稳定性追踪器
-- 📋 新增 `/v1/models`、`/v1/backends`、`/v1/tasks` 列表与删除等端点
+- 🏗️ Modular architecture refactor, split into handlers/backend/transport/middleware/cache/workflows
+- 🔄 Multi-backend health checks and load balancing (RoundRobin / LeastConnections / Random)
+- 🔒 Token-bucket rate limiting middleware
+- 🆔 Idempotency-key support
+- 💾 Per-request LRU response cache
+- 📡 OpenTelemetry distributed tracing
+- 🧹 Graceful shutdown and task draining
+- 🌱 Character seed stability tracker
+- 📋 New `/v1/models`, `/v1/backends`, `/v1/tasks` list and delete endpoints
 
 ### v0.2.0
-- 视频生成支持
-- 多后端手动路由
-- 任务持久化（tasks.json）
-- PromptRelayEncode / LTXVAddGuideMulti 节点注入
+- Video generation support
+- Manual multi-backend routing
+- Task persistence (tasks.json)
+- PromptRelayEncode / LTXVAddGuideMulti node injection
 
 ### v0.1.0
-- 初始版本，OpenAI 图像生成兼容
+- Initial version, OpenAI image generation compatible
 
-## 贡献指南
+## Contributing
 
-欢迎通过 Issue 和 Pull Request 参与贡献。请遵循以下准则：
+Contributions via Issues and Pull Requests are welcome. Please follow these guidelines:
 
-- 为新增的公共函数和模块添加文档注释
-- 面向用户的功能改动需同步更新配置示例和 API 文档（即本 README 与 /v1/help 端点）
-- 针对多种工作流配置进行测试
-- 遵循现有代码风格和模块组织方式
+- Add doc comments for new public functions and modules
+- User-facing feature changes must also update the config examples and API docs (i.e. this README and the /v1/help endpoint)
+- Test against multiple workflow configurations
+- Follow the existing code style and module organization

@@ -1,76 +1,76 @@
-# 关于作者 & 开发碎碎念
+# About the Author & Dev Notes
 
-**导航：[项目主页](../README.md) | [English](en.md) | 作者故事**
-
----
-
-## 我是谁
-
-一个平平无奇的游戏搬砖工，程序出身，但一直想主导产品，每天在各种 AI 软件里左右横跳、反复横跳——今天觉得这个 AI 好用，明天觉得那个 AI 更香，主打一个没定性。
-
-看着短视频行业的东风吹得漫天响，脑子一热就想扎进 AI 漫剧赛道，但问题来了：**我到底干啥啊？？**
-
-**纠结点 1**：老老实实搬砖？不甘心，觉得浪费风口；
-
-**纠结点 2**：搞 AI 剧发行？没资源没渠道，心里发慌；
-
-**纠结点 3**：自己做 AI 剧 / AI 解说剧？又怕做出来没人看，纯属白费功夫；
-
-**纠结点 4**：搞 AI 剧 Agent 开发？好像有点技术含量，但又怕超出自己能力范围；
-
-咱就是说，闲不住星人实锤，纠结到头发掉一把，也没定下来主攻哪个方向。索性参考了市面上一堆同类软件，想起自己就只会点 JavaScript，那就瞎琢磨着做了这个开源项目。
+**Navigation: [Project Home](../README.md) | [English](en.md) | Author's Story**
 
 ---
 
-## 为什么要做这个项目
+## Who I Am
 
-短剧生成的项目这两年逐渐多了起来，市面上各种 AI 短剧生成工具层出不穷，但坦率说，真正开源、能够在本地桌面环境下直接运行、无需繁琐配置的项目依然凤毛麟角。很多产品要么仅有网页版，要么是闭源平台，要么部署方式极为复杂，门槛很高。
+An ordinary game-industry code monkey. I'm a programmer by training, but I've always wanted to drive a product — so I spend my days bouncing between every AI app out there: today this one looks great, tomorrow that one looks better. Commitment issues, basically.
 
-正因如此，开发这个本地 AI 短剧生成桌面端的初衷，就是让更多用户能够**下载即用，无需科学上网，无需多环境依赖**，打开软件就能直接生成属于自己的 AI 短剧。省心省事，兼顾隐私，对于大众普通用户和开发者来说都更加友好。
+Watching the short-video boom blow up everywhere, I got the itch to jump into the AI comic-drama space. But then: **what exactly would I do??**
 
-这也是我坚持做这个项目并开源发布的主要原因之一：希望推动短剧 AI 工具往易用、本地化方向发展，为有相关需求的同好提供一个开源、可自定义的选择，让 AI 短剧真正跑在你自己的电脑上，随时随地都能体验。
+**Dilemma 1**: Keep grinding at the day job? Not satisfying — felt like wasting the moment.
 
-关于大模型的部署，我这里不做介绍，部署完在配置里填入网址就行。
+**Dilemma 2**: Get into AI drama distribution? No resources, no channels — scary.
 
----
+**Dilemma 3**: Make AI dramas / AI narrated dramas myself? Afraid nobody would watch and it'd all be wasted effort.
 
-## 项目定位（依然很纠结版）
+**Dilemma 4**: Build an AI drama agent? Sounds technical enough, but maybe beyond my ability.
 
-- 说它是练手？好像又有点想往商业化靠；说它是商业化雏形？又觉得自己没那个底气；
-
-- 开源吧，一方面想分享点自己瞎琢磨的技术，跟同好交流交流；另一方面也想抱开源社区的大腿，帮我优化优化，省得我自己瞎折腾；
-
-- 至于未来？随缘吧，纠结归纠结，先做了再说，万一哪天就不纠结了（也万一哪天就放弃了），至少还留下点东西，也希望能碰到同样纠结着入局 AI 漫剧的朋友，一起唠唠、一起进步～
+Long story short, I'm the kind of person who can't sit still. I agonized over it, lost a handful of hair, and still hadn't picked a direction. So I looked at a bunch of similar tools on the market, remembered that I only really know JavaScript, and just started tinkering — which is how this open source project came to be.
 
 ---
 
-## 参考与致谢
+## Why I Built This
 
-项目开发过程中参考了以下工具，在此致谢：
+Short drama generation projects have multiplied over the last two years, and AI short drama tools are everywhere — but honestly, truly open source projects that run locally on your own machine with no fiddly setup are still few and far between. Many products are web-only, closed source, or painfully complex to deploy.
 
-- **Kino 视界**：国内较为活跃的 AI 短剧生成平台，侧重于 AI 生成与剧本可视化，支持云端编辑与分享。
+So the original goal of this local AI short drama app was to let more people **download it and just use it — no VPN, no multi-environment setup** — open the app and generate your own AI short drama right away. Simple, private, and friendly for everyday users and developers alike.
 
-- **Filmaction AI**：主打 AI 自动生成剧情、分镜和配音，强调创作者效率提升，部分功能付费，以 SaaS/Web 端为主。
+That's also a big reason I keep building it and keeping it open source: I want to push short drama AI tools toward being easy to use and local-first, and give fellow enthusiasts an open, customizable option — so AI short dramas actually run on your own computer, whenever you want.
 
-- **oiioii**：兼具 AI 视频/漫画/短剧生成能力，原为开源项目，定位轻量化 AI 可视化创作工具，部署灵活，较适合技术爱好者。
-
-- **ChatFire（chatfire）**：以 AI 驱动的剧情生成/对话体短剧创作工具，支持多端发布和 API 对接。**对本项目帮助最大**，后端及剧本生成部分的设计思路主要参考了它。只是它的服务器是 Go 写的，我虽然也写过半年 Go，但好多年没碰了，所以后端改用了自己熟悉的 Node.js。
-
-- 其它如 **AIGC 剧本工厂**、**画冰 AI 剧本**、**追更短剧 AI** 等平台/工具，部分主打面向短视频自媒体/创作者群体，或提供 API 作为 SaaS 接口。
-
-如果你有更好的同类工具推荐，欢迎 [Issue](../../issues) 补充交流。
+I won't go into model deployment here — once you've deployed a model, just paste its URL into the config.
 
 ---
 
-## 联系我
+## Where This Project Stands (Still Very Much Undecided)
 
-如果你也在内容 / 工具 / 短剧 / AI / 游戏开发之间反复横跳，欢迎一起玩、一起改、一起把它变得更强。
+- Call it practice? It also kind of wants to be a business. Call it a business prototype? I don't have the confidence for that.
 
-有任何建议、交流、合作欢迎加微信：
+- Open sourcing it: partly to share some of my tinkering with fellow enthusiasts, and partly to lean on the open source community to help improve it, so I don't have to fumble through it alone.
 
-<img src="../项目截图/wx.jpg" alt="微信二维码" width="220" />
+- As for the future? We'll see. Agonizing aside, I built it first — maybe one day the indecision will pass (or maybe I'll give up one day), but at least something remains. And hopefully I'll meet others who are just as torn about jumping into AI comic dramas, so we can chat and improve together.
+
+---
+
+## References & Thanks
+
+I referenced the following tools while building this project — thank you to all of them:
+
+- **Kino**: a fairly active AI short drama platform in China, focused on AI generation and script visualization, with cloud editing and sharing.
+
+- **Filmaction AI**: focused on AI auto-generating plots, storyboards, and voiceovers, emphasizing creator efficiency; some features are paid, mainly SaaS/Web.
+
+- **oiioii**: AI video/comic/short-drama generation in one; originally an open source project, positioned as a lightweight AI visual creation tool with flexible deployment — a good fit for tech enthusiasts.
+
+- **ChatFire**: an AI-driven plot generation / dialogue-style short drama tool supporting multi-platform publishing and API integration. **The biggest help to this project** — the backend and script generation design mainly took inspiration from it. Its server is written in Go, though; I did write Go for about six months once, but haven't touched it in years, so the backend here uses Node.js, which I know better.
+
+- Others such as **AIGC Script Factory**, **Huabing AI Script**, **Zhuigeng Short Drama AI**, and similar platforms/tools — some aimed at short-video creators, others offering APIs as SaaS.
+
+If you know better similar tools, feel free to suggest them in an [Issue](../../issues).
+
+---
+
+## Contact Me
+
+If you're also bouncing between content / tools / short dramas / AI / game dev, come play with this project, hack on it, and make it stronger together.
+
+For suggestions, discussion, or collaboration, add me on WeChat:
+
+<img src="../project-screenshots/wx.jpg" alt="WeChat QR code" width="220" />
 <br/>
-<img src="../项目截图/微信群.jpg" alt="微信交流群" width="220"/><br/>
+<img src="../project-screenshots/微信群.jpg" alt="WeChat community group" width="220"/><br/>
 
 
 ---

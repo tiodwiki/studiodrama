@@ -1,25 +1,25 @@
-# 分镜图相机角度视角 + 四宫格序列图 Implementation Plan
+# Storyboard Camera Angle Perspective + Quad-Grid Sequence Image Implementation Plan
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 修复分镜图生成时背景角度固定的问题（让相机 angle 字段驱动背景透视），并新增四宫格序列图生成模式（通过特殊提示词一次生成含4个画面的分镜参考图）。
+**Goal:** Fix the fixed-angle background problem when generating storyboard images (let the camera angle field drive background perspective), and add a quad-grid sequence image mode (generate a storyboard reference image with 4 frames in one go via a special prompt).
 
 **Architecture:**
-- 功能一：在 `framePromptService.js` 的 `buildStoryboardContext()` 中新增 `expandAngleDescription()` 辅助函数，将原始 angle 值扩展为含透视含义的详细描述，注入 AI 上下文，让 AI 生成帧提示词时考虑相机视角。
-- 功能二：利用 `image_generations.frame_type` 已有字段存储 `'quad_grid'` 标志，在 `imageService.processImageGeneration()` 中检测并走四宫格分支：先串行生成 4 个帧提示词，再拼成四宫格格式提示词，最后生成一张图。前端新增全局开关控制是否启用四宫格模式。
+- Feature 1: In `framePromptService.js`'s `buildStoryboardContext()`, add an `expandAngleDescription()` helper that expands the raw angle value into a detailed perspective-aware description and injects it into the AI context, so the AI considers camera perspective when generating frame prompts.
+- Feature 2: Use the existing `image_generations.frame_type` field to store the `'quad_grid'` flag; `imageService.processImageGeneration()` detects it and takes the quad-grid branch: generate 4 frame prompts serially, assemble them into a quad-grid prompt, then generate one image. The frontend gains a global toggle to enable quad-grid mode.
 
 **Tech Stack:** Node.js (Express), better-sqlite3, Vue 3, Element Plus
 
 ---
 
-## Task 1：expandAngleDescription — 角度扩展注入
+## Task 1: expandAngleDescription — Angle Expansion Injection
 
 **Files:**
-- Modify: `backend-node/src/services/framePromptService.js`（在 `buildStoryboardContext` 前添加辅助函数并调用）
+- Modify: `backend-node/src/services/framePromptService.js` (add the helper before `buildStoryboardContext` and call it)
 
-**Step 1: 在 `buildStoryboardContext` 之前添加 `expandAngleDescription` 函数**
+**Step 1: Add the `expandAngleDescription` function before `buildStoryboardContext`**
 
-在文件第 45 行（`function buildStoryboardContext` 前）插入：
+Insert at line 45 of the file (before `function buildStoryboardContext`):
 
 ```javascript
 function expandAngleDescription(angle) {
@@ -46,16 +46,16 @@ function expandAngleDescription(angle) {
 }
 ```
 
-**Step 2: 在 `buildStoryboardContext` 中调用 `expandAngleDescription`**
+**Step 2: Call `expandAngleDescription` in `buildStoryboardContext`**
 
-找到当前的 angle 处理部分（约第 73-75 行）：
+Find the current angle handling (around lines 73–75):
 ```javascript
   if (sb.angle) {
     parts.push(promptI18n.formatUserPrompt(cfg, 'angle_label', sb.angle));
   }
 ```
 
-替换为：
+Replace with:
 ```javascript
   if (sb.angle) {
     const angleDesc = expandAngleDescription(sb.angle);
@@ -67,9 +67,9 @@ function expandAngleDescription(angle) {
   }
 ```
 
-**Step 3: 手动验证（无自动化测试框架，目视检查）**
+**Step 3: Manual verification (no automated test framework — visual check)**
 
-启动后端，生成一个 angle='仰视' 的分镜的帧提示词，检查日志中传给 AI 的 userPrompt 是否包含 "低角度仰拍" 等扩展描述。
+Start the backend, generate frame prompts for a storyboard with angle='low angle', and check whether the userPrompt sent to the AI in the logs contains expanded descriptions like "low-angle upward shot".
 
 **Step 4: Commit**
 
@@ -80,25 +80,25 @@ git commit -m "feat: expand camera angle to perspective description in frame pro
 
 ---
 
-## Task 2：processImageGeneration 四宫格分支
+## Task 2: Quad-Grid Branch in processImageGeneration
 
 **Files:**
-- Modify: `backend-node/src/services/imageService.js`（在 `processImageGeneration` 中新增 quad_grid 分支）
-- Modify: `backend-node/src/services/imageService.js`（新增 `buildQuadGridPrompt` 辅助函数）
+- Modify: `backend-node/src/services/imageService.js` (add the quad_grid branch in `processImageGeneration`)
+- Modify: `backend-node/src/services/imageService.js` (add the `buildQuadGridPrompt` helper)
 
-**Step 1: 在 `imageService.js` 中引入 framePromptService**
+**Step 1: Import framePromptService in `imageService.js`**
 
-在文件顶部（约第 56-59 行，现有 require 后）追加：
+Append after the existing requires at the top of the file (around lines 56–59):
 ```javascript
 const framePromptService = require('./framePromptService');
 const loadConfig = require('../config').loadConfig;
 ```
 
-注意：`loadConfig` 在 `processImageGeneration` 内部已有局部 require，改为顶部引入（删除函数内的重复 require）。
+Note: `loadConfig` is already required locally inside `processImageGeneration` — move it to the top-level import (delete the duplicate require inside the function).
 
-**Step 2: 新增 `buildQuadGridPrompt` 辅助函数**
+**Step 2: Add the `buildQuadGridPrompt` helper**
 
-在 `processImageGeneration` 函数之前添加：
+Add before the `processImageGeneration` function:
 
 ```javascript
 /**
@@ -167,11 +167,11 @@ async function buildQuadGridPrompt(db, log, storyboardId, model) {
 }
 ```
 
-**Step 3: 在 `framePromptService.js` 中导出 `generateSingleFrame`**
+**Step 3: Export `generateSingleFrame` from `framePromptService.js`**
 
-`generateSingleFrame` 当前是 `framePromptService.js` 内的私有函数，需要将其导出（或新增一个包装导出）。
+`generateSingleFrame` is currently a private function in `framePromptService.js` — it needs to be exported (or wrapped in a new export).
 
-在 `framePromptService.js` 末尾 `module.exports` 中追加：
+Append to `module.exports` at the end of `framePromptService.js`:
 
 ```javascript
 module.exports = {
@@ -185,9 +185,9 @@ module.exports = {
 };
 ```
 
-**Step 4: 在 `processImageGeneration` 中插入四宫格分支**
+**Step 4: Insert the quad-grid branch in `processImageGeneration`**
 
-在 `processImageGeneration` 函数中，找到 Step 4（调用图生 API）之前的 Step 3（计算尺寸）后面，找到：
+In `processImageGeneration`, find Step 3 (size calculation) before Step 4 (call the image API):
 
 ```javascript
     // ── Step 4: 调用图生 API ─────────────────────────────────────────
@@ -197,7 +197,7 @@ module.exports = {
       prompt: row.prompt,
 ```
 
-在 Step 4 开始前插入四宫格提示词覆盖逻辑（注意：使用 `let` 声明覆盖变量，需在 `try` 块内，位于 Step 3 结束后）：
+Insert the quad-grid prompt override logic before Step 4 starts (note: declare the override variable with `let`, inside the `try` block, after Step 3):
 
 ```javascript
     // ── Step 3.5: 四宫格模式 — 用 AI 生成的4帧内容替换 prompt ────────
@@ -217,7 +217,7 @@ module.exports = {
     }
 ```
 
-然后在 Step 4 的 `callImageApi` 调用中将 `prompt: row.prompt` 改为 `prompt: finalPrompt`：
+Then in the Step 4 `callImageApi` call, change `prompt: row.prompt` to `prompt: finalPrompt`:
 
 ```javascript
     const result = await imageClient.callImageApi(db, log, {
@@ -234,22 +234,22 @@ git commit -m "feat: add quad-grid storyboard image generation via combined fram
 
 ---
 
-## Task 3：前端四宫格全局开关 UI
+## Task 3: Frontend Quad-Grid Global Toggle UI
 
 **Files:**
 - Modify: `frontweb/src/views/FilmCreate.vue`
 
-**Step 1: 添加 `quadGridMode` 响应式变量**
+**Step 1: Add the `quadGridMode` reactive variable**
 
-在 `FilmCreate.vue` 的 `<script setup>` 区域，找到现有的 `storyboardCount` 和 `videoDuration` ref 声明处（约第 1432 行附近），追加：
+In the `<script setup>` section of `FilmCreate.vue`, find the existing `storyboardCount` and `videoDuration` ref declarations (around line 1432) and append:
 
 ```javascript
 const quadGridMode = ref(false)
 ```
 
-**Step 2: 在分镜生成配置区添加开关 UI**
+**Step 2: Add the toggle UI in the storyboard generation config area**
 
-找到 `sb-config-row` 区域（约第 511-523 行），在最后一个 `<label>` 配置项之后，在 `</div>` 关闭前添加：
+Find the `sb-config-row` area (around lines 511–523) and add this after the last `<label>` config item, before the closing `</div>`:
 
 ```html
           <span class="sb-config-divider">｜</span>
@@ -260,9 +260,9 @@ const quadGridMode = ref(false)
           </label>
 ```
 
-**Step 3: 修改 `onGenerateSbImage` 传参**
+**Step 3: Modify the `onGenerateSbImage()` parameters**
 
-找到 `onGenerateSbImage` 函数（约第 1744 行），将：
+Find the `onGenerateSbImage` function (around line 1744) and change:
 
 ```javascript
     const res = await imagesAPI.create({
@@ -274,7 +274,7 @@ const quadGridMode = ref(false)
     })
 ```
 
-改为：
+To:
 
 ```javascript
     const res = await imagesAPI.create({
@@ -287,23 +287,23 @@ const quadGridMode = ref(false)
     })
 ```
 
-**Step 4: 修改批量生成分镜图逻辑（`startBatchImageGeneration`）**
+**Step 4: Modify the batch storyboard image generation logic (`startBatchImageGeneration`)**
 
-找到 `startBatchImageGeneration` 函数（约第 1527 行），在其内部调用 `onGenerateSbImage` 或 `imagesAPI.create` 的地方确认是否已封装调用 `onGenerateSbImage`。
+Find the `startBatchImageGeneration` function (around line 1527) and check whether it already calls the wrapped `onGenerateSbImage` where it invokes `onGenerateSbImage` or `imagesAPI.create`.
 
-查找批量图片生成的实际循环逻辑，找到类似：
+Look for the actual batch image generation loop, e.g.:
 ```javascript
 await imagesAPI.create({ storyboard_id: sb.id, ... })
 ```
-或间接调用 `onGenerateSbImage`。
+Or an indirect call to `onGenerateSbImage`.
 
-如果批量生成直接复用了 `onGenerateSbImage`，则无需修改（全局 `quadGridMode` 会自动传递）。
+If batch generation directly reuses `onGenerateSbImage`, no change is needed (the global `quadGridMode` is passed automatically).
 
-如果批量生成有独立的 `imagesAPI.create` 调用，同样追加 `frame_type: quadGridMode.value ? 'quad_grid' : undefined`。
+If batch generation has its own `imagesAPI.create` call, append the same `frame_type: quadGridMode.value ? 'quad_grid' : undefined`.
 
-**Step 5: 验证 UI 显示**
+**Step 5: Verify the UI**
 
-启动前端，在分镜生成区看到"四宫格序列图"开关，切换后开关状态正常。
+Start the frontend, confirm the "Quad-Grid Sequence" toggle appears in the storyboard generation area, and that toggling it works.
 
 **Step 6: Commit**
 
@@ -314,26 +314,26 @@ git commit -m "feat: add quad-grid mode global toggle in storyboard section UI"
 
 ---
 
-## Task 4：端到端验证
+## Task 4: End-to-End Verification
 
-**验证步骤：**
+**Verification steps:**
 
-1. **验证功能一（角度视角）：**
-   - 创建一个 angle='仰视' 的分镜，触发生成帧提示词
-   - 查看后端日志，确认传给 AI 的 userPrompt 包含 "低角度仰拍" 等扩展描述
-   - 生成的 image_prompt 应包含仰视视角相关描述
+1. **Verify Feature 1 (angle perspective):**
+   - Create a storyboard with angle='low angle' and trigger frame prompt generation
+   - Check the backend logs to confirm the userPrompt sent to the AI contains expanded descriptions like "low-angle upward shot"
+   - The generated image_prompt should contain low-angle perspective descriptions
 
-2. **验证功能二（四宫格）：**
-   - 开启前端"四宫格序列图"开关
-   - 点击某个分镜的"生成分镜"按钮
-   - 查看后端日志，确认出现 `[四宫格]` 日志行
-   - 最终生成的图片为 2×2 四格图
+2. **Verify Feature 2 (quad-grid):**
+   - Turn on the frontend "Quad-Grid Sequence" toggle
+   - Click a storyboard's "Generate Storyboard" button
+   - Check the backend logs for `[quad-grid]` log lines
+   - The final generated image is a 2×2 four-panel image
 
-3. **回归验证（确保原有流程不受影响）：**
-   - 关闭四宫格开关，正常生成分镜图，确保行为与修改前一致
-   - angle='平视' 的分镜，生成的提示词包含平视描述
+3. **Regression check (existing flows unaffected):**
+   - Turn the quad-grid toggle off and generate a storyboard image normally, confirming behavior matches before the change
+   - For a storyboard with angle='eye-level', the generated prompt contains eye-level descriptions
 
-**Step: Final Commit（如有遗漏修改）**
+**Step: Final Commit (if anything was missed)**
 
 ```bash
 git add -A

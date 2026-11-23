@@ -1,109 +1,109 @@
 # LocalMiniDrama OpenClaw Skill
 
-让用户通过 OpenClaw（小龙虾）自然语言控制 LocalMiniDrama，完成 AI 短剧从剧本到成片的全流程。
+Let users control LocalMiniDrama through natural language in OpenClaw, covering the full AI short drama pipeline from script to finished film.
 
-## 版本
+## Version
 
-`1.1.0` — 完整覆盖后端 API，修复路径前缀，新增角色/场景/道具/AI配置/工程导入导出/小说导入等能力。
+`1.1.0` — full backend API coverage, fixed path prefixes, added character/scene/prop management, AI config, project import/export, novel import, and more.
 
-## 安装
+## Installation
 
-### 方式一：本地安装
+### Option 1: Local Install
 
 ```bash
-# 复制到 OpenClaw workspace skills 目录
+# Copy to the OpenClaw workspace skills directory
 cp -r ./openclaw-skill ~/.openclaw/workspace/skills/local-mini-drama
 ```
 
-### 方式二：发布到 SkillHub / ClawHub（后续）
+### Option 2: Publish to SkillHub / ClawHub (later)
 
 ```bash
 skillhub publish ./openclaw-skill
 ```
 
-## 配置
+## Configuration
 
-### 云服务器用户
+### Cloud Server Users
 
 ```bash
-openclaw skill config local-mini-drama --set base_url=http://你的服务器IP:5679
+openclaw skill config local-mini-drama --set base_url=http://your-server-IP:5679
 ```
 
-### 本地电脑用户（需内网穿透）
+### Local Machine Users (requires LAN exposure / tunneling)
 
 ```bash
-# 假设你用 cpolar 绑定了 localhost:5679
+# Assuming you bound localhost:5679 with cpolar
 openclaw skill config local-mini-drama --set base_url=https://xxx.cpolar.io
 ```
 
-### 可选配置
+### Optional Settings
 
 ```bash
-# 默认画面比例（16:9 横屏 / 9:16 竖屏 / 1:1 方形）
+# Default aspect ratio (16:9 landscape / 9:16 portrait / 1:1 square)
 openclaw skill config local-mini-drama --set default_aspect_ratio=9:16
 
-# 默认单个视频片段时长（秒）
+# Default duration of a single video clip (seconds)
 openclaw skill config local-mini-drama --set default_video_duration=5
 ```
 
-## 使用方法
+## Usage
 
-在 OpenClaw 中对话即可触发：
+Just chat in OpenClaw to trigger it:
 
-| 用户输入 | 触发动作 |
+| User input | Triggered action |
 |---------|---------|
-| "帮我创建一个仙侠短剧" | 创建项目 + 流式生成剧本 |
-| "生成一个都市爱情短剧，讲述..." | 完整流程：创建+剧本+角色+分镜+图片+视频 |
-| "生成本集分镜" | 为当前集数生成分镜 |
-| "批量生成图片" | 批量出图 |
-| "批量生成视频" | 批量出视频 |
-| "合成这集视频" | 触发视频合成 |
-| "这集做好了吗" | 查询合成进度 |
-| "给李逍遥生成一张图" | 生成角色形象图 |
-| "导出这个工程" | 导出 ZIP |
-| "我有篇小说，帮我制作短剧" | 小说导入 + 生成 |
-| "配置一下通义千问" | AI 配置管理 |
+| "Create a xianxia short drama for me" | Create project + stream-generate script |
+| "Generate a modern romance short drama about..." | Full flow: create + script + characters + storyboards + images + videos |
+| "Generate this episode's storyboards" | Generate storyboards for the current episode |
+| "Batch-generate images" | Batch image generation |
+| "Batch-generate videos" | Batch video generation |
+| "Assemble this episode's video" | Trigger video assembly |
+| "Is this episode ready?" | Query assembly progress |
+| "Generate an image for Li Xiaoyao" | Generate a character portrait |
+| "Export this project" | Export ZIP |
+| "I have a novel — make a short drama from it" | Novel import + generation |
+| "Set up Qwen for me" | AI config management |
 
-## API 覆盖范围（v1.1.0）
+## API Coverage (v1.1.0)
 
-| 模块 | 覆盖情况 |
+| Module | Coverage |
 |------|---------|
-| 剧集（Drama）CRUD | ✅ 完整 |
-| 剧本生成（流式/非流式）| ✅ 完整 |
-| 角色管理 + 生成 | ✅ 完整 |
-| 场景管理 + 生成 | ✅ 完整 |
-| 道具管理 + 生成 | ✅ 完整 |
-| 分镜生成 + 管理 | ✅ 完整 |
-| 图片生成 | ✅ 完整 |
-| 视频生成 | ✅ 完整 |
-| 视频合成 | ✅ 完整 |
-| 工程导入导出 | ✅ 完整 |
-| 小说导入 | ✅ 完整 |
-| AI 配置管理 | ✅ 完整 |
-| 全局设置 | ✅ 完整 |
-| 角色库/场景库/道具库 | ✅ 完整 |
-| 内容改良（翻译/原创/混剪）| ✅ 完整 |
-| 异步任务查询 | ✅ 完整 |
+| Drama CRUD | ✅ Complete |
+| Script generation (streaming / non-streaming) | ✅ Complete |
+| Character management + generation | ✅ Complete |
+| Scene management + generation | ✅ Complete |
+| Prop management + generation | ✅ Complete |
+| Storyboard generation + management | ✅ Complete |
+| Image generation | ✅ Complete |
+| Video generation | ✅ Complete |
+| Video assembly | ✅ Complete |
+| Project import/export | ✅ Complete |
+| Novel import | ✅ Complete |
+| AI config management | ✅ Complete |
+| Global settings | ✅ Complete |
+| Character/scene/prop libraries | ✅ Complete |
+| Content improvement (translate / originalize / mix-cut) | ✅ Complete |
+| Async task queries | ✅ Complete |
 
-## 文件结构
+## File Structure
 
 ```
 openclaw-skill/
-├── SKILL.md       # Skill 主文件（包含 YAML frontmatter 和完整 API 指令）
-├── skill.json     # Manifest 清单
-├── tools.json     # 工具定义
-└── README.md      # 本说明文件
+├── SKILL.md       # Main skill file (YAML frontmatter + full API instructions)
+├── skill.json     # Manifest
+├── tools.json     # Tool definitions
+└── README.md      # This file
 ```
 
-## 与 v1.0.0 的主要变化
+## Main Changes vs v1.0.0
 
-1. **修复 API 路径**：所有路径补全 `/api/v1` 前缀
-2. **新增 trigger 词**：从 5 个扩展到 30+ 个
-3. **新增 AI 配置管理**：支持配置/测试/预设 API Key
-4. **新增角色/场景/道具库**：全局素材库管理
-5. **新增工程导入导出**：ZIP 工程文件
-6. **新增小说导入**：从小说文本自动生成剧集结构
-7. **新增分镜高级操作**：优化提示词、超分、帧提示词、批量推断摄影参数
-8. **新增内容改良**：一键翻译出海、原创化、混剪
-9. **完善异步任务轮询策略**：明确轮询间隔和超时处理
-10. **新增 skill 配置项**：`default_aspect_ratio`、`default_video_duration`
+1. **Fixed API paths**: all paths now include the `/api/v1` prefix
+2. **New trigger words**: expanded from 5 to 30+
+3. **New AI config management**: configure/test/preset API keys
+4. **New character/scene/prop libraries**: global asset library management
+5. **New project import/export**: ZIP project files
+6. **New novel import**: auto-generate the drama structure from novel text
+7. **New advanced storyboard operations**: polish prompts, upscale, frame prompts, batch-infer camera parameters
+8. **New content improvement**: one-click translate for overseas release, originalization, mix-cut
+9. **Improved async task polling strategy**: explicit polling intervals and timeout handling
+10. **New skill config options**: `default_aspect_ratio`, `default_video_duration`

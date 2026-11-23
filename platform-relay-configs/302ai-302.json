@@ -3,7 +3,7 @@
        "service_type": "video",
        "provider": "xy",
        "api_protocol": "volcengine",
-       "name": "火山引擎 视频",
+       "name": "Volcengine Video",
        "base_url": "https://api.302.ai",
        "api_key": "sk-1234",
        "model": [
@@ -24,7 +24,7 @@
        "service_type": "tts",
        "provider": "xy",
        "api_protocol": "openai",
-       "name": "xyOpenAI TTS 语音合成 TTS",
+       "name": "xyOpenAI TTS",
        "base_url": "https://api.302.ai/v1",
        "api_key": "sk-1234",
        "model": [
@@ -67,7 +67,7 @@
        "service_type": "image",
        "provider": "xy",
        "api_protocol": "gemini",
-       "name": "谷歌香蕉模型文生图",
+       "name": "Google Nano Banana Text-to-Image",
        "base_url": "https://api.302.ai/",
        "api_key": "sk-1234",
        "model": [
@@ -88,7 +88,7 @@
        "service_type": "storyboard_image",
        "provider": "xy",
        "api_protocol": "volcengine",
-       "name": "火山引擎 图生图",
+       "name": "Volcengine Image-to-Image",
        "base_url": "https://api.302.ai/v1/",
        "api_key": "sk-1234",
        "model": [
@@ -108,7 +108,7 @@
        "service_type": "stt",
        "provider": "xy",
        "api_protocol": "openai",
-       "name": "Groq Whisper 语音识别",
+       "name": "Groq Whisper Speech Recognition",
        "base_url": "https:/ffir.cn/v1",
        "api_key": "sk-1234",
        "model": [
@@ -126,7 +126,7 @@
        "service_type": "image",
        "provider": "xy",
        "api_protocol": "volcengine",
-       "name": "火山 文生图",
+       "name": "Volcengine Text-to-Image",
        "base_url": "https://api.302.ai/",
        "api_key": "sk-1234",
        "model": [
@@ -165,7 +165,7 @@
        "service_type": "video",
        "provider": "xy",
        "api_protocol": "vidu",
-       "name": "vidu 视频",
+       "name": "Vidu Video",
        "base_url": "https://api.302.ai/",
        "api_key": "sk-1234",
        "model": [
@@ -187,7 +187,7 @@
        "service_type": "storyboard_image",
        "provider": "xy",
        "api_protocol": "gemini",
-       "name": "谷歌香蕉模型 图生图",
+       "name": "Google Nano Banana Image-to-Image",
        "base_url": "https://api.302.ai/",
        "api_key": "sk-1234",
        "model": [

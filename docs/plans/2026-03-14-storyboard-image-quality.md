@@ -1,136 +1,136 @@
-# 分镜图生成质量提升计划
+# Storyboard Image Quality Improvement Plan
 
-**目标：** 解决分镜图生成时出现宫格布局、角色外貌不一致、背景不一致等问题，并规划后续质量提升路径。
+**Goal:** Fix grid layouts, inconsistent character appearance, and inconsistent backgrounds in storyboard image generation, and plan the path for further quality improvements.
 
-**技术栈：** Node.js (Express), better-sqlite3, Vue 3, Element Plus, Gemini / NanoBanana 图片 API
-
----
-
-## 已完成（2026-03-14）
-
-### 问题一：场景四视图生成后不显示
-
-**原因：** `imageClient.createAndGenerateImage` 是为角色图片设计的函数，缺少 `scene_id` 参数支持，导致：
-- 图片存储路径 hardcode 为 `characters/`（应为 `scenes/`）
-- `image_generations` 表不写入 `scene_id`
-- 生成完成后不回写 `scenes` 表的 `image_url` / `local_path`
-
-**修复：**
-- `imageClient.js`：`createAndGenerateImage` 新增 `scene_id` 参数，动态判断存储目录（`scenes` / `characters` / `images`），生成完成后回写 `scenes` 表
-- `sceneService.js`：调用时传入 `scene_id: sceneId`
+**Tech Stack:** Node.js (Express), better-sqlite3, Vue 3, Element Plus, Gemini / NanoBanana image APIs
 
 ---
 
-### 问题二：分镜图生成结果仍为宫格布局
+## Done (2026-03-14)
 
-**原因：** 传入的场景/角色参考图是 2×2 四视图合图，图片 AI 看到宫格参考图后会模仿其布局格式输出宫格图，且提示词中没有明确的"单张输出"约束。
+### Issue 1: Scene four-view images not showing after generation
 
-**修复：**
-- `imageService.js`：单张分镜生成时，在 Step 2.5 记录参考图映射，通过 Gemini parts 结构传递说明
-- `imageClient.js`：重构 Gemini 多模态输入结构为正确顺序：
+**Cause:** `imageClient.createAndGenerateImage` was designed for character images and lacked `scene_id` parameter support, so:
+- The image storage path was hard-coded to `characters/` (should be `scenes/`)
+- The `image_generations` table didn't record `scene_id`
+- After generation, `scenes.image_url` / `local_path` were never written back
+
+**Fix:**
+- `imageClient.js`: `createAndGenerateImage` gains a `scene_id` parameter, picks the storage directory dynamically (`scenes` / `characters` / `images`), and writes back to the `scenes` table after generation
+- `sceneService.js`: passes `scene_id: sceneId` when calling it
+
+---
+
+### Issue 2: Storyboard images still come out as a grid layout
+
+**Cause:** The scene/character reference images passed in were 2×2 four-view composites; the image AI mimics the grid layout it sees in the reference, and the prompt had no explicit "single image output" constraint.
+
+**Fix:**
+- `imageService.js`: for single storyboard image generation, Step 2.5 records the reference-image mapping and passes the explanation through the Gemini parts structure
+- `imageClient.js`: rebuilt the Gemini multimodal input structure in the correct order:
   ```
-  [总说明文字] → [参考1说明] → [参考图1] → [参考2说明] → [参考图2] → [生成指令+主提示词]
+  [overall caption] → [ref 1 caption] → [ref image 1] → [ref 2 caption] → [ref image 2] → [generation instruction + main prompt]
   ```
-  而非原来的"prompt 在前，图片附后"的错误顺序
+  Instead of the old wrong order, "prompt first, images appended after"
 
 ---
 
-### 问题三：角色外貌不一致（参考图格式干扰）
+### Issue 3: Inconsistent character appearance (reference-image format interference)
 
-**原因：** 作为参考图传入的是 2×2 四视图合图（含头像/正面/侧面/背面 4 格），图片 AI 难以从合图中准确提取角色外貌，且四格合图的视觉格式会干扰输出布局。
+**Cause:** The reference images passed in were 2×2 four-view composites (headshot / front / side / back — 4 panels); the image AI struggles to extract a character's appearance accurately from a composite, and the four-panel visual format interferes with the output layout.
 
-**修复：**
-- `imageService.js`（`splitQuadGridToImages`）：INSERT 时增加 `character_id` 字段，让角色拆分面板可按 ID 查询
-- `imageService.js`（Step 2 参考图解析）：优先查询拆分后的单张面板作为参考：
-  - 场景：`quad_panel_0`（左上格 = 建立远景，最能代表环境）
-  - 角色：`quad_panel_1`（右上格 = 正面全身图，最能代表角色外貌）
-  - 无拆分面板时 fallback 到四视图合图
-- 角色最多取 3 个（避免超出模型参考图限制），Gemini 参考图上限从 3 改为 4（场景1 + 角色3）
-
----
-
-### 问题四：参考图标签与实际传图数量不对齐
-
-**原因：** 当角色有 `extra_images` 且无主图时，`extra_images` 仍会被推入 refs 但无对应主标签，导致后续角色编号错乱；`refLabels` 数量可能超过 Gemini 实际接收的图片数，让模型产生困惑。
-
-**修复：**
-- `extra_images` 推入逻辑移入 `if (primaryRef)` 块内，确保无主图时不产生孤立的 extra 标签
-- `refLabels.slice(0, refs.length)` 强制对齐条数
-- Gemini parts 构建时，按实际传入图片数裁剪标签
+**Fix:**
+- `imageService.js` (`splitQuadGridToImages`): INSERT now includes a `character_id` field so split character panels can be queried by ID
+- `imageService.js` (Step 2 reference-image resolution): split single panels are queried first as references:
+  - Scene: `quad_panel_0` (top-left panel = establishing wide shot, best represents the environment)
+  - Character: `quad_panel_1` (top-right panel = front full-body, best represents the character's appearance)
+  - Falls back to the four-view composite when no split panels exist
+- At most 3 characters are used (to stay within the model's reference-image limit); the Gemini reference-image cap changed from 3 to 4 (1 scene + 3 characters)
 
 ---
 
-## 待完成（优先级排序）
+### Issue 4: Reference-image labels misaligned with the actual image count
 
-### P1：分镜 prompt 二次优化
+**Cause:** When a character has `extra_images` but no main image, `extra_images` were still pushed into refs with no matching main label, scrambling later character numbering; the `refLabels` count could exceed the number of images Gemini actually received, confusing the model.
 
-**背景：** 当前分镜描述（由文本 AI 生成的首帧/关键帧/尾帧提示词）是针对"分镜内容描述"设计的，直接发给图片 AI 效果打折。
-
-**方案：** 在 `imageService.js` Step 3 之前增加一个文本 AI 优化步骤：
-- 输入：原始分镜提示词 + 风格 + 宽高比 + 参考资产名称列表
-- 输出：针对图片生成模型优化的提示词（增强细节描述、统一风格词汇、加入参考资产名称映射）
-- 模型：使用轻量文本模型（如 deepseek-v3），成本低
-- 缓存：优化后的 prompt 回写 `image_generations.prompt`，同一分镜重新生成时可复用
-
-**预期收益：** 图片细节更丰富，风格更一致，角色名称与参考图映射更清晰
+**Fix:**
+- The `extra_images` push logic moved inside the `if (primaryRef)` block, so no orphan extra labels appear when there's no main image
+- `refLabels.slice(0, refs.length)` forces the counts to align
+- When building Gemini parts, labels are trimmed to the actual number of images passed
 
 ---
 
-### P2：批量宫格生成（同一分镜多帧）
+## To Do (in priority order)
 
-**背景：** 当前每一帧独立调用图片 API，导致同一分镜的首帧/关键帧/尾帧在风格、光线、色调上可能不一致。
+### P1: Second-pass storyboard prompt optimization
 
-**方案：** 复用现有 `quad_grid` / `nine_grid` 基础设施：
-- 在分镜图生成时，将同一分镜的多帧组合为宫格提示词，一次生成宫格图
-- 生成完成后调用 `splitQuadGridToImages` 自动拆分为独立帧
-- API 调用次数从 N 次降为 1 次
+**Background:** The current storyboard descriptions (first-frame / key-frame / tail-frame prompts from the text AI) are designed as "storyboard content descriptions" — sent directly to the image AI, they lose effectiveness.
 
-**预期收益：** 同一分镜内视觉一致性大幅提升，API 成本降低
+**Plan:** Add a text-AI optimization step before Step 3 in `imageService.js`:
+- Input: original storyboard prompt + style + aspect ratio + reference asset name list
+- Output: a prompt optimized for the image generation model (richer detail, unified style vocabulary, reference asset name mapping)
+- Model: a lightweight text model (e.g. deepseek-v3), low cost
+- Cache: the optimized prompt is written back to `image_generations.prompt` and reused when the same storyboard is regenerated
 
----
-
-### P3：参考图智能过滤
-
-**背景：** 当前把分镜绑定的所有角色/场景参考图都传入，部分角色/场景可能在当前帧中根本未出现，增加无效噪声。
-
-**方案：** 在 Step 2 解析参考图后，调用文本 AI 判断：
-- 输入：分镜描述 + 候选资产列表（名称 + 简介）
-- 输出：与本帧内容直接相关的资产列表
-- 只传相关资产的参考图
-
-**预期收益：** 减少无关参考图干扰，提高角色/场景还原度
+**Expected benefit:** richer image detail, more consistent style, clearer mapping between character names and reference images
 
 ---
 
-### P4：参考图压缩
+### P2: Batch grid generation (multiple frames of one storyboard)
 
-**背景：** 传参考图前无压缩处理，可能触发 API 请求大小限制。
+**Background:** Each frame currently calls the image API separately, so the first frame / key frames / tail frame of the same storyboard can differ in style, lighting, and tone.
 
-**方案：** 在 `callGeminiImageApi` 中对参考图 buffer 做压缩：
-- 单张目标：≤ 3MB（JPEG quality 递减压缩）
-- 总大小：≤ 10MB（按大小降序优先压缩大图）
-- 使用 `sharp` 处理（项目已依赖）
+**Plan:** Reuse the existing `quad_grid` / `nine_grid` infrastructure:
+- When generating storyboard images, combine one storyboard's multiple frames into a grid prompt and generate the grid image in one call
+- After generation, call `splitQuadGridToImages` to auto-split it into individual frames
+- API calls drop from N to 1
 
----
-
-### P5：多 Agent 大纲生成
-
-**背景：** 当前大纲/剧本生成为单次 AI 调用，无法做到自动审核、迭代修改。
-
-**方案：** 基于 Vercel AI SDK 的 Tool Use，实现三 Agent 协作：
-- **故事师**：分析输入主题，生成故事线（存 `storylines` 表）
-- **大纲师**：根据故事线生成各集大纲（存 `outlines` 表）
-- **导演**：审核大纲与故事线一致性，提出修改建议并执行
-
-工具调用链：`主Agent → 故事师 → saveStoryline → 大纲师 → saveOutline → 导演 → updateOutline`
+**Expected benefit:** much better visual consistency within a storyboard, lower API cost
 
 ---
 
-### P6：分镜自动生成 Agent（shotAgent）
+### P3: Smart reference-image filtering
 
-**背景：** 当前分镜需要用户手动拆分，或依赖单次 AI 调用，缺少自动化流程。
+**Background:** All character/scene reference images bound to a storyboard are currently passed in, but some characters/scenes may not appear in the current frame at all, adding useless noise.
 
-**方案：**
-- **segmentAgent**：从剧本中自动拆分场景片段（含情绪、动作描述）
-- **shotAgent**：根据片段生成分镜提示词（含景别、角度、运镜、角色、对话）
-- 前端通过 WebSocket 接收流式进度更新
+**Plan:** After Step 2 parses the reference images, call the text AI to decide:
+- Input: storyboard description + candidate asset list (name + summary)
+- Output: the list of assets directly relevant to this frame
+- Only pass reference images for relevant assets
+
+**Expected benefit:** less interference from irrelevant reference images, better character/scene fidelity
+
+---
+
+### P4: Reference-image compression
+
+**Background:** Reference images are sent with no compression, which can hit API request size limits.
+
+**Plan:** Compress reference image buffers in `callGeminiImageApi`:
+- Per-image target: ≤ 3MB (progressively lower JPEG quality)
+- Total size: ≤ 10MB (compress the largest images first)
+- Use `sharp` (already a project dependency)
+
+---
+
+### P5: Multi-agent outline generation
+
+**Background:** Outline/script generation is currently a single AI call, with no automatic review or iterative revision.
+
+**Plan:** Use Vercel AI SDK Tool Use for a three-agent collaboration:
+- **Storyteller**: analyzes the input theme and generates storylines (stored in the `storylines` table)
+- **Outliner**: generates per-episode outlines from the storylines (stored in the `outlines` table)
+- **Director**: reviews outline/storyline consistency, proposes revisions, and applies them
+
+Tool call chain: `Main Agent → Storyteller → saveStoryline → Outliner → saveOutline → Director → updateOutline`
+
+---
+
+### P6: Automatic storyboard generation agent (shotAgent)
+
+**Background:** Storyboards currently need manual splitting by the user or a single AI call — there's no automated flow.
+
+**Plan:**
+- **segmentAgent**: auto-splits scene segments from the script (with mood and action descriptions)
+- **shotAgent**: generates storyboard prompts from segments (shot size, angle, camera move, characters, dialogue)
+- The frontend receives streaming progress updates via WebSocket

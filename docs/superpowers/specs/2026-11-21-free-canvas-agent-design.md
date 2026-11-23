@@ -1,194 +1,194 @@
-# 自由画布与画布智能体设计
+# Free Canvas & Canvas Agent Design
 
-日期：2026-11-21  
-状态：已定稿（待实现）
+Date: 2026-11-21  
+Status: Finalized (pending implementation)
 
-## 背景
+## Background
 
-现有 `/film/:id/canvas` 是一部剧的结构视图。节点由角色、场景、道具、集、剧本、分镜和媒体投影出来，坐标只记在 `metadata.canvas_layout`。助手抽屉按当前剧改表，不拥有画布。
+The existing `/film/:id/canvas` is a structural view of one drama. Nodes are projected from characters, scenes, props, episodes, scripts, storyboards, and media, with coordinates stored only in `metadata.canvas_layout`. The assistant drawer edits the drama's tables and doesn't own the canvas.
 
-自由画布是首页单独入口的另一张图。文档自己保存节点和连线。智能体只用命令改这张图，并跑通剧本、分镜、出图、出视频、配音和合成。要进列表、导出或旧画布时，由人点「落成项目」写成一部剧。
+The free canvas is a separate graph with its own home-page entry. The document itself stores the nodes and edges. The agent only changes this graph through commands, and runs script, storyboard, image, video, voiceover, and assembly through it. To get into the list, export, or the old canvas, a person clicks "Materialize as Project" to write it into a drama.
 
-参考 dramaclaw 的 Freezone：图是正文，写入靠命令回执，付费步骤先确认。不复制其代码。现有 `/film/:id/canvas`、列表模式、按剧记忆的助手保持原样。现有「自由创作」单次表单不替换，入口维持收起。
+It references dramaclaw's Freezone: the graph is the source of truth, writes go through command receipts, and paid steps need confirmation first. Its code is not copied. The existing `/film/:id/canvas`, list mode, and the per-drama assistant stay as they are. The existing "Free Create" one-shot form is not replaced, and its entry stays collapsed.
 
-## 决策摘要
+## Decision Summary
 
-| 决策 | 选择 |
+| Decision | Choice |
 |------|------|
-| 入口 | 首页「自由画布」。列表 `/studio`，编辑 `/studio/:id` |
-| 真源 | 画布文档。生成过程中不写剧表 |
-| 旧画布 | 继续只读剧表 |
-| 智能体 | 每块画布单独的 `canvas-assistant`，不复用剧助手的工具 |
-| 对话 | 一块画布一段。`threadId` 为 `studio-<画布 id>`，记忆仍用 `data/agent.db` |
-| 生成 | 文本、生图、生视频、配音、ffmpeg 合成都走现有服务 |
-| 付费确认 | 出图、出视频、配音在点允许之前不调用厂商 |
-| 落成 | 只有顶栏按钮。再落成更新同一部剧 |
-| 删除节点 | 对话里点允许才执行 |
+| Entry | "Free Canvas" on the home page. List at `/studio`, editor at `/studio/:id` |
+| Source of truth | The canvas document. Generation never writes the drama tables |
+| Old canvas | Keeps reading only the drama tables |
+| Agent | A separate `canvas-assistant` per canvas, not reusing the drama assistant's tools |
+| Conversation | One thread per canvas. `threadId` is `studio-<canvas id>`, memory still uses `data/agent.db` |
+| Generation | Text, image, video, voiceover, and ffmpeg assembly all go through existing services |
+| Paid confirmation | Image, video, and voiceover never call a vendor before the user allows it |
+| Materialize | Only via the top-bar button. Materializing again updates the same drama |
+| Delete nodes | Only executes after the user allows it in the conversation |
 
-不做：360 全景、3D 世界、预演、HTML 作品、技能节点、视频拆解、宫格切分、矢量图、动图、多段对话、画布与剧表实时对账、把落成做成智能体命令。
+Out of scope: 360° panoramas, 3D worlds, previews, HTML works, skill nodes, video breakdown, grid splitting, vector images, animated images, multi-segment conversations, real-time reconciliation between canvas and drama tables, and making materialization an agent command.
 
-## 数据
+## Data
 
-新表 `free_canvases`：
+New table `free_canvases`:
 
-| 列 | 含义 |
+| Column | Meaning |
 |----|------|
-| `id` | 主键 |
-| `title` | 标题 |
-| `revision` | 整数，每次成功写入加 1 |
-| `aspect_ratio` | `9:16`（默认）、`16:9`、`1:1` |
-| `materialized_drama_id` | 落成后的剧 id，未落成为空 |
-| `document` | JSON：`viewport`、`nodes`、`edges` |
-| `created_at` / `updated_at` | 时间 |
+| `id` | Primary key |
+| `title` | Title |
+| `revision` | Integer, +1 on each successful write |
+| `aspect_ratio` | `9:16` (default), `16:9`, `1:1` |
+| `materialized_drama_id` | The drama id after materializing; empty before |
+| `document` | JSON: `viewport`, `nodes`, `edges` |
+| `created_at` / `updated_at` | Timestamps |
 
-风格不放在画布列上，只放在风格节点里。`update_canvas` 只改标题和比例。
+Style is not a canvas column — it lives only in style nodes. `update_canvas` only changes the title and aspect ratio.
 
-上传文件放在 `storage/free-canvases/<canvasId>/uploads/`。生图、生视频、配音、合成若由现有服务决定路径，节点记录返回的 `local_path` 和 url。
+Uploaded files go in `storage/free-canvases/<canvasId>/uploads/`. For image, video, voiceover, and assembly, if the existing service decides the path, the node records the returned `local_path` and URL.
 
-节点公共字段：`id`、`type`、`position`、`data`、`status`、`error`、`parent_id`。`status` 为 `idle`、`awaiting_confirm`、`running`、`succeeded`、`failed`。服务端生成 `id`。智能体不能写 `status`、`error`、生成记录 id、文件地址。
+Common node fields: `id`, `type`, `position`, `data`, `status`, `error`, `parent_id`. `status` is `idle`, `awaiting_confirm`, `running`, `succeeded`, or `failed`. The server generates `id`. The agent can't write `status`, `error`, generation record ids, or file addresses.
 
-| 类型 | 可写字段 | 服务端字段 |
+| Type | Writable fields | Server-side fields |
 |------|----------|------------|
-| `text` | `text` | 无 |
-| `script` | `title`、`premise`、`text` | 无 |
-| `character` | `name`、`prompt` | `generation_id`、`image_url`、`local_path` |
-| `scene` | `name`、`prompt` | 同上 |
-| `prop` | `name`、`prompt` | 同上 |
-| `storyboard` | `shot_number`、`action`、`dialogue`、`prompt`、`duration` | 无。时长只允许 3、5、8、10，默认 5 |
-| `upload` | 无。文件只能由上传接口写入 | `image_url`、`local_path`、`source_file_name` |
-| `image` | `prompt`。可省略，运行时再取上游 | `aspect_ratio` 空则用画布比例；`generation_id`、`image_url`、`local_path` |
-| `video` | `prompt`、`duration`。都可省略 | `generation_id`、`video_url`、`local_path` |
-| `audio` | `text`、`voice_id`。都可省略 | `audio_url`、`local_path` |
-| `compose` | 无 | `video_url`、`local_path` |
-| `style` | `text` | 无 |
-| `group` | `title` | 无。子节点用 `parent_id` |
+| `text` | `text` | None |
+| `script` | `title`, `premise`, `text` | None |
+| `character` | `name`, `prompt` | `generation_id`, `image_url`, `local_path` |
+| `scene` | `name`, `prompt` | Same as above |
+| `prop` | `name`, `prompt` | Same as above |
+| `storyboard` | `shot_number`, `action`, `dialogue`, `prompt`, `duration` | None. Duration only allows 3, 5, 8, 10; default 5 |
+| `upload` | None. Files can only be written by the upload endpoint | `image_url`, `local_path`, `source_file_name` |
+| `image` | `prompt`. Can be omitted and taken from upstream at run time | `aspect_ratio` falls back to the canvas ratio when empty; `generation_id`, `image_url`, `local_path` |
+| `video` | `prompt`, `duration`. Both can be omitted | `generation_id`, `video_url`, `local_path` |
+| `audio` | `text`, `voice_id`. Both can be omitted | `audio_url`, `local_path` |
+| `compose` | None | `video_url`, `local_path` |
+| `style` | `text` | None |
+| `group` | `title` | None. Child nodes use `parent_id` |
 
-落成之后，节点 `data.bound_id` 记下项目里的对应行 id。这个字段只由落成写入。
+After materializing, a node's `data.bound_id` records the matching row id in the project. Only materialization writes this field.
 
-文本长度上限：剧本文本 20000，前提 2000，提示词 2000，动作 500，台词 300，节点显示名 80。
+Text length limits: script text 20000, premise 2000, prompt 2000, action 500, dialogue 300, node display name 80.
 
-## 连线
+## Edges
 
-边：`id`、`source`、`target`、`relation`。不允许成环。
+Edges: `id`, `source`, `target`, `relation`. Cycles are not allowed.
 
-| `relation` | 允许的起点 → 终点 |
+| `relation` | Allowed source → target |
 |------------|-------------------|
-| `prompt_for` | 文本或风格 → 剧本、分镜、图片、视频。剧本 → 分镜。分镜 → 图片或视频。一张图片最多一条来自分镜的 `prompt_for`。一个分镜最多一条来自剧本的入边 |
-| `media_input_for` | 上传图 → 图片或视频。图片 → 视频。一条视频最多 9 条来自图片/上传图的 `media_input_for`（多参考图） |
-| `context_for` | 角色、场景、道具 → 分镜或图片 |
-| `composition_input_for` | 视频或配音 → 合成 |
+| `prompt_for` | Text or style → script, storyboard, image, video. Script → storyboard. Storyboard → image or video. One image can have at most one `prompt_for` edge from a storyboard. One storyboard can have at most one incoming edge from a script |
+| `media_input_for` | Uploaded image → image or video. Image → video. One video can have at most 9 `media_input_for` edges from images/uploaded images (multi-reference) |
+| `context_for` | Character, scene, prop → storyboard or image |
+| `composition_input_for` | Video or voiceover → compose |
 
-没给坐标时，服务端把分镜排在剧本右侧并纵向展开，图片在对应分镜右侧，视频再往右，配音在视频下方，合成在链路最右。手拖后的坐标写进文档。
+When no coordinates are given, the server lays storyboards to the right of the script, expanding vertically, images to the right of their storyboard, videos further right, voiceover below the video, and compose at the far right of the chain. Hand-dragged coordinates are written into the document.
 
-## 命令
+## Commands
 
-除读取和 `select_nodes` 外，写命令都带调用方看到的 `revision`。不一致则整条拒绝，文档不变，响应里带上当前 `revision`。智能体先重新读取，再重试一次。
+Except reads and `select_nodes`, every write command carries the `revision` the caller saw. On mismatch the whole command is rejected, the document is unchanged, and the response carries the current `revision`. The agent re-reads first, then retries once.
 
-成功回执：`ok`、新 `revision`、新建节点的正式 id、改过的节点 id、一句中文摘要。失败回执：`ok: false` 和中文原因。界面按回执刷新。模型回复不改文档。
+Success receipt: `ok`, the new `revision`, the official ids of newly created nodes, the ids of changed nodes, and a one-sentence Chinese summary. Failure receipt: `ok: false` and a Chinese reason. The UI refreshes from the receipt. The model's reply never changes the document.
 
-| 命令 | 作用 |
+| Command | Effect |
 |------|------|
-| `get_canvas` | 摘要：类型、状态、镜号、截断文本、连线、revision。不写文档 |
-| `get_node` | 一个节点的全文 |
-| `create_node` | 建一个节点。同一次 `apply_ops` 里可用临时 id |
-| `add_next_node` | 从某节点加上下游并连线。未指定类型时：剧本→分镜，分镜→图片，图片→视频，视频→合成。文本、角色、场景、道具、上传图、配音、风格、编组、合成没有默认下一步，必须带上目标类型 |
-| `update_node` | 只改该类型的可写字段 |
-| `create_edge` / `delete_edges` | 连线、拆线。拆线不需要允许 |
-| `move_nodes` | 改坐标 |
-| `layout_nodes` | 按上面的默认规则重排指定节点；未指定则重排整张图 |
-| `group_nodes` | 建编组并设置子节点的 `parent_id` |
-| `select_nodes` | 不改文档、不增加 revision。经 SSE 让界面选中这些节点 |
-| `update_canvas` | 改标题、比例 |
-| `apply_ops` | 上面的创建、修改、连线、拆线、移动、排版、编组，一批最多 40 步，一次成功或一次失败，只加一个 revision。不能包含删除节点和运行 |
-| `delete_nodes` | 删除节点及其连线。先点允许。删除编组只去掉组框，子节点留下；要连子节点一起删，必须在允许卡里列出子节点 |
-| `run_node` | 见下一节 |
+| `get_canvas` | Summary: types, statuses, shot numbers, truncated text, edges, revision. Doesn't write the document |
+| `get_node` | The full text of one node |
+| `create_node` | Create one node. Temporary ids can be used within the same `apply_ops` |
+| `add_next_node` | Add a downstream node from a node and connect them. When no type is given: script→storyboard, storyboard→image, image→video, video→compose. Text, character, scene, prop, uploaded image, voiceover, style, group, and compose have no default next step — the target type must be given |
+| `update_node` | Only changes that type's writable fields |
+| `create_edge` / `delete_edges` | Connect / disconnect edges. Disconnecting needs no approval |
+| `move_nodes` | Change coordinates |
+| `layout_nodes` | Re-lay out the given nodes per the default rules above; re-lay out the whole graph when none are given |
+| `group_nodes` | Create a group and set the child nodes' `parent_id` |
+| `select_nodes` | Doesn't change the document or increase the revision. Selects these nodes in the UI via SSE |
+| `update_canvas` | Change the title and aspect ratio |
+| `apply_ops` | The create / update / connect / disconnect / move / layout / group operations above, up to 40 steps per batch, all-or-nothing, adding a single revision. Can't include node deletion or running |
+| `delete_nodes` | Delete nodes and their edges. Requires approval first. Deleting a group only removes the group box; child nodes stay; to delete the children too, they must be listed in the approval card |
+| `run_node` | See the next section |
 
-已经连有图片或视频的分镜，不能在同一批 `apply_ops` 里被拆掉再重建。要先走 `delete_nodes`。
+A storyboard that already has an image or video connected can't be split off and rebuilt inside the same `apply_ops` batch. Use `delete_nodes` first.
 
-用户在界面里打字、拖拽、上传，走同一套写入和版本检查。拖拽保存需要防抖，仍带 `revision`。
+When the user types, drags, or uploads in the UI, the same write and version checks apply. Drag saves need debouncing and still carry the `revision`.
 
-## 运行
+## Running
 
-`run_node` 可带多个同动作的节点 id。
+`run_node` can take multiple node ids with the same action.
 
-| 节点 | 动作 | 执行 |
+| Node | Action | Execution |
 |------|------|------|
-| 剧本 | `generate_text` | 立刻用默认文本模型，按前提、已有正文和本次补充写入 `text` |
-| 剧本 | `split_storyboards` | 立刻用文本模型。该剧本还没有分镜才允许。返回后一次写入全部分镜和连线。超过 30 镜整次拒绝，一个节点都不建。模型失败同样不建节点 |
-| 分镜 | `generate_text` | 立刻按上游剧本改这一镜的动作、台词、提示词 |
-| 角色、场景、道具、图片 | `generate_image` | 点允许后走现有生图。不调用会写入角色表、场景表、道具表的那些函数 |
-| 视频 | `generate_video` | 点允许后走现有视频生成。请求带拼好的提示词、时长、比例和上游图片地址，`drama_id` 与 `storyboard_id` 为空。现有入口若强制要求分镜 id，另加一条不写分镜表的入口，记录仍进现有视频表 |
-| 配音 | `generate_audio` | 点允许后走现有 `ttsService.synthesize`。`voice_id` 为空时与列表模式不指定音色相同 |
-| 合成 | `compose_video` | 立刻走现有 ffmpeg 合成。不调用厂商 |
+| Script | `generate_text` | Immediately uses the default text model, writing `text` from the premise, existing body, and this session's additions |
+| Script | `split_storyboards` | Immediately uses the text model. Only allowed when the script has no storyboards yet. After returning, writes all storyboards and edges in one go. Over 30 shots rejects the whole run — no nodes are created. A model failure also creates no nodes |
+| Storyboard | `generate_text` | Immediately revises this shot's action, dialogue, and prompt from the upstream script |
+| Character, scene, prop, image | `generate_image` | After approval, goes through the existing image generation. Doesn't call the functions that write to the character, scene, or prop tables |
+| Video | `generate_video` | After approval, goes through the existing video generation. The request carries the assembled prompt, duration, aspect ratio, and upstream image URLs, with `drama_id` and `storyboard_id` empty. If the existing entry point forces a storyboard id, add a separate entry that doesn't write to the storyboard table; records still go into the existing video table |
+| Voiceover | `generate_audio` | After approval, goes through the existing `ttsService.synthesize`. When `voice_id` is empty, it behaves the same as list mode with no voice specified |
+| Compose | `compose_video` | Immediately goes through the existing ffmpeg assembly. Doesn't call a vendor |
 
-文本、上传图、风格、编组没有运行动作。
+Text, uploaded image, style, and group nodes have no run action.
 
-同一块画布同时只有一张未确认的卡。已有卡时，新的出图、出视频、配音直接拒绝。允许之前不插入生成记录。服务端把这些节点写成 `awaiting_confirm` 并增加 `revision`，回执为 `{ ok: true, pending: true, revision, nodeIds, summary }`。刷新后，所有 `awaiting_confirm` 节点重新合成这一张卡。拒绝则智能体收到「用户取消了这次生成」，节点回到 `idle`。允许后节点为 `running`，并记下任务 id。未决的删节点审批按现有剧助手的未决审批保存，刷新后仍可点允许或拒绝。
+Only one unconfirmed card can exist per canvas at a time. While a card is pending, new image, video, and voiceover requests are rejected directly. No generation records are inserted before approval. The server writes these nodes as `awaiting_confirm` and increases the `revision`, with the receipt `{ ok: true, pending: true, revision, nodeIds, summary }`. After a refresh, all `awaiting_confirm` nodes are re-combined into this one card. On rejection, the agent receives "The user cancelled this generation" and the nodes return to `idle`. After approval the nodes are `running` and the task id is recorded. A pending delete-node approval is saved like the drama assistant's existing pending approvals and can still be allowed or rejected after a refresh.
 
-运行时由服务端拼提示词，把实际发出的字符串写回节点：
+At run time the server assembles the prompt and writes the actual string sent back into the node:
 
-- 图片：节点自己的 `prompt`，没有就用上游分镜的 `prompt`，再加上 `context_for` 的角色、场景、道具。`prompt_for` 进来的风格节点按节点 id 升序接在后面。视频拼提示词时同样接上这些风格词。
-- 视频：节点自己的 `prompt` 和 `duration`，没有就用分镜的。有图片入边则把该图作为画面输入。
-- 配音：节点自己的 `text`，没有就用上游分镜台词。
-- 合成：按分镜镜号，再按连线顺序。配音有连线就混入。任一视频没有文件，或本机没有 ffmpeg，合成节点为 `failed`，`error` 写明镜头或缺少 ffmpeg。
+- Image: the node's own `prompt`; if missing, the upstream storyboard's `prompt`, plus `context_for` characters, scenes, and props. Style nodes arriving via `prompt_for` are appended after, in ascending node id order. Video prompt assembly appends these style words the same way.
+- Video: the node's own `prompt` and `duration`; if missing, the storyboard's. If an image edge exists, that image is used as the visual input.
+- Voiceover: the node's own `text`; if missing, the upstream storyboard's dialogue.
+- Compose: ordered by storyboard shot number, then edge order. Voiceover is mixed in when connected. If any video has no file, or ffmpeg is missing on the machine, the compose node is `failed` and `error` names the shot or the missing ffmpeg.
 
-任务结束由后端写回节点并增加 `revision`。写回时按当前 revision 比较，冲突则重读再写，避免盖掉手拖或命令。页面关闭也会写完。智能体用 `get_node` 看结果。
+When a task finishes, the backend writes the result back into the node and increases the `revision`. On write-back it compares against the current revision and re-reads and rewrites on conflict, so it doesn't overwrite a hand drag or a command. It finishes writing even if the page is closed. The agent reads results with `get_node`.
 
-缺文本、生图、生视频或配音配置时，不改文档内容，错误为「请先在 AI 配置里添加对应模型」。付费失败不自动重试。
+When text, image, video, or voiceover config is missing, the document is not changed and the error is "Please add the matching model in AI Config first". Paid failures are not auto-retried.
 
-助手初始化失败时，手改和顶栏按钮仍可用，对话区显示助手未就绪。
+If the assistant fails to initialize, hand edits and top-bar buttons still work, and the chat area shows the assistant as not ready.
 
-## 落成项目
+## Materialize as Project
 
-顶栏按钮，先出确认框。只带走所选剧本沿连线可达的节点。有多条剧本时必须选一条。没有剧本但有分镜时，按镜号写入第 1 集，剧本正文为空。确认框列出角色、场景、道具、分镜数量，以及有文件的图、视频、配音和是否有成片。
+Top-bar button, with a confirmation dialog first. Only nodes reachable from the selected script along the edges are carried over. With multiple scripts, one must be selected. With no script but storyboards, they are written into episode 1 by shot number with an empty script body. The confirmation dialog lists the counts of characters, scenes, props, and storyboards, plus which images, videos, and voiceovers have files and whether a finished film exists.
 
-第一次新建一部剧，标题用画布标题，比例写入剧 metadata，并记下 `materialized_drama_id`。剧风格用连到这条链路的风格节点，多条时按节点 id 升序用逗号拼成一段，没有则留空。
+The first materialization creates a new drama, using the canvas title, writing the aspect ratio into the drama metadata, and recording `materialized_drama_id`. The drama style comes from style nodes connected to this chain — with multiple, they are joined with commas in ascending node id order; empty when none.
 
-| 节点 | 写入 |
+| Node | Written as |
 |------|------|
-| 剧本 | 第 1 集标题与 `script_content`。用单行更新，不调用会软删除其他集的保存函数 |
-| 角色 | 该剧角色的名字、外形提示词、图片地址 |
-| 场景 | 地点名、提示词、图片地址 |
-| 道具 | 名字、提示词、图片地址 |
-| 分镜 | 镜号、动作、台词、时长、`image_prompt`、`video_prompt`。`context_for` 的场景写入 `scene_id`，角色写入该镜角色列表 |
-| 图片、视频、配音 | 不重新生成。文件若不在该剧目录，先复制进该剧存储再把地址挂到分镜；画布节点仍指向原文件。生成记录补上剧 id 和分镜 id |
-| 合成 | 不重新压片。给这一集写一条合成记录，指向复制后的成片文件 |
+| Script | Episode 1 title and `script_content`. Uses a single-row update, not the save function that would soft-delete other episodes |
+| Character | The drama character's name, appearance prompt, and image address |
+| Scene | Location name, prompt, and image address |
+| Prop | Name, prompt, and image address |
+| Storyboard | Shot number, action, dialogue, duration, `image_prompt`, `video_prompt`. The `context_for` scene goes into `scene_id`; characters go into that shot's character list |
+| Image, video, voiceover | Not regenerated. If a file isn't in the drama's directory, copy it into the drama's storage first, then attach the address to the storyboard; the canvas node still points at the original file. Generation records get the drama id and storyboard id filled in |
+| Compose | Not re-rendered. Write one assembly record for the episode pointing at the copied finished film |
 
-`failed` 或没有文件的节点只写文字。复制失败的那一镜同样只写文字，结果里说明缺了哪一镜的文件。
+`failed` nodes, or nodes without files, are written as text only. If copying fails for a shot, that shot is written as text only and the result notes which shot's file is missing.
 
-整次落成是一个数据库事务。失败则回滚，不留下半部剧，也不写 `materialized_drama_id` 和 `bound_id`。
+The whole materialization is one database transaction. On failure it rolls back — no half drama is left, and neither `materialized_drama_id` nor `bound_id` is written.
 
-再次落成更新同一部剧：已有 `bound_id` 的行做单行更新，新节点才插入。从画布拿掉、项目里仍在的角色、场景、道具、分镜列在确认框中，默认不删，勾选后才删。
+Materializing again updates the same drama: rows with an existing `bound_id` get single-row updates; only new nodes are inserted. Characters, scenes, props, and storyboards removed from the canvas but still in the project are listed in the confirmation dialog, not deleted by default — only deleted when checked.
 
-完成后提供打开该剧列表模式的入口。此后列表和旧画布改剧表，自由画布改文档。项目要跟上画布，再点一次落成。
+After finishing, offer an entry to open the drama in list mode. From then on, the list and the old canvas edit the drama tables, and the free canvas edits the document. To bring the project up to date with the canvas, materialize again.
 
-## 接口
+## APIs
 
-都在现有 `/api/v1` 下。
+All under the existing `/api/v1`.
 
-- `GET /free-canvases`、`POST /free-canvases`：列表和新建空白画布。
-- `GET /free-canvases/:id`：读取文档。
-- `POST /free-canvases/:id/commands`：人手编辑和智能体共用的命令入口，请求体为命令名、参数、`revision`。
-- `POST /free-canvases/:id/upload`：往上传节点写入文件。
-- `POST /free-canvas-agent/chat`：SSE。请求体 `{ message, canvasId }`。事件形态与现有剧助手一致，另加 `select` 事件。
-- 允许、拒绝：沿用现有审批接口的形态，区分删节点和付费运行。
-- `POST /free-canvases/:id/materialize`：请求体包含所选剧本节点 id，以及确认框里勾选的待删除 `bound_id` 列表。
+- `GET /free-canvases`, `POST /free-canvases`: list and create a blank canvas.
+- `GET /free-canvases/:id`: read the document.
+- `POST /free-canvases/:id/commands`: the shared command entry for hand edits and the agent; the request body has the command name, parameters, and `revision`.
+- `POST /free-canvases/:id/upload`: write a file into an upload node.
+- `POST /free-canvas-agent/chat`: SSE. Request body `{ message, canvasId }`. Event shapes match the existing drama assistant, plus a `select` event.
+- Allow / reject: reuse the existing approval endpoint's shape, distinguishing node deletion from paid runs.
+- `POST /free-canvases/:id/materialize`: the request body contains the selected script node id and the list of `bound_id`s checked for deletion in the confirmation dialog.
 
-剧助手的工具列表不增加画布命令。画布 id 只从请求上下文取，模型写在参数里的画布 id 忽略。
+The drama assistant's tool list does not gain canvas commands. The canvas id is only taken from the request context; a canvas id written in the model's parameters is ignored.
 
-## 测试
+## Tests
 
-后端 `node --test`，文本模型和生图、生视频、配音换成假实现：
+Backend `node --test`, with the text model and image, video, and voiceover generation replaced by fakes:
 
-- `apply_ops` 能建成剧本 → 分镜 → 图片。非法连线、成环、第 41 步、改服务端字段，整批不生效。
-- revision 不一致时拒绝。
-- 未允许的 `delete_nodes` 不删。删除编组后子节点还在。
-- 剧本 `generate_text` 和 `split_storyboards` 写回节点。下游已有图片时拒绝拆分。超过 30 镜拒绝且不留节点。
-- 出图、出视频、配音在允许前不产生生成记录。允许后才调用服务，剧 id 为空，节点记下任务 id。
-- 任务完成把文件地址写回节点；与一次并发的拖拽保存冲突时，地址仍在。
-- 图片提示词包含风格词和角色上下文。
-- 落成建立剧、集、角色、场景、道具、分镜并挂上已有图片。再次落成更新同一部剧。未勾选时，画布已拿掉的分镜仍在。事务中途失败时，剧和 `materialized_drama_id` 都不留下。文件复制失败时该镜仍有文字、没有图片地址。
+- `apply_ops` can build script → storyboard → image. Illegal edges, cycles, a 41st step, or editing server-side fields make the whole batch not apply.
+- A mismatched revision is rejected.
+- `delete_nodes` without approval doesn't delete. After deleting a group, the child nodes remain.
+- Script `generate_text` and `split_storyboards` write back into nodes. Splitting is rejected when downstream images already exist. Over 30 shots is rejected with no nodes left behind.
+- Image, video, and voiceover create no generation records before approval. Only after approval are services called, with an empty drama id, and the node records the task id.
+- On task completion the file address is written back into the node; with a concurrent drag save conflicting, the address still lands.
+- Image prompts contain the style words and character context.
+- Materialization creates the drama, episode, characters, scenes, props, and storyboards, attaching existing images. Materializing again updates the same drama. When not checked, a storyboard removed from the canvas stays in the project. If the transaction fails midway, neither the drama nor `materialized_drama_id` remains. When file copying fails, that shot still has its text and no image address.
 
-前端把纯函数放进 `node --test`：连线是否合法、回执如何合并进文档、助手自然语言不改图、一块画布只有一张确认卡、落成确认框的数量。
+Frontend puts the pure functions into `node --test`: whether an edge is legal, how receipts merge into the document, the assistant's natural language not changing the graph, one confirmation card per canvas, and the materialization dialog counts.
 
-实现按四段落地，行为以本文为准：文档与手改，命令与对话，运行，落成。
+Implementation lands in four stages, with this document as the authority: document & hand edits, commands & conversation, running, materialization.

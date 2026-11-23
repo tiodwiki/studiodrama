@@ -1,26 +1,26 @@
-# 分镜角度视角 + 四宫格序列图 实现计划
+# Storyboard Angle Perspective + Quad-Grid Sequence Image Implementation Plan
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 修复分镜图背景角度固定问题，并支持四宫格序列图生成模式。
+**Goal:** Fix the fixed-angle background problem in storyboard images, and support quad-grid sequence image generation.
 
 **Architecture:**
-- 功能一：在 `framePromptService.js` 的 `buildStoryboardContext()` 中，将 `angle` 字段翻译为带透视含义的完整描述注入上下文，让 AI 根据相机角度生成正确视角的背景。
-- 功能二：前端增加全局"四宫格序列图"开关；开启后图片生成时传 `frame_type: 'quad_grid'`；后端 `imageService.js` 检测到该标记后先用 AI 生成 4 个帧提示词，拼成四宫格格式提示词，再调用图片生成 API 生成一张四宫格图。
-- 利用现有 `frame_type` 字段存储标记，无需 DB migration。
+- Feature 1: In `framePromptService.js`'s `buildStoryboardContext()`, translate the `angle` field into a full perspective-aware description and inject it into the context, so the AI generates backgrounds with the correct perspective for the camera angle.
+- Feature 2: Add a global "Quad-Grid Sequence" toggle in the frontend; when enabled, image generation passes `frame_type: 'quad_grid'`; when the backend `imageService.js` sees that flag, it first uses AI to generate 4 frame prompts, assembles them into a quad-grid prompt, then calls the image generation API to produce one quad-grid image.
+- The existing `frame_type` field stores the flag — no DB migration needed.
 
 **Tech Stack:** Node.js, better-sqlite3, Vue 3, Element Plus
 
 ---
 
-## Task 1：角度描述扩展（功能一）
+## Task 1: Angle Description Expansion (Feature 1)
 
 **Files:**
 - Modify: `backend-node/src/services/framePromptService.js`
 
-**Step 1: 在 `buildStoryboardContext()` 前新增角度映射辅助函数**
+**Step 1: Add an angle-mapping helper before `buildStoryboardContext()`**
 
-在文件顶部（`const loadConfig` 之后）新增：
+Add after the top of the file (after `const loadConfig`):
 
 ```js
 function expandAngleDescription(angle, isEnglish) {
@@ -42,16 +42,16 @@ function expandAngleDescription(angle, isEnglish) {
 }
 ```
 
-**Step 2: 修改 `buildStoryboardContext()` 中 angle 处理部分**
+**Step 2: Modify the angle handling in `buildStoryboardContext()`**
 
-找到原来的：
+Find the original:
 ```js
   if (sb.angle) {
     parts.push(promptI18n.formatUserPrompt(cfg, 'angle_label', sb.angle));
   }
 ```
 
-替换为：
+Replace with:
 ```js
   if (sb.angle) {
     const isEn = promptI18n.isEnglish(cfg);
@@ -60,9 +60,9 @@ function expandAngleDescription(angle, isEnglish) {
   }
 ```
 
-**Step 3: 同样修改 `episodeStoryboardService.js` 的 `generateImagePrompt()`**
+**Step 3: Also modify `generateImagePrompt()` in `episodeStoryboardService.js`**
 
-`episodeStoryboardService.js` 中的 `generateImagePrompt()` 是生成初始 image_prompt 的函数，也需要加入角度信息。找到：
+`generateImagePrompt()` in `episodeStoryboardService.js` generates the initial image_prompt and also needs angle info. Find:
 ```js
 function generateImagePrompt(sb, style) {
   const parts = [];
@@ -79,7 +79,7 @@ function generateImagePrompt(sb, style) {
 }
 ```
 
-在 `parts.push(locationDesc)` 之后，加入角度信息：
+After `parts.push(locationDesc)`, add the angle info:
 ```js
   if (sb.angle) {
     const a = String(sb.angle).trim().toLowerCase();
@@ -91,7 +91,7 @@ function generateImagePrompt(sb, style) {
   }
 ```
 
-**Step 4: 提交**
+**Step 4: Commit**
 ```bash
 git add backend-node/src/services/framePromptService.js backend-node/src/services/episodeStoryboardService.js
 git commit -m "feat: expand camera angle to perspective description in storyboard image prompts"
@@ -99,16 +99,16 @@ git commit -m "feat: expand camera angle to perspective description in storyboar
 
 ---
 
-## Task 2：四宫格图片生成（功能二后端）
+## Task 2: Quad-Grid Image Generation (Feature 2 Backend)
 
 **Files:**
 - Modify: `backend-node/src/services/imageService.js`
 
-**Step 1: 在 `imageService.js` 中新增 `buildQuadGridPrompt()` 函数**
+**Step 1: Add a `buildQuadGridPrompt()` function in `imageService.js`**
 
-在文件顶部 `const path = require('path')` 之后，引入 framePromptService（注意避免循环依赖，在函数内部 require）。
+After `const path = require('path')` at the top of the file, import framePromptService (to avoid circular dependencies, require it inside the function).
 
-在 `processImageGeneration` 函数之前添加：
+Add before the `processImageGeneration` function:
 
 ```js
 async function buildQuadGridPrompt(db, log, cfg, storyboardId, model) {
@@ -136,16 +136,16 @@ All panels have consistent character appearance and scene. Clear visible borders
 }
 ```
 
-**Step 2: 在 `framePromptService.js` 中导出 `generateSingleFrame`**
+**Step 2: Export `generateSingleFrame` from `framePromptService.js`**
 
-在 `framePromptService.js` 的 `module.exports` 中添加：
+Add to `module.exports` in `framePromptService.js`:
 ```js
   generateSingleFrameExported: generateSingleFrame,
 ```
 
-**Step 3: 在 `processImageGeneration()` 中添加四宫格分支**
+**Step 3: Add the quad-grid branch in `processImageGeneration()`**
 
-在 `processImageGeneration` 中，找到 `// ── Step 1: 获取 AI 配置 ──` 之前，添加四宫格处理：
+In `processImageGeneration`, find the `// ── Step 1: Get AI Config ──` comment and add the quad-grid handling before it:
 
 ```js
   // ── 四宫格模式：先生成4帧提示词，再拼装组合提示词 ──────────────────
@@ -163,9 +163,9 @@ All panels have consistent character appearance and scene. Clear visible borders
   }
 ```
 
-这段代码放在 `// ── Step 1: 获取 AI 配置 ──` 注释之前。
+This code goes before the `// ── Step 1: Get AI Config ──` comment.
 
-**Step 4: 提交**
+**Step 4: Commit**
 ```bash
 git add backend-node/src/services/imageService.js backend-node/src/services/framePromptService.js
 git commit -m "feat: add quad-grid storyboard image generation support"
@@ -173,21 +173,21 @@ git commit -m "feat: add quad-grid storyboard image generation support"
 
 ---
 
-## Task 3：四宫格前端 UI（功能二前端）
+## Task 3: Quad-Grid Frontend UI (Feature 2 Frontend)
 
 **Files:**
 - Modify: `frontweb/src/views/FilmCreate.vue`
 
-**Step 1: 添加 `quadGridMode` 响应式变量**
+**Step 1: Add the `quadGridMode` reactive variable**
 
-在文件中找到 `const resourcePanelCollapsed = ref(false)` 附近（约第 1432 行），添加：
+Find `const resourcePanelCollapsed = ref(false)` in the file (around line 1432) and add:
 ```js
 const quadGridMode = ref(false)
 ```
 
-**Step 2: 在分镜配置行添加四宫格开关 UI**
+**Step 2: Add the quad-grid toggle UI in the storyboard config row**
 
-找到分镜配置区（约 511 行的 `<div class="sb-config-row">`），在最后一个 `</label>` 之后、`</div>` 之前添加：
+Find the storyboard config area (the `<div class="sb-config-row">` around line 511) and add this after the last `</label>`, before `</div>`:
 
 ```html
           <span class="sb-config-divider">｜</span>
@@ -198,9 +198,9 @@ const quadGridMode = ref(false)
           </label>
 ```
 
-**Step 3: 修改 `onGenerateSbImage()` 传参**
+**Step 3: Modify the `onGenerateSbImage()` parameters**
 
-找到 `onGenerateSbImage` 函数（约 1744 行），修改 `imagesAPI.create()` 调用：
+Find the `onGenerateSbImage` function (around line 1744) and modify the `imagesAPI.create()` call:
 
 ```js
     const res = await imagesAPI.create({
@@ -213,14 +213,14 @@ const quadGridMode = ref(false)
     })
 ```
 
-**Step 4: 修改批量生成分镜图也透传 quad_grid**
+**Step 4: Also pass quad_grid through in batch storyboard image generation**
 
-找到 `startBatchImageGeneration` 函数（约 1527 行），找到其中调用 `imagesAPI.create` 的地方，同样加上：
+Find the `startBatchImageGeneration` function (around line 1527), find its `imagesAPI.create` call, and add the same:
 ```js
       frame_type: quadGridMode.value ? 'quad_grid' : undefined,
 ```
 
-**Step 5: 提交**
+**Step 5: Commit**
 ```bash
 git add frontweb/src/views/FilmCreate.vue
 git commit -m "feat: add quad-grid mode switch to storyboard UI"
@@ -228,10 +228,10 @@ git commit -m "feat: add quad-grid mode switch to storyboard UI"
 
 ---
 
-## 验证步骤
+## Verification Steps
 
-1. 重启后端服务
-2. 打开一个剧集的分镜页
-3. **验证角度**：检查一个带有"俯视"角度的分镜，点击生成分镜图，观察 AI 生成的图片背景是否呈现俯视透视
-4. **验证四宫格**：打开四宫格开关，点击某个分镜的"生成分镜"按钮，等待后确认生成的图片是 2×2 四格布局
-5. **验证批量**：开启四宫格模式后点击"批量生成分镜图"，确认所有分镜均生成四宫格图
+1. Restart the backend service
+2. Open a drama's storyboard page
+3. **Verify angles**: check a storyboard with a "high angle" setting, click Generate Storyboard Image, and see whether the AI-generated background shows a high-angle perspective
+4. **Verify quad-grid**: turn on the quad-grid toggle, click a storyboard's "Generate Storyboard" button, and confirm the generated image is a 2×2 four-panel layout
+5. **Verify batch**: with quad-grid mode on, click "Batch-Generate Storyboard Images" and confirm all storyboards generate quad-grid images

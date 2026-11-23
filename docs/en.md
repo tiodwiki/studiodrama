@@ -6,11 +6,11 @@
 
 [![version](https://img.shields.io/badge/version-1.2.9-blue?style=flat-square)](../../releases)
 [![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](../LICENSE)
-[![platform](https://img.shields.io/badge/platform-Windows-lightgrey?style=flat-square)](#)
-[![stack](https://img.shields.io/badge/Vue3%20%2B%20Node.js%20%2B%20Electron-informational?style=flat-square)](#)
+[![platform](https://img.shields.io/badge/platform-Web-lightgrey?style=flat-square)](#)
+[![stack](https://img.shields.io/badge/Vue3%20%2B%20Node.js-informational?style=flat-square)](#)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](../../pulls)
 
-**[中文](../README.md) | English | [Author's Story](story.md)**
+**English | [Author's Story](story.md)**
 
 </div>
 
@@ -27,8 +27,8 @@ This project is built entirely in JavaScript from scratch. Connect your own AI A
 
 <table>
   <tr>
-    <td align="center"><img src="../项目截图/武侠.png" alt="Project list" width="480"/><br/><sub>Project list · Export/Import projects</sub></td>
-    <td align="center"><img src="../项目截图/武侠分镜.png" alt="Storyboard editor" width="480"/><br/><sub>Storyboard editor · One-click image + video generation</sub></td>
+    <td align="center"><img src="../project-screenshots/武侠.png" alt="Project list" width="480"/><br/><sub>Project list · Export/Import projects</sub></td>
+    <td align="center"><img src="../project-screenshots/武侠分镜.png" alt="Storyboard editor" width="480"/><br/><sub>Storyboard editor · One-click image + video generation</sub></td>
   </tr>
 </table>
 
@@ -66,7 +66,7 @@ This project is built entirely in JavaScript from scratch. Connect your own AI A
 ### ✏️ Storyboard Fine Editing
 
 - **Classic vs Universal mode**: Toggle per storyboard. **Classic** shows the main reference image in the center (video is blocked with a prompt if no reference image); **Universal mode** uses a **segment prompt** field (`universal_segment_text`) for omni video APIs — pair with **`volcengine_omni`** (Volcengine Ark Seedance 2.0 multi-image) or **`kling_omni`** (Kling Omni), with a pre-submit config check. Classic fields remain; switch back anytime
-- **`@Image1` … slot references**: In the segment prompt, use **`@图片1` / `@图片2` …** to align with the reference order (scene → characters → props; excludes the classic center panel image); “Generate from storyboard” can fill camera/movement hints. If the segment prompt is non-empty, **only that text** is sent for video (structured video fields are not concatenated)
+- **`@Image1` … slot references**: In the segment prompt, use **`@Image1` / `@Image2` …** to align with the reference order (scene → characters → props; excludes the classic center panel image); “Generate from storyboard” can fill camera/movement hints. If the segment prompt is non-empty, **only that text** is sent for video (structured video fields are not concatenated)
 - **Tail-frame link** (v1.2.7): Extract the last frame from the current shot’s completed video and set it as the next shot’s first frame
 - **Export storyboard sheet** (v1.2.7): Export the current episode to an HTML table for review and collaboration
 - **Image Prompt**: View and edit the image-generation prompt for each shot; regenerate after changes
@@ -89,16 +89,9 @@ This project is built entirely in JavaScript from scratch. Connect your own AI A
 
 ## 🚀 Quick Start
 
-### Option A — Download exe (recommended)
+### Option A — Run the Web App
 
-Go to **[Releases](../../releases)** and download the latest:
-- `LocalMiniDrama Setup x.x.x.exe` — NSIS installer
-- `LocalMiniDrama x.x.x.exe` — portable, no install needed
-
-Double-click → open **AI Config** → enter your API key → start creating.
-
-> On first launch a config file is created at:  
-> `%APPDATA%\LocalMiniDrama\backend\configs\config.yaml`
+This fork is web-only — there is no exe installer. Clone the repo and run the backend and frontend as below, or double-click `run_dev.bat` at the project root.
 
 ### Option B — Development Mode
 
@@ -165,7 +158,6 @@ LocalMiniDrama/
 │       ├── api/                  # Backend API wrappers
 │       ├── stores/               # Pinia state management
 │       └── styles/               # Global styles & theme variables
-├── desktop/               # Electron shell (builds the exe)
 ├── docs/                  # Documentation
 └── README.md
 ```
@@ -176,7 +168,6 @@ LocalMiniDrama/
 |-------|-----------|
 | Frontend | Vue 3 + Vite + Element Plus + Pinia + Axios |
 | Backend | Node.js + Express + SQLite (better-sqlite3) |
-| Desktop | Electron 28 + electron-builder |
 | Language | Plain JavaScript (no TypeScript) |
 
 ---
@@ -188,7 +179,7 @@ Full version history → **[CHANGELOG](changelog.md)**
 **Latest v1.2.9 highlights:**
 - 🆕 **In-app assistant** — chat on the drama, production, and canvas pages can edit the current drama (script, characters, scenes, storyboards, images); deletes ask for confirmation
 - 🔧 **Text model** — when a text config lists several models, the assistant uses the default one instead of sending the whole list as the model name
-- 🔧 **Desktop runtime** — Electron 44, so the assistant can run inside the installer
+- 🔧 **Web runtime** — this fork drops the Electron desktop shell; the app runs as a web app
 
 **v1.2.8 highlights:**
 - 🆕 **Agnes AI** — one-click setup for text (`agnes-2.0-flash`), image (`agnes-image-2.1-flash`), and video (`agnes-video-v2.0`) with a single API key
@@ -205,7 +196,7 @@ Full version history → **[CHANGELOG](changelog.md)**
 - 🔧 **Separate first/last frame binding** — last frame no longer overwrites the main panel; Seedance 2.0 certified assets marked stale when the character main image changes
 
 **v1.2.6 / v1.2.5 highlights:**
-- 🆕 **Seedance 2.0 + Universal storyboard mode** — `volcengine_omni` / `kling_omni`, multi-ref **`@图片N`**, `universal_segment_text` (see [CHANGELOG](../CHANGELOG.md))
+- 🆕 **Seedance 2.0 + Universal storyboard mode** — `volcengine_omni` / `kling_omni`, multi-ref **`@ImageN`**, `universal_segment_text` (see [CHANGELOG](../CHANGELOG.md))
 
 **v1.2.3 highlights:**
 - 🆕 **Storyboard narrator (narration)** — optional per-shot voice-over text separate from character `dialogue`, for TTS and editing
@@ -233,7 +224,7 @@ Full version history → **[CHANGELOG](changelog.md)**
 
 | Tool | Notes |
 |------|-------|
-| **Kino 视界** | Active Chinese AI short-drama platform; cloud-based, closed source |
+| **Kino** | Active Chinese AI short-drama platform; cloud-based, closed source |
 | **Filmaction AI** | AI-driven plot / storyboard / voice; SaaS / web, partly paid |
 | **oiioii** | Open source, lightweight AI visual creation, flexible deployment |
 | **ChatFire** | AI dialogue-based short drama; inspired this project's backend design |
@@ -262,11 +253,11 @@ LocalMiniDrama is **free, open source, and runs locally** — maintained in spar
 <table>
   <tr>
     <td align="center">
-      <img src="../项目截图/weixinpay.jpg" alt="WeChat Pay tip QR" width="200"/><br/>
+      <img src="../project-screenshots/weixinpay.jpg" alt="WeChat Pay tip QR" width="200"/><br/>
       <sub><b>WeChat Pay</b></sub>
     </td>
     <td align="center">
-      <img src="../项目截图/ali.jpg" alt="Alipay tip QR" width="200"/><br/>
+      <img src="../project-screenshots/ali.jpg" alt="Alipay tip QR" width="200"/><br/>
       <sub><b>Alipay</b></sub>
     </td>
   </tr>

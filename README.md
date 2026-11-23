@@ -1,307 +1,296 @@
 <div align="center">
 
-# 🎬 本地短剧助手
+# 🎬 LocalMiniDrama
 
-**本地 AI 短剧 & 漫剧生成工具 —— 下载即用，完全开源，数据不出本机**
+**Local AI short drama & comic drama generator — runs in the browser, fully open source, your data never leaves your machine**
 
 *LocalMiniDrama · AI-powered short drama creator*
 
 [![version](https://img.shields.io/badge/version-1.2.9-blue?style=flat-square)](https://github.com/xuanyustudio/LocalMiniDrama/releases)
 [![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![platform](https://img.shields.io/badge/platform-Windows-lightgrey?style=flat-square)](#-快速开始)
-[![stack](https://img.shields.io/badge/Vue3%20%2B%20Node.js%20%2B%20Electron-informational?style=flat-square)](#-项目架构)
+[![platform](https://img.shields.io/badge/platform-Web-lightgrey?style=flat-square)](#-quick-start)
+[![stack](https://img.shields.io/badge/Vue3%20%2B%20Node.js-informational?style=flat-square)](#-architecture)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](https://github.com/xuanyustudio/LocalMiniDrama/pulls)
 
-**[English](docs/en.md) · 简体中文 · [作者故事](docs/story.md)**
+**English · [Author's Story](docs/story.md)**
 
 [![GitHub](https://img.shields.io/badge/GitHub-xuanyustudio%2FLocalMiniDrama-181717?logo=github&style=flat-square)](https://github.com/xuanyustudio/LocalMiniDrama)
 [![Gitee](https://img.shields.io/badge/Gitee-bi__shang__a%2Flocalminidrama-C71D23?logo=gitee&style=flat-square)](https://gitee.com/bi_shang_a/localminidrama)
 [![AtomGit](https://img.shields.io/badge/AtomGit-xuanyustudio%2FLocalMiniDrama-0052D9?style=flat-square)](https://atomgit.com/xuanyustudio/LocalMiniDrama)
 
-[**⬇️ 下载 Release**](https://github.com/xuanyustudio/LocalMiniDrama/releases) · [**🚀 快速开始**](#-快速开始) · [**📖 配置 AI**](docs/configuration.md) · [**🗺 画布文档**](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
+[**🚀 Quick Start**](#-quick-start) · [**📖 Configure AI**](docs/configuration.md) · [**🗺 Canvas Docs**](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
 
 </div>
+
+---
+
+## About This Fork
+
+This branch (`web-only-en-xai`) is a **web-only, English-language** fork of [xuanyustudio/LocalMiniDrama](https://github.com/xuanyustudio/LocalMiniDrama) with an xAI-inspired theme. The Electron desktop app has been removed — the app runs entirely in the browser (backend on port 5679, frontend on port 3013). See [docs/upstream-sync.md](docs/upstream-sync.md) for how to sync with upstream.
 
 ---
 
 <table>
 <tr>
-<td width="25%" align="center"><b>🔒 本地优先</b><br/>SQLite + 本地文件，素材不上云</td>
-<td width="25%" align="center"><b>🎬 全流程</b><br/>剧本 → 角色/场景 → 分镜 → 视频合成</td>
-<td width="25%" align="center"><b>🤖 多模型</b><br/>通义 / 火山 / 可灵 / Gemini 等</td>
-<td width="25%" align="center"><b>🗺 双视图</b><br/>列表精细编辑 + 画布批量编排</td>
+<td width="25%" align="center"><b>🔒 Local-first</b><br/>SQLite + local files, assets never go to the cloud</td>
+<td width="25%" align="center"><b>🎬 Full pipeline</b><br/>Script → characters/scenes → storyboard → video</td>
+<td width="25%" align="center"><b>🤖 Multi-model</b><br/>Qwen / Volcengine / Kling / Gemini and more</td>
+<td width="25%" align="center"><b>🗺 Dual views</b><br/>List editing + canvas batch layout</td>
 </tr>
 </table>
 
-市面上 AI 短剧工具不少，但真正能**本地离线运行、开箱即用、素材不上云**的几乎没有。  
-本项目用纯 JavaScript 从零搭建，接入你自己的 AI API，打开即可生成完整 AI 短剧。
+There are plenty of AI short drama tools out there, but almost none that **run locally, work out of the box, and keep your assets off the cloud**.  
+This project is built from scratch in pure JavaScript — plug in your own AI API keys and start generating complete AI short dramas.
 
-> ✅ 无订阅费 · ✅ 数据本地存储 · ✅ 支持多家 AI 服务商 · ✅ 完全开源可二次开发
-
----
-
-## 📌 最新动态（v1.2.9）
-
-- 🆕 **剧内助手**：剧集页、制作页、画布页可对话操作当前短剧（剧本、角色、场景、分镜、出图）；删除需确认
-- 🔧 **文本模型**：配置里存了多个模型时，助手使用默认的那一个，不再把整段名单当作模型名
-- 🔧 **桌面运行时**：Electron 升到 44，以便在安装包内运行助手
-
-完整记录 → **[CHANGELOG.md](CHANGELOG.md)**
+> ✅ No subscription · ✅ Data stored locally · ✅ Multiple AI providers · ✅ Fully open source
 
 ---
 
-## 目录
+## 📌 What's New (v1.2.9)
 
-- [界面预览](#-界面预览)
-- [核心功能](#-核心功能)
-- [快速开始](#-快速开始)
-- [AI 服务商](#-ai-服务商支持)
-- [项目架构](#-项目架构)
-- [后续计划](#-后续计划-roadmap)
-- [参与贡献](#-参与贡献)
-- [联系社区](#-联系--社区)
+- 🆕 **In-drama assistant**: chat with the current drama from the drama page, production page, and canvas page (script, characters, scenes, storyboard, images); deletion requires confirmation
+- 🔧 **Text models**: when multiple models are configured, the assistant now uses the default one instead of treating the whole list as a model name
+- 🔧 **Web runtime**: this fork drops the Electron desktop shell — the app runs as a web app (see [About This Fork](#about-this-fork))
+
+Full history → **[CHANGELOG.md](CHANGELOG.md)**
 
 ---
 
-## 📸 界面预览
+## Contents
+
+- [Screenshots](#-screenshots)
+- [Features](#-features)
+- [Quick Start](#-quick-start)
+- [AI Providers](#-ai-provider-support)
+- [Architecture](#-architecture)
+- [Roadmap](#-roadmap)
+- [Contributing](#-contributing)
+- [Contact & Community](#-contact--community)
+
+---
+
+## 📸 Screenshots
 
 <div align="center">
-  <img src="项目截图/首页截图.png" alt="首页 · 项目列表" width="960"/><br/>
-  <sub>首页 · 项目卡片一览，亮色模式</sub>
+  <img src="project-screenshots/首页截图.png" alt="Home · project list" width="960"/><br/>
+  <sub>Home · project cards at a glance, light mode</sub>
 </div>
 
 <br/>
 
 <div align="center">
-  <img src="项目截图/画布模式.png" alt="画布工作流 · 分镜流水线" width="960"/><br/>
-  <sub>🆕 画布模式 · 分镜流水线可视化 · 节点内编辑/生成 · 工作流整组重跑</sub>
+  <img src="project-screenshots/画布模式.png" alt="Canvas workflow · storyboard pipeline" width="960"/><br/>
+  <sub>🆕 Canvas mode · storyboard pipeline visualization · edit/generate inside nodes · re-run whole workflow groups</sub>
 </div>
 
 <br/>
 
 <table>
   <tr>
-    <td align="center"><img src="项目截图/武侠.png" alt="剧集管理页" width="480"/><br/><sub>剧集管理 · 分集 + 资源库</sub></td>
-    <td align="center"><img src="项目截图/武侠分镜.png" alt="分镜编辑页" width="480"/><br/><sub>分镜制作 · 图片 + 视频一键生成</sub></td>
+    <td align="center"><img src="project-screenshots/武侠.png" alt="Drama management page" width="480"/><br/><sub>Drama management · episodes + asset library</sub></td>
+    <td align="center"><img src="project-screenshots/武侠分镜.png" alt="Storyboard editor page" width="480"/><br/><sub>Storyboard · one-click image + video generation</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="项目截图/新版本4宫格分镜.png" alt="角色管理页" width="480"/><br/><sub>角色生成 · AI 自动提取并生成角色形象图</sub></td>
-    <td align="center"><img src="项目截图/专业分镜.png" alt="专业分镜参数" width="480"/><br/><sub>分镜制作 · 专业视频参数（景别 / 运镜 / 灯光 / 景深）</sub></td>
+    <td align="center"><img src="project-screenshots/新版本4宫格分镜.png" alt="Character management page" width="480"/><br/><sub>Character generation · AI extracts and generates character portraits</sub></td>
+    <td align="center"><img src="project-screenshots/专业分镜.png" alt="Pro storyboard parameters" width="480"/><br/><sub>Storyboard · pro video parameters (shot size / camera move / lighting / depth of field)</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="项目截图/本剧场景库.png" alt="本剧场景库" width="720"/><br/><sub>场景库 · 一键「加入本集」，复用已有场景素材</sub></td>
+    <td align="center" colspan="2"><img src="project-screenshots/本剧场景库.png" alt="Scene library for this drama" width="720"/><br/><sub>Scene library · one-click "Add to this episode" to reuse existing scene assets</sub></td>
   </tr>
 </table>
 
 ---
 
-## 🎬 AI 生成实拍效果
+## 🎬 AI-Generated Results
 
-> 以下 3 段视频由**本软件自动工作流选择即梦 1.0**生成，展示连续分镜下角色外貌一致性。
+> The 3 clips below were generated by **this app's automatic workflow using Jimeng 1.0**, showing consistent character appearance across consecutive shots.
 
 <table>
   <tr>
     <td align="center">
-      <video src="项目截图/1.mp4" controls width="300"></video><br/>
-      <sub>分镜 1 · 即梦 1.0</sub>
+      <video src="project-screenshots/1.mp4" controls width="300"></video><br/>
+      <sub>Shot 1 · Jimeng 1.0</sub>
     </td>
     <td align="center">
-      <video src="项目截图/2.mp4" controls width="300"></video><br/>
-      <sub>分镜 2 · 服装一致</sub>
+      <video src="project-screenshots/2.mp4" controls width="300"></video><br/>
+      <sub>Shot 2 · consistent outfit</sub>
     </td>
     <td align="center">
-      <video src="项目截图/3.mp4" controls width="300"></video><br/>
-      <sub>分镜 3 · 人物统一</sub>
+      <video src="project-screenshots/3.mp4" controls width="300"></video><br/>
+      <sub>Shot 3 · consistent character</sub>
     </td>
   </tr>
 </table>
 
-> 💡 同时支持火山 **Seedance 2.0**、通义万相、Vidu、可灵 Kling（含 Omni）等，模型越新效果通常越好。
+> 💡 Also supports Volcengine **Seedance 2.0**, Qwen Wanx, Vidu, Kling (incl. Omni), and more — newer models usually look better.
 
 ---
 
-## ✨ 核心功能
+## ✨ Features
 
 <details open>
-<summary><b>🔄 完整创作流程（点击展开/收起）</b></summary>
+<summary><b>🔄 Full creation pipeline (click to expand/collapse)</b></summary>
 
-| 步骤 | 功能 | 说明 |
+| Step | Feature | Notes |
 |:----:|------|------|
-| 1 | **故事生成** | 输入梗概 + 风格，AI 自动生成多集剧本 |
-| 2 | **剧本编辑** | 分集管理，剧本文本可自由编辑 |
-| 3 | **角色生成** | AI 提取角色列表，逐个生成角色形象图 |
-| 4 | **场景生成** | 从剧本自动提取场景，生成场景背景图 |
-| 5 | **道具生成** | 从剧本提取/手动添加道具，生成道具图 |
-| 6 | **分镜生成** | 按集自动生成分镜脚本（含景别/运镜/台词） |
-| 7 | **图片/视频生成** | 逐镜生成静帧图与视频片段 |
-| 8 | **合成视频** | 所有分镜视频自动合成为完整剧集文件 |
+| 1 | **Story generation** | Enter a premise + style, AI generates a multi-episode script |
+| 2 | **Script editing** | Manage episodes, freely edit script text |
+| 3 | **Character generation** | AI extracts the character list, generates a portrait for each |
+| 4 | **Scene generation** | Scenes are auto-extracted from the script, background images generated |
+| 5 | **Prop generation** | Props extracted from the script or added manually, prop images generated |
+| 6 | **Storyboard generation** | Per-episode storyboard scripts, auto-generated (shot size / camera move / dialogue) |
+| 7 | **Image/video generation** | Generate still frames and video clips shot by shot |
+| 8 | **Video assembly** | All storyboard clips are auto-merged into the finished episode file |
 
 </details>
 
 <details>
-<summary><b>⚡ 一键流水线 · 项目管理 · 分镜编辑</b></summary>
+<summary><b>⚡ One-click pipeline · project management · storyboard editing</b></summary>
 
-- **一键生成 / 补全并生成**：从角色到合成视频全自动；智能跳过已有内容
-- **失败自动重试**：每步最多 3 次，应对限流；实时进度与错误日志
-- **工程 ZIP 导出/导入** · **全局素材库** · **16:9 / 9:16 / 1:1 画幅**
-- **经典 / 全能分镜** · **`@图片N` 多图参考** · **尾帧衔接** · **导出分镜表 HTML**
-- **图片/视频提示词**全文编辑 · 手动上传/拖拽替换参考图
+- **One-click generate / complete & generate**: fully automatic from characters to assembled video; intelligently skips existing content
+- **Auto-retry on failure**: up to 3 attempts per step to handle rate limits; live progress and error logs
+- **Project ZIP export/import** · **global asset library** · **16:9 / 9:16 / 1:1 aspect ratios**
+- **Classic / Universal storyboard** · **`@ImageN` multi-image references** · **tail-frame continuity** · **export storyboard as HTML**
+- **Image/video prompts** fully editable · manually upload/drag-and-drop reference images
 
 </details>
 
-### 🗺 画布工作流（LibTV 式）
+### 🗺 Canvas Workflow (LibTV-style)
 
-制作页 / 剧集详情 → **画布模式**（`/film/:id/canvas`），与列表模式**同源数据**：
+Production page / drama detail → **Canvas mode** (`/film/:id/canvas`), sharing the **same data** as list mode:
 
-| 能力 | 说明 |
+| Capability | Notes |
 |------|------|
-| 竖排流水线 | 每镜一行：经典「文本→首帧/尾帧→视频」；全能「全能分镜词→视频」 |
-| 剧本节点 | 画布起点直接编辑剧本、AI 生成故事、提取角色/场景/道具 |
-| 节点操作面板 | 单击节点下方编辑/生成，无需频繁切列表 |
-| 右键 / 工具栏 | 新建分镜、集、角色、场景、道具；框选创建工作流 |
-| 工作流组 | 框选分镜 → 创建工作流 → **整组重跑**（生图/视频/配音可勾选） |
-| 布局持久化 | 拖动保存坐标；曲线连线；左键框选、中键/右键平移 |
+| Vertical pipeline | One shot per row: classic "text → first/tail frame → video"; universal "universal storyboard text → video" |
+| Script nodes | Edit the script directly from the canvas, AI-generate stories, extract characters/scenes/props |
+| Node action panel | Click below a node to edit/generate, no need to keep switching to the list |
+| Right-click / toolbar | New shot, episode, character, scene, prop; drag-select to create a workflow |
+| Workflow groups | Select shots → create workflow → **re-run the whole group** (image/video/narration selectable) |
+| Persistent layout | Drag to save positions; curved connectors; left-drag select, middle/right-drag pan |
 
-界面预览见 [上方截图](#-界面预览) · 📖 [画布工作流完整文档](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
+See the screenshots [above](#-screenshots) · 📖 [Full canvas workflow docs](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
 
-### 🤖 AI 配置 · 🌓 亮/暗主题 · 自定义提示词
+### 🤖 AI Config · 🌓 Light/Dark Theme · Custom Prompts
 
-三类模型独立配置（图/视频/文本）；一键配置通义/火山；9 类提示词可自定义覆盖。
+Three model types configured independently (image / video / text); one-click setup for Qwen / Volcengine; 9 prompt categories can be customized and overridden.
 
 ---
 
-## 🚀 快速开始
-
-### 方式一：下载 exe（推荐）
-
-前往 **[Releases 下载页](https://github.com/xuanyustudio/LocalMiniDrama/releases)**：
-
-| 版本 | 说明 | 适合 |
-|------|------|------|
-| `本地短剧助手 x.x.x.exe` | 标准版，**含示例项目** | 新手入门 |
-| `本地短剧助手-Lite-x.x.x.exe` | Lite 版，体积更小 | 熟悉流程后 |
-
-双击运行 → 「AI 配置」填入 API Key → 开始创作。
-
-> 首次运行配置：`%APPDATA%\LocalMiniDrama\backend\configs\config.yaml`
-
-### 方式二：源码开发
+## 🚀 Quick Start
 
 > Node.js ≥ 18
 
 ```bash
-git clone https://github.com/xuanyustudio/LocalMiniDrama.git
-cd LocalMiniDrama
+git clone https://github.com/tiodwiki/studiodrama.git
+cd studiodrama
 
-# 后端（端口 5679）
+# Backend (port 5679)
 cd backend-node && npm install
-cp configs/config.example.yaml configs/config.yaml   # 填入 API Key
+cp configs/config.example.yaml configs/config.yaml   # fill in your API keys
 npm run migrate && npm start
 
-# 前端（端口 3013，新终端）
+# Frontend (port 3013, new terminal)
 cd frontweb && npm install && npm run dev
 ```
 
-浏览器打开 `http://localhost:3013`，或双击根目录 **`run_dev.bat`** 一键启动。
+Open `http://localhost:3013` in your browser, or double-click **`run_dev.bat`** in the repo root to start both with one click.
 
-📖 [详细开发/打包/Docker 指南](docs/quickstart.md) · [AI 配置指南](docs/configuration.md)
+📖 [Detailed dev / packaging / Docker guide](docs/quickstart.md) · [AI configuration guide](docs/configuration.md)
 
 ---
 
-## 🤖 AI 服务商支持
+## 🤖 AI Provider Support
 
-| 服务商 | 文本 | 图片 | 视频 |
+| Provider | Text | Image | Video |
 |--------|:----:|:----:|:----:|
-| 阿里云 DashScope（通义） | ✅ | ✅ | ✅ |
-| 火山引擎 Volcengine（豆包 / Seedance 2.0） | ✅ | ✅ | ✅ |
-| 可灵 Kling AI（含 Omni） | — | ✅ | ✅ |
+| Alibaba Cloud DashScope (Qwen) | ✅ | ✅ | ✅ |
+| Volcengine (Doubao / Seedance 2.0) | ✅ | ✅ | ✅ |
+| Kling AI (incl. Omni) | — | ✅ | ✅ |
 | Agnes AI | ✅ | ✅ | ✅ |
-| Google Gemini（Imagen / Veo） | — | ✅ | ✅ |
-| Vidu 生数科技 | — | — | ✅ |
-| NanoBanana（含代理） | — | ✅ | — |
-| 本地 Ollama 等 OpenAI 兼容 | ✅ | — | — |
-| 其他 OpenAI 兼容接口 | ✅ | ✅ | — |
+| Google Gemini (Imagen / Veo) | — | ✅ | ✅ |
+| Vidu | — | — | ✅ |
+| NanoBanana (incl. proxy) | — | ✅ | — |
+| Local Ollama and other OpenAI-compatible APIs | ✅ | — | — |
+| Other OpenAI-compatible endpoints | ✅ | ✅ | — |
 
 ---
 
-## 🏗 项目架构
+## 🏗 Architecture
 
 ```
 LocalMiniDrama/
-├── backend-node/     # Express + SQLite，生成/合成/导入导出
+├── backend-node/     # Express + SQLite, generation / assembly / import-export
 ├── frontweb/         # Vue 3 + Element Plus + @vue-flow/core
 │   └── views/        # FilmList · DramaDetail · FilmCreate · DramaCanvas
-├── desktop/          # Electron 打包 exe
-└── docs/             # 文档与计划
+└── docs/             # Docs and plans
 ```
 
-| 层 | 技术 |
+| Layer | Tech |
 |----|------|
-| 前端 | Vue 3 · Vite · Element Plus · Pinia · @vue-flow/core |
-| 后端 | Node.js · Express · SQLite (better-sqlite3) |
-| 桌面 | Electron 28 · electron-builder |
+| Frontend | Vue 3 · Vite · Element Plus · Pinia · @vue-flow/core |
+| Backend | Node.js · Express · SQLite (better-sqlite3) |
 
 ---
 
-## 🗺 后续计划 Roadmap
+## 🗺 Roadmap
 
-| 状态 | 计划 | 说明 |
+| Status | Plan | Notes |
 |:----:|------|------|
-| ✅ | Seedance 2.0 + 全能模式 | 多图 `@图片N` · `universal_segment_text` |
-| ✅ | 画布工作流 | 列表/画布双视图 · 整组重跑 · 节点面板 |
-| 📋 | **场景图 → 全景图** | 由场景参考图 AI 扩展超宽/360° 全景，供大景别运镜与场景库 |
-| 📋 | 分镜参考图自由上传 | 任意图片作为分镜参考 |
-| 📋 | 参考图自由选择 | 生图时手动指定角色/场景参考 |
-| 📋 | 宫格图生成视频 | 多帧合图作为视频输入（部分模型已支持） |
+| ✅ | Seedance 2.0 + Universal mode | Multi-image `@ImageN` · `universal_segment_text` |
+| ✅ | Canvas workflow | List/canvas dual views · group re-run · node panels |
+| 📋 | **Scene image → panorama** | AI-expands a scene reference into an ultra-wide/360° panorama for wide shots, camera moves, and the scene library |
+| 📋 | Free storyboard reference upload | Any image as a storyboard reference |
+| 📋 | Free reference selection | Manually pick character/scene references when generating images |
+| 📋 | Grid image → video | Multi-frame grid as video input (some models already support it) |
 
-> 认领功能或提建议 → [New Issue](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
+> Claim a feature or suggest one → [New Issue](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
 
 <details>
-<summary><b>📋 更多历史版本亮点（v1.2.3 及更早）</b></summary>
+<summary><b>📋 Highlights from earlier versions (v1.2.3 and before)</b></summary>
 
-- **v1.2.3** 分镜解说旁白 · 导出解说 SRT
-- **v1.2.2** 连贯帧模式 · 小说/长文导入 · ffmpeg 自动解压
-- **v1.2.1** 可灵 Kling · 视频历史版本 · 场景/道具「加入本集」
-- **v1.1.x** 多集剧本 · AI 并发 · 四宫格 · 批量生图/视频 …
+- **v1.2.3** Storyboard narration · export narration SRT
+- **v1.2.2** Continuous-frame mode · novel/long-text import · ffmpeg auto-extract
+- **v1.2.1** Kling · video history versions · scenes/props "Add to this episode"
+- **v1.1.x** Multi-episode scripts · AI concurrency · quad-grid · batch image/video generation …
 
-详见 **[CHANGELOG.md](CHANGELOG.md)**
+See **[CHANGELOG.md](CHANGELOG.md)** for details.
 
 </details>
 
 ---
 
-## 🎯 适合谁
+## 🎯 Who It's For
 
-| 用户 | 场景 |
+| User | Scenario |
 |------|------|
-| 📹 内容创作者 | 批量生产 AI 短剧 / 漫剧 |
-| 🔒 隐私敏感 | 素材与剧本完全留在本机 |
-| 🛠 开发者 | 二次开发、接入新 AI 服务商 |
-| 🌱 入门探索 | 低成本体验 AI 视频全流程 |
+| 📹 Content creators | Batch-produce AI short dramas / comic dramas |
+| 🔒 Privacy-conscious | Scripts and assets stay entirely on your machine |
+| 🛠 Developers | Extend it, plug in new AI providers |
+| 🌱 Beginners | Low-cost way to try the full AI video pipeline |
 
 ---
 
-## 🤝 参与贡献
+## 🤝 Contributing
 
-- 🐛 [报告 Bug](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
-- 💡 [功能建议](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
+- 🐛 [Report a bug](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
+- 💡 [Suggest a feature](https://github.com/xuanyustudio/LocalMiniDrama/issues/new)
 - 🔧 Fork → PR
-- ⭐ **Star** 帮助更多人发现本项目
+- ⭐ **Star** the project to help more people find it
 
-**GitHub 仓库建议 Topics**（在仓库 Settings → Topics 添加，便于搜索）：  
-`ai-video` `short-drama` `storyboard` `vue3` `electron` `local-first` `seedance` `comic-drama`
+**Suggested GitHub repo Topics** (add in repo Settings → Topics, to make it searchable):  
+`ai-video` `short-drama` `storyboard` `vue3` `local-first` `seedance` `comic-drama`
 
 ---
 
 <details>
-<summary><b>☕ 一杯咖啡的鼓励</b></summary>
+<summary><b>☕ Buy me a coffee</b></summary>
 
-项目完全开源、无订阅。若对你有帮助，欢迎随缘打赏（自愿，不影响 Issue/PR 处理）：
+The project is fully open source with no subscription. If it helped you, tips are welcome (voluntary, and they don't affect how issues/PRs are handled):
 
 <table>
   <tr>
-    <td align="center"><img src="项目截图/weixinpay.jpg" alt="微信赞赏码" width="200"/><br/><sub>微信支付</sub></td>
-    <td align="center"><img src="项目截图/ali.jpg" alt="支付宝收款码" width="200"/><br/><sub>支付宝</sub></td>
+    <td align="center"><img src="project-screenshots/weixinpay.jpg" alt="WeChat Pay tip QR code" width="200"/><br/><sub>WeChat Pay</sub></td>
+    <td align="center"><img src="project-screenshots/ali.jpg" alt="Alipay tip QR code" width="200"/><br/><sub>Alipay</sub></td>
   </tr>
 </table>
 
@@ -309,11 +298,11 @@ LocalMiniDrama/
 
 ---
 
-## 💬 联系 & 社区
+## 💬 Contact & Community
 
-[作者故事 & 碎碎念](docs/story.md) · 微信交流 / 用户群（二维码见仓库 `项目截图/` 目录）
+[Author's story & notes](docs/story.md) · WeChat community group (QR codes are in the repo's `project-screenshots/` directory)
 
-> 群二维码约 7 天有效，过期请加作者微信拉群。
+> Group QR codes are valid for about 7 days; if expired, add the author on WeChat to be invited.
 
 ---
 
@@ -325,8 +314,8 @@ LocalMiniDrama/
 
 <div align="center">
 
-**如果这个项目对你有帮助，请点 ⭐ Star —— 这是对作者最大的鼓励！**
+**If this project helped you, please give it a ⭐ Star — that's the biggest encouragement for the author!**
 
-[⬇️ 立即下载](https://github.com/xuanyustudio/LocalMiniDrama/releases) · [📖 快速开始文档](docs/quickstart.md) · [🗺 画布文档](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
+[📖 Quick Start Docs](docs/quickstart.md) · [🗺 Canvas Docs](docs/plans/2026-06-15-drama-canvas-workflow-plan.md)
 
 </div>

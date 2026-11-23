@@ -1,87 +1,87 @@
-# 进程内 Mastra 短剧助手 Implementation Plan
+# In-Process Mastra Short-Drama Assistant Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在现有桌面端里用对话操作当前短剧：写剧本、改角色/场景/分镜、出图、读取 skill，删除前必须确认。
+**Goal:** Use conversation inside the existing desktop app to operate on the current short drama: write scripts, edit characters/scenes/storyboards, generate images, read skills — with confirmation required before deletion.
 
-**Architecture:** Electron 44 主进程继续 `require` 现有 CommonJS 后端。Mastra 放在 `.mjs`，`listen` 前 `import()`。工具直接调用现有 service，剧 id 和集 id 只来自请求上下文。前端用自己的 SSE，不挂载 Mastra 的整套 HTTP。
+**Architecture:** The Electron 44 main process keeps `require`ing the existing CommonJS backend. Mastra lives in `.mjs` files, loaded with `import()` before `listen`. Tools call existing services directly; drama and episode ids come only from the request context. The frontend uses its own SSE and doesn't mount Mastra's full HTTP stack.
 
-**Tech Stack:** Electron 44、electron-builder 27、Express、Vue 3、`@mastra/core`、`@mastra/memory`、`@mastra/libsql`、better-sqlite3、Node 内置测试。
+**Tech Stack:** Electron 44, electron-builder 27, Express, Vue 3, `@mastra/core`, `@mastra/memory`, `@mastra/libsql`, better-sqlite3, Node built-in tests.
 
 **Spec:** `docs/superpowers/specs/2026-10-16-mastra-agent-design.md`
 
-不拆成多份计划。规格的实现顺序是一条交付线：任务 1 结束后现有应用仍能运行，后面的任务都接在同一套上下文接口上。
+This is not split into multiple plans. The spec's implementation order is a single delivery line: after Task 1 the existing app still runs, and later tasks all build on the same context interfaces.
 
 ## Global Constraints
 
-- Electron `^44.0.0`，electron-builder `^27.0.0`。安装包仍是 Windows x64 的 nsis 和 portable，不增加 ia32。
-- 后端保持 CommonJS。Mastra 只出现在 `backend-node/src/mastra/*.mjs`，由 `import()` 加载。
-- 只增加 `/api/v1/agent/chat`、`/approve`、`/decline`、`/history`。不挂载 Mastra 的 `/api`。
-- 工具只操作上下文里的那一部剧。模型参数里的剧 id、集 id 忽略。
-- `delete_item` 的 `requireApproval` 为 true。不属于当前剧的删除不弹卡片，直接拒绝。
-- 文本模型取 `service_type = text`、`is_default = 1`、未删除且启用的配置；多条时 `priority` 降序、`id` 升序的第一条。`url` 是去掉末尾斜杠的 `base_url`，不拼接 `endpoint` 或 `/chat/completions`，`api` 为 `chat`。
-- 出图走现有图片服务，工具参数不接受 `provider` 和 `apiKey`。
-- 内置 skill 在 `backend-node/skills/short-drama/SKILL.md`。用户 skill 在 `data/skills/<目录名>/SKILL.md`。不把 `openclaw-skill/` 放进 Agent。
-- 每部剧一个线程，`threadId` 和 `resourceId` 都是 `drama-<id>`。记忆文件是 `data/agent.db`。
-- 助手初始化失败只让助手接口返回 503 `助手未就绪`，`/health` 和其他路由保持可用。
-- 不做视频、合成、导入导出、道具、新建或删除整部剧。
-- 成功结果只有 `ok`、`summary`，以及需要的 `id`、`name`、`taskId`、`imageUrl`、`localPath`。失败是 `{ ok: false, error }`，error 为中文，不含堆栈。
+- Electron `^44.0.0`, electron-builder `^27.0.0`. The installer stays Windows x64 nsis and portable — no ia32 added.
+- The backend stays CommonJS. Mastra only appears in `backend-node/src/mastra/*.mjs`, loaded via `import()`.
+- Only add `/api/v1/agent/chat`, `/approve`, `/decline`, `/history`. Don't mount Mastra's `/api`.
+- Tools only operate on the drama in context. Drama and episode ids in model parameters are ignored.
+- `delete_item` has `requireApproval` true. Deleting something outside the current drama shows no card — it's rejected directly.
+- The text model is the config with `service_type = text`, `is_default = 1`, not deleted and enabled; with multiple rows, the first by `priority` descending, `id` ascending. `url` is `base_url` with trailing slashes removed — no `endpoint` or `/chat/completions` appended; `api` is `chat`.
+- Image generation goes through the existing image service; tool parameters don't accept `provider` or `apiKey`.
+- The built-in skill is at `backend-node/skills/short-drama/SKILL.md`. User skills live in `data/skills/<directory-name>/SKILL.md`. Don't put `openclaw-skill/` into the Agent.
+- One thread per drama, with `threadId` and `resourceId` both `drama-<id>`. The memory file is `data/agent.db`.
+- If the assistant fails to initialize, only the assistant endpoints return 503 `Assistant not ready`; `/health` and other routes stay available.
+- Out of scope: video, assembly, import/export, props, creating or deleting whole dramas.
+- Success results contain only `ok`, `summary`, plus the needed `id`, `name`, `taskId`, `imageUrl`, `localPath`. Failures are `{ ok: false, error }`, with the error in Chinese and no stack trace.
 
 ## File Structure
 
-| 文件 | 职责 |
+| File | Responsibility |
 |------|------|
-| `desktop/package.json` | Electron 44、builder 27、与后端相同的 Mastra 依赖、必要时 `asarUnpack` |
-| `desktop/scripts/copy-backend.js` | 把 `skills/` 复制进 `backend-app` |
-| `desktop/main.js` | `listen` 前 `await initAgent` |
-| `backend-node/package.json` | Mastra 依赖 |
-| `backend-node/src/server.js` | 开发服务器同样 `await initAgent` |
+| `desktop/package.json` | Electron 44, builder 27, the same Mastra dependencies as the backend, `asarUnpack` if needed |
+| `desktop/scripts/copy-backend.js` | Copy `skills/` into `backend-app` |
+| `desktop/main.js` | `await initAgent` before `listen` |
+| `backend-node/package.json` | Mastra dependencies |
+| `backend-node/src/server.js` | The dev server also does `await initAgent` |
 | `backend-node/src/response.js` | `serviceUnavailable` → 503 |
-| `backend-node/src/routes/index.js` | 注册四条助手路由 |
-| `backend-node/src/routes/agent.js` | HTTP 与 SSE |
-| `backend-node/src/mastra/context.mjs` | 剧/集解析、归属、聊天体校验 |
-| `backend-node/src/mastra/model.mjs` | 默认文本模型 |
-| `backend-node/src/mastra/skills.mjs` | 内置目录 + 用户目录 |
-| `backend-node/src/mastra/tools.mjs` | 12 个工具的执行函数和 `deleteItemSpec` |
-| `backend-node/src/mastra/sse.mjs` | Mastra 块 → 规格里的 SSE 事件 |
-| `backend-node/src/mastra/index.mjs` | Agent、Memory、`initAgent`、流式对话、审批、历史 |
-| `backend-node/skills/short-drama/SKILL.md` | 内置说明 |
-| `backend-node/test/helpers/agentTestDb.js` | 内存库和两部剧的固定种子 |
-| `backend-node/test/agent-context.test.js` | 归属与集选择 |
-| `backend-node/test/agent-model-skills.test.js` | 模型 URL 和 skill 跳过 |
-| `backend-node/test/agent-tools.test.js` | 工具行为 |
-| `backend-node/test/agent-routes.test.js` | 400 / 503 / SSE / 审批归属 |
-| `frontweb/src/stores/agentContext.js` | 当前集 id |
-| `frontweb/src/utils/agentStream.js` | 解析一条 SSE data |
-| `frontweb/src/api/agent.js` | 四个请求 |
-| `frontweb/src/components/AgentDrawer.vue` | 抽屉 |
-| `frontweb/test/agentStream.test.js` | SSE 解析 |
+| `backend-node/src/routes/index.js` | Register the four assistant routes |
+| `backend-node/src/routes/agent.js` | HTTP and SSE |
+| `backend-node/src/mastra/context.mjs` | Drama/episode parsing, ownership, chat body validation |
+| `backend-node/src/mastra/model.mjs` | Default text model |
+| `backend-node/src/mastra/skills.mjs` | Built-in + user directories |
+| `backend-node/src/mastra/tools.mjs` | The 12 tools' execute functions and `deleteItemSpec` |
+| `backend-node/src/mastra/sse.mjs` | Mastra chunks → the spec's SSE events |
+| `backend-node/src/mastra/index.mjs` | Agent, Memory, `initAgent`, streaming chat, approvals, history |
+| `backend-node/skills/short-drama/SKILL.md` | Built-in guidance |
+| `backend-node/test/helpers/agentTestDb.js` | In-memory DB and fixed seeds for two dramas |
+| `backend-node/test/agent-context.test.js` | Ownership and episode selection |
+| `backend-node/test/agent-model-skills.test.js` | Model URL and skill skipping |
+| `backend-node/test/agent-tools.test.js` | Tool behavior |
+| `backend-node/test/agent-routes.test.js` | 400 / 503 / SSE / approval ownership |
+| `frontweb/src/stores/agentContext.js` | Current episode id |
+| `frontweb/src/utils/agentStream.js` | Parse one SSE data line |
+| `frontweb/src/api/agent.js` | The four requests |
+| `frontweb/src/components/AgentDrawer.vue` | Drawer |
+| `frontweb/test/agentStream.test.js` | SSE parsing |
 
 ## Review Focus
 
-这五类输入最容易伤到用户数据或把请求打到错误地址。每条都有对应用例，写在拥有该代码的任务里。
+These five kinds of input are the most likely to damage user data or send requests to the wrong address. Each has a matching test case, written in the task that owns that code.
 
-1. 保存一集剧本时若走了 `saveEpisodes`，同剧其他集会被软删除。期望：只更新目标集，其他集 `deleted_at` 仍为空。用例在任务 4。
-2. 给本集加一个角色时若走了带 `episode_id` 的 `saveCharacters`，本集原有角色关联会被清掉。期望：原有关联还在，新角色被 `INSERT OR IGNORE` 加上。用例在任务 5。
-3. 模型对另一部剧的角色发起删除。期望：不弹出审批卡片，立即拒绝，该角色仍在。用例在任务 7。
-4. 文本配置的 `base_url` 已是 `https://example.test/v1`，`endpoint` 为 `/chat/completions`。期望：模型 `url` 仍是 `https://example.test/v1`。用例在任务 3。
-5. 一部剧有两集，请求没带 `episodeId`。期望：需要集的工具返回 `请指定哪一集`，数据库无写入。用例在任务 4。
+1. If saving one episode's script goes through `saveEpisodes`, the drama's other episodes get soft-deleted. Expected: only the target episode is updated; the other episodes' `deleted_at` stays empty. Test case in Task 4.
+2. If adding a character to this episode goes through `saveCharacters` with `episode_id`, the episode's existing character links get wiped. Expected: the existing links remain, and the new character is added via `INSERT OR IGNORE`. Test case in Task 5.
+3. The model tries to delete a character from another drama. Expected: no approval card appears, it's rejected immediately, and the character remains. Test case in Task 7.
+4. The text config's `base_url` is already `https://example.test/v1` and `endpoint` is `/chat/completions`. Expected: the model `url` is still `https://example.test/v1`. Test case in Task 3.
+5. A drama has two episodes and the request carries no `episodeId`. Expected: tools that need an episode return `Please specify which episode`, with no database writes. Test case in Task 4.
 
-## 接口
+## Interfaces
 
-后续任务只使用这里的名字和形状。
+Later tasks only use the names and shapes defined here.
 
 ```js
 // context.mjs
 export function dramaThreadId(dramaId) // => `drama-${Number(dramaId)}`
 export function resolveEpisode(db, dramaId, episodeId)
-// { ok: true, episodeId: number | null } | { ok: false, error: '项目不存在' | '这一集不属于当前项目' | '请指定哪一集' | '这部剧还没有分集' }
-// episodeId 为空且该剧只有一集时，返回那一集。不需要集的读取可再看 episodeId === null。
+// { ok: true, episodeId: number | null } | { ok: false, error: 'Project not found' | 'This episode does not belong to the current drama' | 'Please specify which episode' | 'This drama has no episodes yet' }
+// When episodeId is empty and the drama has only one episode, return that episode. Reads that don't need an episode can then check episodeId === null.
 export function assertOwned(db, dramaId, type, id)
 // type: 'character' | 'scene' | 'storyboard' | 'task'
 // { ok: true, label: string } | { ok: false, error: string }
 export function validateChatBody(db, body)
-// 未传 episodeId 时 ok，episodeId 为 null。传了则必须属于该剧。
+// When episodeId is not passed, it's ok with episodeId null. When passed, it must belong to the drama.
 // { ok: true, dramaId, episodeId: number | null } | { ok: false, status: 400, message }
 
 // model.mjs
@@ -92,9 +92,9 @@ export function resolveTextModel(db)
 // skills.mjs
 export function listSkillDirectories({ builtinDir, userSkillsDir, log, validate })
 // validate(markdown) => { valid: boolean }
-// 返回通过校验的目录绝对路径数组。非法文件跳过，并 log.warn。
+// Returns the absolute paths of directories that pass validation. Invalid files are skipped with a log.warn.
 
-// tools.mjs  — 每个 execute 的成功/失败形状见 Global Constraints
+// tools.mjs — the success/failure shape of each execute is in Global Constraints
 export function executeGetCurrentProject(db, dramaId, episodeId)
 export function executeSaveEpisodeScript(db, dramaId, episodeId, input)
 // input: { title?: string, scriptContent: string, description?: string }
@@ -117,8 +117,8 @@ export const deleteItemSpec // { id: 'delete_item', requireApproval: true }
 
 // sse.mjs
 export function toAgentSseEvent(chunk)
-// 识别 type 为 text-delta、tool-call、tool-result、tool-call-approval 的块，映射成规格中的事件。
-// 其他 type 返回 null。
+// Recognize chunks of type text-delta, tool-call, tool-result, tool-call-approval and map them to the spec's events.
+// Other types return null.
 
 // index.mjs
 export async function initAgent({ db, log })
@@ -134,9 +134,9 @@ serviceUnavailable(res, message) // 503 SERVICE_UNAVAILABLE
 createAgentHandlers(db, log, runtime) // runtime 默认 { isAgentReady, streamChat, resumeApproval, getHistory }
 ```
 
-`runtime` 缺省时读 `index.mjs` 的导出。测试传入假的 `runtime`。
+When `runtime` is omitted, it reads the exports of `index.mjs`. Tests pass a fake `runtime`.
 
-种子库 `createAgentTestDb()` / `seedTwoDramas(db)` 返回：
+The seed DB `createAgentTestDb()` / `seedTwoDramas(db)` returns:
 
 ```js
 {
@@ -149,30 +149,30 @@ createAgentHandlers(db, log, runtime) // runtime 默认 { isAgentReady, streamCh
 }
 ```
 
-`taskA.resource_id` 是 `'1'`（剧 A）。另插一条 `taskEpisode`，id 为 `task-ep`，`resource_id` 是 `'1'`（集 A1）。剧 B 的任务 id 是 `task-b`，`resource_id` 是 `'2'`。
+`taskA.resource_id` is `'1'` (drama A). Insert another `taskEpisode` with id `task-ep` and `resource_id` `'1'` (episode A1). Drama B's task id is `task-b` with `resource_id` `'2'`.
 
 ---
 
-### Task 1: 升级 Electron
+### Task 1: Upgrade Electron
 
 **Files:**
 - Modify: `desktop/package.json`
 
 **Interfaces:**
-- Consumes: 无
-- Produces: Electron 主进程的 Node 主版本 ≥ 22，`better-sqlite3` 和 `sharp` 能在该 Electron 里加载
+- Consumes: none
+- Produces: Electron main-process Node major version ≥ 22, with `better-sqlite3` and `sharp` loadable in that Electron
 
-- [ ] **Step 1: 改版本**
+- [ ] **Step 1: Change versions**
 
-`desktop/package.json` 的 `devDependencies.electron` 改为 `^44.0.0`，`devDependencies.electron-builder` 改为 `^27.0.0`。`build.win.target` 保持 `["nsis", "portable"]`，不添加 ia32。
+Change `devDependencies.electron` in `desktop/package.json` to `^44.0.0` and `devDependencies.electron-builder` to `^27.0.0`. Keep `build.win.target` as `["nsis", "portable"]`; don't add ia32.
 
-- [ ] **Step 2: 安装并确认运行时**
+- [ ] **Step 2: Install and verify the runtime**
 
-在 `desktop/` 用系统 Node 22 执行 `npm install`。安装脚本会复制后端并按 Electron ABI 重编译原生模块。
+Run `npm install` in `desktop/` with the system Node 22. The install script copies the backend and rebuilds native modules against the Electron ABI.
 
 Run: `npx electron -e "const [major]=process.versions.node.split('.').map(Number); if(major<22) process.exit(2); require('better-sqlite3'); require('sharp'); console.log(process.versions.electron); console.log(process.versions.node)"`
 
-Expected: 退出码 0。第一行以 `44.` 开头，第二行主版本 ≥ 22。
+Expected: exit code 0. The first line starts with `44.`, the second line's major version is ≥ 22.
 
 - [ ] **Step 3: Commit**
 
@@ -181,7 +181,7 @@ git add desktop/package.json desktop/package-lock.json
 git commit -m "chore: upgrade Electron to 44 for Mastra"
 ```
 
-### Task 2: 剧集上下文
+### Task 2: Drama Context
 
 **Files:**
 - Create: `backend-node/src/mastra/context.mjs`
@@ -189,39 +189,39 @@ git commit -m "chore: upgrade Electron to 44 for Mastra"
 - Test: `backend-node/test/agent-context.test.js`
 
 **Interfaces:**
-- Consumes: 无
+- Consumes: none
 - Produces: `dramaThreadId`、`resolveEpisode`、`assertOwned`、`validateChatBody`、`createAgentTestDb`、`seedTwoDramas`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-`agent-context.test.js` 用动态 `import()` 加载 `context.mjs`。断言：
+`agent-context.test.js` loads `context.mjs` with dynamic `import()`. Assertions:
 
 - `dramaThreadId(3) === 'drama-3'`
-- 剧 A 不传 `episodeId` 时 `resolveEpisode` 的 `error === '请指定哪一集'`
-- 剧 B 不传 `episodeId` 时 `episodeId === episodeB1`
-- 剧 A 传入 `episodeB1` 时 `error === '这一集不属于当前项目'`
-- `assertOwned(db, dramaA, 'character', characterB).ok === false`，且 `characters` 里 B 的 `deleted_at` 仍为空
+- When drama A is called without `episodeId`, `resolveEpisode`'s `error === 'Please specify which episode'`, and `characters` still has B's row with `deleted_at` empty
+- When drama B is called without `episodeId`, `episodeId === episodeB1`
+- When drama A is passed `episodeB1`, `error === 'This episode does not belong to the current drama'`, and `characters` still has B's row with `deleted_at` empty
+- `assertOwned(db, dramaA, 'character', characterB).ok === false`, and B's `deleted_at` in `characters` is still empty
 - `assertOwned(db, dramaA, 'task', 'task-ep').ok === true`
 - `assertOwned(db, dramaA, 'task', 'task-b').ok === false`
-- `validateChatBody(db, { message: 'hi', dramaId: 99 })` 的 `message === '项目不存在'`
-- `validateChatBody(db, { message: 'hi', dramaId: dramaA })` 为 ok，`episodeId === null`
-- `validateChatBody(db, { message: 'hi', dramaId: dramaA, episodeId: episodeB1 }).message === '这一集不属于当前项目'`
+- `validateChatBody(db, { message: 'hi', dramaId: 99 })` has `message === 'Project not found'`
+- `validateChatBody(db, { message: 'hi', dramaId: dramaA })` is ok with `episodeId === null`
+- `validateChatBody(db, { message: 'hi', dramaId: dramaA, episodeId: episodeB1 }).message === 'This episode does not belong to the current drama'`
 
-内存库至少要有 `dramas(id, title, deleted_at)`、`episodes(id, drama_id, episode_number, title, script_content, description, deleted_at)`、`characters(id, drama_id, name, deleted_at)`、`scenes(id, drama_id, location, deleted_at)`、`storyboards(id, episode_id, storyboard_number, description, deleted_at)`、`async_tasks(id, resource_id, deleted_at)`。
+The in-memory DB must at least have `dramas(id, title, deleted_at)`, `episodes(id, drama_id, episode_number, title, script_content, description, deleted_at)`, `characters(id, drama_id, name, deleted_at)`, `scenes(id, drama_id, location, deleted_at)`, `storyboards(id, episode_id, storyboard_number, description, deleted_at)`, `async_tasks(id, resource_id, deleted_at)`.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
-Run: `node --test test/agent-context.test.js`（工作目录 `backend-node`）
+Run: `node --test test/agent-context.test.js` (working directory `backend-node`)
 
-Expected: FAIL，找不到 `context.mjs` 或导出。
+Expected: FAIL — `context.mjs` or its exports are missing.
 
-- [ ] **Step 3: 实现 `context.mjs` 和种子库**
+- [ ] **Step 3: Implement `context.mjs` and the seed DB**
 
-`assertOwned` 的 `label`：角色用 `name`，场景用 `location`，分镜用 `String(storyboard_number)`，任务用任务 `type`；任务类型可以没有，这时 label 用 `taskId`。任务归属：`resource_id` 等于剧 id，或等于该剧某一未删除集的 id。
+For `assertOwned`'s `label`: characters use `name`, scenes use `location`, storyboards use `String(storyboard_number)`, tasks use the task `type`; when a task has no type, the label uses `taskId`. Task ownership: `resource_id` equals the drama id, or equals an undeleted episode id in that drama.
 
-`validateChatBody` 要求 `message` 为非空字符串，`dramaId` 为正整数。没传 `episodeId` 时返回 ok，且 `episodeId` 为 null，不因为有多集而拒绝整次对话。传了 `episodeId` 时必须属于该剧，否则 message 为 `这一集不属于当前项目`。
+`validateChatBody` requires `message` to be a non-empty string and `dramaId` a positive integer. When `episodeId` is not passed, it returns ok with `episodeId` null — it doesn't reject the whole conversation just because there are multiple episodes. When `episodeId` is passed, it must belong to the drama, otherwise the message is `This episode does not belong to the current drama`.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-context.test.js`
 
@@ -234,7 +234,7 @@ git add backend-node/src/mastra/context.mjs backend-node/test/helpers/agentTestD
 git commit -m "feat: resolve the current drama for agent tools"
 ```
 
-### Task 3: 文本模型与 skill 目录
+### Task 3: Text Model & Skill Directories
 
 **Files:**
 - Create: `backend-node/src/mastra/model.mjs`
@@ -242,33 +242,33 @@ git commit -m "feat: resolve the current drama for agent tools"
 - Test: `backend-node/test/agent-model-skills.test.js`
 
 **Interfaces:**
-- Consumes: 无
+- Consumes: none
 - Produces: `resolveTextModel`、`listSkillDirectories`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-在内存库建 `ai_service_configs(id, service_type, base_url, api_key, model, priority, is_default, is_active, deleted_at, endpoint)`。
+Build `ai_service_configs(id, service_type, base_url, api_key, model, priority, is_default, is_active, deleted_at, endpoint)` in the in-memory DB.
 
-断言：
+Assertions:
 
-- 无行时 `error === '请先在 AI 配置里添加文本模型'`
-- 两条 `is_default = 1`：`priority` 1 的 id 为 2，`priority` 5 的 id 为 1。结果 `id === 'custom/from-priority'`，且来自 priority 5 那条
-- 选中行 `base_url` 为 `https://example.test/v1/`，`endpoint` 为 `/chat/completions`，`model` 为 `qwen-plus`，`api_key` 为 `sk-test`。结果 `url === 'https://example.test/v1'`，`api === 'chat'`，`apiKey === 'sk-test'`，`id === 'custom/qwen-plus'`。结果对象上没有 `endpoint`
-- `base_url` 为空时 `error === '文本模型的 base_url 或模型名为空'`
-- `is_active = 0` 或 `deleted_at` 非空的行不参与选择
-- 临时目录里一个合法 skill、一个 `validate` 返回 `{ valid: false }` 的 skill。返回数组只含合法目录。`log.warn` 被调用一次
+- With no rows, `error === 'Please add a text model in AI Config first'`
+- Two rows with `is_default = 1`: id 2 has `priority` 1, id 1 has `priority` 5. The result `id === 'custom/from-priority'`, from the priority 5 row
+- The selected row has `base_url` `https://example.test/v1/`, `endpoint` `/chat/completions`, `model` `qwen-plus`, `api_key` `sk-test`. The result has `url === 'https://example.test/v1'`, `api === 'chat'`, `apiKey === 'sk-test'`, `id === 'custom/qwen-plus'`. The result object has no `endpoint`
+- When `base_url` is empty, `error === 'The text model's base_url or model name is empty'`
+- Rows with `is_active = 0` or a non-empty `deleted_at` don't participate in selection
+- A temp directory with one valid skill and one skill whose `validate` returns `{ valid: false }`. The returned array contains only the valid directory. `log.warn` is called once
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-model-skills.test.js`
 
 Expected: FAIL
 
-- [ ] **Step 3: 实现两个模块**
+- [ ] **Step 3: Implement both modules**
 
-`listSkillDirectories` 只收集直接子目录中的 `SKILL.md`。`builtinDir` 本身若包含 `SKILL.md`，也作为一条。`validate` 抛错时当作不合法并 `warn`，不向外抛。
+`listSkillDirectories` only collects `SKILL.md` from direct subdirectories. If `builtinDir` itself contains a `SKILL.md`, it counts as one too. When `validate` throws, treat it as invalid and `warn` — don't rethrow.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-model-skills.test.js`
 
@@ -281,7 +281,7 @@ git add backend-node/src/mastra/model.mjs backend-node/src/mastra/skills.mjs bac
 git commit -m "feat: resolve the agent text model and skill folders"
 ```
 
-### Task 4: 读取项目与保存剧本
+### Task 4: Read Project & Save Script
 
 **Files:**
 - Create: `backend-node/src/mastra/tools.mjs`
@@ -291,36 +291,36 @@ git commit -m "feat: resolve the agent text model and skill folders"
 - Consumes: `resolveEpisode`、`seedTwoDramas`
 - Produces: `executeGetCurrentProject`、`executeSaveEpisodeScript`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-给种子集 A1 写入 12001 个 `字`。`executeGetCurrentProject(db, dramaA, episodeA1)`：
+Write 12001 characters into seed episode A1. `executeGetCurrentProject(db, dramaA, episodeA1)`:
 
-- `project.script` 长度为 12000，`project.scriptTruncated === true`
-- `project.episodes` 含 A1 和 A2 的 id、序号、标题
-- 角色只有 A 的 id 和 `name`，场景只有 A 的 `location`
-- 分镜摘要长度 ≤ 200
+- `project.script` is 12000 characters long, `project.scriptTruncated === true`
+- `project.episodes` contains A1 and A2's ids, numbers, and titles
+- Characters only include A's id and `name`; scenes only A's `location`
+- Storyboard summaries are ≤ 200 characters
 
-`executeGetCurrentProject(db, dramaA, null).ok === true`，`project.episodeSpecified === false`，`project.script` 为空，`project.episodes` 仍含 A1 和 A2。不猜测其中一集。`executeGetCurrentProject(db, dramaB, null)` 因为只有一集，`episodeSpecified === true`，并带上那一集的剧本。
+`executeGetCurrentProject(db, dramaA, null).ok === true`, `project.episodeSpecified === false`, `project.script` is empty, and `project.episodes` still contains A1 and A2. It doesn't guess one episode. `executeGetCurrentProject(db, dramaB, null)` has only one episode, so `episodeSpecified === true` and includes that episode's script.
 
-`executeSaveEpisodeScript(db, dramaA, null, { scriptContent: '不会写入' }).error === '请指定哪一集'`，两集剧本都不变。
+`executeSaveEpisodeScript(db, dramaA, null, { scriptContent: 'will not be written' }).error === 'Please specify which episode'`, and neither episode's script changes.
 
-`executeSaveEpisodeScript(db, dramaA, episodeA1, { scriptContent: '新剧本', dramaId: dramaB })` 之后：A1 的 `script_content === '新剧本'`，A2 的 `deleted_at` 为空，B 的剧本不变。传入的 `dramaId` 不产生写入。
+After `executeSaveEpisodeScript(db, dramaA, episodeA1, { scriptContent: 'new script', dramaId: dramaB })`: A1's `script_content === 'new script'`, A2's `deleted_at` is empty, and B's script is unchanged. The passed-in `dramaId` causes no writes.
 
-没有分集的新剧调用保存时，插入 `episode_number = 1`，`script_content` 为传入文本。
+When saving for a new drama with no episodes, insert `episode_number = 1` with `script_content` as the passed text.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-tools.test.js`
 
 Expected: FAIL
 
-- [ ] **Step 3: 实现这两个函数**
+- [ ] **Step 3: Implement both functions**
 
-保存只用一条 `UPDATE ... WHERE id = ? AND drama_id = ?`。没有集时 `INSERT` 第 1 集。不调用 `dramaService.saveEpisodes`。
+Saving uses a single `UPDATE ... WHERE id = ? AND drama_id = ?`. When there are no episodes, `INSERT` episode 1. Never call `dramaService.saveEpisodes`.
 
-`get_current_project` 在没传集、且该剧有多集时不调用会返回「请指定哪一集」的失败路径：列出分集，`episodeSpecified` 为 false，不带剧本和分镜明细。只有一集或调用方传了集时，`episodeSpecified` 为 true。`summary` 包含剧标题。剧本字段名用 `script`，截断标记用 `scriptTruncated`。分镜摘要取 `description`，没有则取 `image_prompt`，再截到 200 字。
+When `get_current_project` is called without an episode and the drama has multiple episodes, it doesn't take the failure path that returns "Please specify which episode": it lists the episodes, `episodeSpecified` is false, and no script or storyboard details are included. Only with a single episode or a caller-passed episode is `episodeSpecified` true. `summary` contains the drama title. The script field is named `script`, the truncation flag `scriptTruncated`. Storyboard summaries take `description`, falling back to `image_prompt`, truncated to 200 characters.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-tools.test.js`
 
@@ -333,46 +333,46 @@ git add backend-node/src/mastra/tools.mjs backend-node/test/agent-tools.test.js
 git commit -m "feat: let the agent read a drama and save one script"
 ```
 
-### Task 5: 更新角色、场景、分镜
+### Task 5: Update Characters, Scenes, Storyboards
 
 **Files:**
 - Modify: `backend-node/src/mastra/tools.mjs`
 - Modify: `backend-node/test/agent-tools.test.js`
-- Modify: `backend-node/test/helpers/agentTestDb.js`（补 `episode_characters`）
+- Modify: `backend-node/test/helpers/agentTestDb.js` (add `episode_characters`)
 
 **Interfaces:**
-- Consumes: `assertOwned`、`executeSaveEpisodeScript` 所在模块
+- Consumes: the modules containing `assertOwned` and `executeSaveEpisodeScript`
 - Produces: `executeUpdateCharacter`、`executeUpdateScene`、`executeUpdateStoryboard`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-种子在 `episode_characters` 里已有 `(episodeA1, characterA)`。
+The seed already has `(episodeA1, characterA)` in `episode_characters`.
 
-`executeUpdateCharacter(db, log, dramaA, episodeA1, { name: '新人' })` 之后：新行属于剧 A；`(episodeA1, characterA)` 仍在；新 id 也有一行关联。
+After `executeUpdateCharacter(db, log, dramaA, episodeA1, { name: 'Newcomer' })`: the new row belongs to drama A; `(episodeA1, characterA)` remains; the new id also has a link row.
 
-`executeUpdateCharacter` 更新 `characterA` 时只传 `name: '改名'`。该行 `name` 改变，`image_url` 保持原值。对 `characterB` 调用时 `ok === false`，B 的名字不变。
+When `executeUpdateCharacter` updates `characterA` passing only `name: 'Renamed'`, that row's `name` changes while `image_url` keeps its old value. Calling it on `characterB` gives `ok === false` and B's name is unchanged.
 
-`executeUpdateScene` 对 `sceneB` 返回失败。对本剧新建时写入 `location`，不写一个测试从未传入的 `image_url`。
+`executeUpdateScene` fails for `sceneB`. When creating for this drama it writes `location`, not an `image_url` the test never passed.
 
-`executeUpdateStoryboard` 把 `imagePrompt: '雨夜'` 写到 `storyboardA.image_prompt`，不修改 `video_prompt`。对 `storyboardB` 返回失败。
+`executeUpdateStoryboard` writes `imagePrompt: 'rainy night'` to `storyboardA.image_prompt` without touching `video_prompt`. It fails for `storyboardB`.
 
-多集且 `episodeId` 为 null 时，新建角色返回 `请指定哪一集`，`characters` 行数不变。
+With multiple episodes and `episodeId` null, creating a character returns `Please specify which episode` and the `characters` row count is unchanged.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-tools.test.js`
 
-Expected: FAIL，新用例失败，任务 4 的用例仍通过。
+Expected: FAIL — the new cases fail, Task 4's cases still pass.
 
-- [ ] **Step 3: 实现三个函数**
+- [ ] **Step 3: Implement the three functions**
 
-更新角色调用 `characterLibraryService.updateCharacter`，参数对象只含 `name`、`role`、`appearance`、`personality`、`description` 中有值的字段。新建使用与 `saveCharacters` 单条 INSERT 相同的列，然后 `INSERT OR IGNORE INTO episode_characters`。不调用 `saveCharacters`。
+Updating a character calls `characterLibraryService.updateCharacter`, with the parameter object containing only the set fields among `name`, `role`, `appearance`, `personality`, `description`. Creating uses the same columns as the single-row INSERT in `saveCharacters`, then `INSERT OR IGNORE INTO episode_characters`. Never call `saveCharacters`.
 
-更新场景调用 `sceneService.updateScene` 或 `createSceneForEpisode`，参数只有 `location`、`time`、`prompt`。
+Updating a scene calls `sceneService.updateScene` or `createSceneForEpisode`, with only `location`, `time`, `prompt` as parameters.
 
-更新分镜调用 `storyboardService.updateStoryboard`，只传 `dialogue`、`action`、`description` 和把 `imagePrompt` 映射为 `image_prompt`。
+Updating a storyboard calls `storyboardService.updateStoryboard`, passing only `dialogue`, `action`, `description`, and mapping `imagePrompt` to `image_prompt`.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-tools.test.js`
 
@@ -385,20 +385,20 @@ git add backend-node/src/mastra/tools.mjs backend-node/test/agent-tools.test.js 
 git commit -m "feat: let the agent edit characters, scenes, and shots"
 ```
 
-### Task 6: 生成任务、出图和任务查询
+### Task 6: Generation Tasks, Image Generation & Task Queries
 
 **Files:**
 - Modify: `backend-node/src/mastra/tools.mjs`
 - Modify: `backend-node/test/agent-tools.test.js`
 
 **Interfaces:**
-- Consumes: 任务 5 的执行函数
+- Consumes: Task 5's execute functions
 - Produces: `executeGenerateStory`、`executeGenerateCharacters`、`executeGenerateScenes`、`executeGenerateStoryboards`、`executeGenerateImage`、`executeGetTask`
 
-依赖对象的方法名：
+Dependency object method names:
 
 ```js
-deps.startStoryGeneration(db, log, { drama_id }) // 返回 taskId
+deps.startStoryGeneration(db, log, { drama_id }) // returns taskId
 deps.generateCharacters(db, cfg, log, { drama_id, episode_id })
 deps.extractBackgroundsForEpisode(db, cfg, log, episodeId, undefined, undefined, undefined)
 deps.generateStoryboard(db, log, episodeId, undefined, undefined, storyboardCount, undefined, undefined, false, false)
@@ -409,34 +409,34 @@ deps.updateStoryboard(db, log, id, { image_prompt })
 deps.createImage(db, log, { drama_id, storyboard_id, prompt })
 ```
 
-默认 `deps` 把这些名字接到 `storyGenerationService.startStoryGeneration`、`characterGenerationService.generateCharacters`、`backgroundExtractionService.extractBackgroundsForEpisode`、`episodeStoryboardService.generateStoryboard`、`characterLibraryService.generateCharacterFourViewImage`、`sceneService` 的两个出图函数、`storyboardService.updateStoryboard`、`imageService.create`。
+The default `deps` wires these names to `storyGenerationService.startStoryGeneration`, `characterGenerationService.generateCharacters`, `backgroundExtractionService.extractBackgroundsForEpisode`, `episodeStoryboardService.generateStoryboard`, `characterLibraryService.generateCharacterFourViewImage`, the two `sceneService` image functions, `storyboardService.updateStoryboard`, and `imageService.create`.
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-全部使用假 `deps`，每个方法记录参数并返回 `'task-new'` 或 `{ image_url: '/static/a.png', local_path: 'a.png' }` 或 `{ task_id: 'task-img' }`。
+All tests use fake `deps`, each method recording its parameters and returning `'task-new'`, `{ image_url: '/static/a.png', local_path: 'a.png' }`, or `{ task_id: 'task-img' }`.
 
-断言：
+Assertions:
 
-- `executeGenerateStory` 调用一次，参数 `drama_id` 是剧 A 的数字，即使 input 里写了剧 B
-- `executeGenerateStoryboards` 的第 9、10 个参数是 `false, false`，第 4、5 个参数是 `undefined`。未传 `storyboardCount` 时第 6 个也是 `undefined`
-- `executeGenerateImage` 的 character 调用里第 5、6 个参数是 `undefined`。返回 `{ ok: true, taskId` 不存在，`imageUrl: '/static/a.png' }`
-- scene 且 `view: 'four'` 调用四视图函数；默认调用单图函数
-- storyboard 且 `prompt: '雨夜'` 时，先 `updateStoryboard` 再 `createImage`。`createImage` 的对象没有 `provider`、`apiKey`
+- `executeGenerateStory` is called once, with `drama_id` as drama A's number, even when the input names drama B
+- `executeGenerateStoryboards`' 9th and 10th parameters are `false, false`, and the 4th and 5th are `undefined`. When `storyboardCount` is not passed, the 6th is also `undefined`
+- In `executeGenerateImage`'s character call, the 5th and 6th parameters are `undefined`. It returns `{ ok: true, no taskId, imageUrl: '/static/a.png' }`
+- For scene with `view: 'four'` it calls the four-view function; by default it calls the single-image function
+- For storyboard with `prompt: 'rainy night'`, `updateStoryboard` runs before `createImage`. The `createImage` object has no `provider` or `apiKey`
 - `executeGetTask(db, dramaA, { taskId: 'task-ep' }).ok === true`
 - `executeGetTask(db, dramaA, { taskId: 'task-b' }).ok === false`
-- 剧 A 不带集时 `executeGenerateScenes(...).error === '请指定哪一集'`，假依赖调用次数为 0
+- When drama A is called without an episode, `executeGenerateScenes(...).error === 'Please specify which episode'` and the fake dependency is called 0 times
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-tools.test.js`
 
 Expected: FAIL
 
-- [ ] **Step 3: 实现六个函数**
+- [ ] **Step 3: Implement the six functions**
 
-生成函数把服务返回值规范成 `{ ok: true, taskId, summary }`。服务抛错时返回 `{ ok: false, error: err.message }`，不追加堆栈。角色和场景出图等待现有函数返回，不自己轮询。`createImage` 的返回使用 `task_id` 作为 `taskId`。
+Generation functions normalize service return values to `{ ok: true, taskId, summary }`. When a service throws, return `{ ok: false, error: err.message }` without appending a stack trace. Character and scene image generation waits for the existing function to return — no self-polling. `createImage`'s return uses `task_id` as `taskId`.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-tools.test.js`
 
@@ -449,44 +449,44 @@ git add backend-node/src/mastra/tools.mjs backend-node/test/agent-tools.test.js
 git commit -m "feat: let the agent start generation and image tasks"
 ```
 
-### Task 7: 删除审批
+### Task 7: Delete Approval
 
 **Files:**
 - Modify: `backend-node/src/mastra/tools.mjs`
 - Modify: `backend-node/test/agent-tools.test.js`
 - Create: `backend-node/src/mastra/sse.mjs`
-- Test: `backend-node/test/agent-routes.test.js`（本任务只放 `guardDeleteApproval` 与 `toAgentSseEvent` 的用例）
+- Test: `backend-node/test/agent-routes.test.js` (this task only holds `guardDeleteApproval` and `toAgentSseEvent` cases)
 
 **Interfaces:**
 - Consumes: `assertOwned`
 - Produces: `executeDeleteItem`、`deleteItemSpec`、`guardDeleteApproval(db, dramaId, args)`、`toAgentSseEvent`
 
-`guardDeleteApproval` 返回 `{ action: 'decline', error }` 或 `{ action: 'ask', type, id, label }`。
+`guardDeleteApproval` returns `{ action: 'decline', error }` or `{ action: 'ask', type, id, label }`.
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
 - `deleteItemSpec.requireApproval === true`
-- `guardDeleteApproval(db, dramaA, { type: 'character', id: characterB })` 的 `action === 'decline'`
-- 同一调用后 `characterB` 的 `deleted_at` 仍为空
-- `guardDeleteApproval(db, dramaA, { type: 'character', id: characterA }).action === 'ask'`，`label` 为角色 A 的名字
-- `executeDeleteItem(db, log, dramaA, { type: 'character', id: characterB }).ok === false`，行仍在
-- `executeDeleteItem` 删除 `characterA` 后，该行 `deleted_at` 非空
-- `toAgentSseEvent({ type: 'text-delta', textDelta: '你' })` 得到 `{ type: 'text-delta', text: '你' }`
+- `guardDeleteApproval(db, dramaA, { type: 'character', id: characterB })` has `action === 'decline'`
+- After that same call, `characterB`'s `deleted_at` is still empty
+- `guardDeleteApproval(db, dramaA, { type: 'character', id: characterA }).action === 'ask'`, with `label` as character A's name
+- `executeDeleteItem(db, log, dramaA, { type: 'character', id: characterB }).ok === false`, and the row remains
+- After `executeDeleteItem` deletes `characterA`, that row's `deleted_at` is non-empty
+- `toAgentSseEvent({ type: 'text-delta', textDelta: '你' })` yields `{ type: 'text-delta', text: '你' }`
 - `toAgentSseEvent({ type: 'unknown' }) === null`
 
-`textDelta` 和 `payload.text` 都要能映射到 `text`。工具结果块里的 `result.summary` 映射到事件的 `summary`。
+Both `textDelta` and `payload.text` must map to `text`. The `result.summary` in a tool result chunk maps to the event's `summary`.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-tools.test.js test/agent-routes.test.js`
 
 Expected: FAIL
 
-- [ ] **Step 3: 实现删除和 SSE 映射**
+- [ ] **Step 3: Implement deletion and SSE mapping**
 
-`executeDeleteItem` 先 `assertOwned`，再调用 `characterLibraryService.deleteCharacter`、`sceneService.deleteScene` 或 `storyboardService.deleteStoryboard`。`createTool` 使用 `deleteItemSpec.requireApproval`。本任务可以先导出 spec，在任务 8 再包进 Agent。
+`executeDeleteItem` runs `assertOwned` first, then calls `characterLibraryService.deleteCharacter`, `sceneService.deleteScene`, or `storyboardService.deleteStoryboard`. `createTool` uses `deleteItemSpec.requireApproval`. This task may export the spec first and wrap it into the Agent in Task 8.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-tools.test.js test/agent-routes.test.js`
 
@@ -499,7 +499,7 @@ git add backend-node/src/mastra/tools.mjs backend-node/src/mastra/sse.mjs backen
 git commit -m "feat: require approval before the agent deletes"
 ```
 
-### Task 8: 启动 Agent 并提供接口
+### Task 8: Start the Agent & Expose the APIs
 
 **Files:**
 - Create: `backend-node/src/mastra/index.mjs`
@@ -515,44 +515,44 @@ git commit -m "feat: require approval before the agent deletes"
 - Modify: `backend-node/test/agent-routes.test.js`
 
 **Interfaces:**
-- Consumes: 任务 2 至 7 的全部导出
+- Consumes: all exports from Tasks 2–7
 - Produces: `initAgent`、`isAgentReady`、`streamChat`、`resumeApproval`、`getHistory`、`createAgentHandlers`、`serviceUnavailable`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-用假 `runtime` 调用 `createAgentHandlers`，mock 的 `res` 记录 `status` 和 `json`：
+Call `createAgentHandlers` with a fake `runtime`; the mocked `res` records `status` and `json`:
 
-- `ready: false` 时 chat 返回 503，message 为 `助手未就绪`
-- 剧不存在时 400，message 为 `项目不存在`
-- `resolveTextModel` 会失败的库上，ready 为 true 时 400，message 为 `请先在 AI 配置里添加文本模型`
-- `resumeApproval` 的假实现未被调用，当 `runId` 不是 `drama-1` 开头的这次请求所属线程。请求 `dramaId: 1`、`runId: 'other-run'` 返回 404
-- `getHistory` 的假实现返回的 `pendingApprovals` 原样放进 `response.success` 的 data
+- When `ready: false`, chat returns 503 with message `Assistant not ready`
+- When the drama doesn't exist, 400 with message `Project not found`
+- On a DB where `resolveTextModel` fails, with ready true, 400 with message `Please add a text model in AI Config first`
+- The fake `resumeApproval` is not called when `runId` doesn't start with `drama-1` for this request's thread. A request with `dramaId: 1`, `runId: 'other-run'` returns 404
+- The fake `getHistory`'s `pendingApprovals` are placed unchanged into `response.success`'s data
 
-内置 skill 文件包含前言 `name: short-drama`，正文包含 12 个工具名，并包含句子：`没有出视频、导入导出、道具、新建或删除整部剧的工具`。
+The built-in skill file contains the frontmatter `name: short-drama`, the body lists all 12 tool names, and includes the sentence: `There are no tools for video generation, import/export, props, or creating/deleting whole dramas`.
 
-`copy-backend.js` 的 `dirsToCopy` 包含 `'skills'`。
+`copy-backend.js`'s `dirsToCopy` includes `'skills'`.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
 Run: `node --test test/agent-routes.test.js`
 
 Expected: FAIL
 
-- [ ] **Step 3: 安装依赖并实现启动与路由**
+- [ ] **Step 3: Install dependencies and implement startup and routes**
 
-在 `backend-node` 安装 `@mastra/core`、`@mastra/memory`、`@mastra/libsql`、`zod`。把安装得到的版本原样写入 `desktop/package.json` 的 `dependencies`。若 `desktop/node_modules` 里出现 `@libsql` 的 `.node` 文件，把该包路径加入 `asarUnpack`，与 `better-sqlite3` 并列。
+Install `@mastra/core`, `@mastra/memory`, `@mastra/libsql`, and `zod` in `backend-node`. Write the installed versions unchanged into `desktop/package.json`'s `dependencies`. If a `@libsql` `.node` file appears in `desktop/node_modules`, add that package path to `asarUnpack`, alongside `better-sqlite3`.
 
-`initAgent` 创建 `data/skills` 和 `data`。Memory 的文件 URL 指向 `path.join(process.cwd(), 'data', 'agent.db')`。Agent 的 `skills` 使用 `listSkillDirectories`，`builtinDir` 由 `import.meta.url` 解析到 `../../skills/short-drama`。返回列表里不加入 `openclaw-skill`。`model` 函数每次调用 `resolveTextModel(db)`。
+`initAgent` creates `data/skills` and `data`. The Memory file URL points to `path.join(process.cwd(), 'data', 'agent.db')`. The Agent's `skills` use `listSkillDirectories`, with `builtinDir` resolved from `import.meta.url` to `../../skills/short-drama`. The returned list doesn't include `openclaw-skill`. The `model` function calls `resolveTextModel(db)` on every call.
 
-`initAgent` 抛错时捕获、记日志、`isAgentReady()` 为 false。
+When `initAgent` throws, catch it, log it, and `isAgentReady()` is false.
 
-`streamChat` 在写 SSE 前不做 HTTP 状态；路由负责 400 和 503。流里的审批块先经过 `guardDeleteApproval`：`decline` 时调用 Mastra 的 `declineToolCall` 并 `writeEvent` 一条失败的 `tool-result`；`ask` 时 `writeEvent` 规格中的 `tool-call-approval`。结束时写 `{ type: 'done' }`。
+`streamChat` doesn't set HTTP status before writing SSE; the route handles 400 and 503. Approval chunks in the stream first pass through `guardDeleteApproval`: on `decline`, call Mastra's `declineToolCall` and `writeEvent` a failed `tool-result`; on `ask`, `writeEvent` the spec's `tool-call-approval`. At the end, write `{ type: 'done' }`.
 
-`resumeApproval` 只接受 `runId` 能由 `getHistory` 或 Mastra 的 suspended run 证明属于 `dramaThreadId(dramaId)` 的情况，否则路由 404。允许走 `approveToolCall`，拒绝走 `declineToolCall`。
+`resumeApproval` only accepts a `runId` that `getHistory` or a Mastra suspended run proves belongs to `dramaThreadId(dramaId)`; otherwise the route returns 404. Approving uses `approveToolCall`, declining uses `declineToolCall`.
 
-`server.js` 改为异步启动：`const { app, config, db } = createApp()`，`await initAgent({ db, log: logger })`，再 `listen`。`desktop/main.js` 的 `startBackend` 在 `createServer` 之前同样 `await initAgent`。初始化失败不 `process.exit`。
+Change `server.js` to start asynchronously: `const { app, config, db } = createApp()`, `await initAgent({ db, log: logger })`, then `listen`. `desktop/main.js`'s `startBackend` likewise does `await initAgent` before `createServer`. Initialization failure doesn't `process.exit`.
 
-`setupRouter` 在返回前注册：
+`setupRouter` registers before returning:
 
 ```js
 r.post('/agent/chat', handlers.chat)
@@ -561,11 +561,11 @@ r.post('/agent/decline', handlers.decline)
 r.get('/agent/history', handlers.history)
 ```
 
-`serviceUnavailable` 使用 `error(res, 503, 'SERVICE_UNAVAILABLE', message)`。
+`serviceUnavailable` uses `error(res, 503, 'SERVICE_UNAVAILABLE', message)`.
 
-12 个执行函数包成 `createTool`。除 `delete_item` 外 `requireApproval` 不设置。工具的 `inputSchema` 不包含 `dramaId` 和 `episodeId`。
+Wrap the 12 execute functions with `createTool`. Don't set `requireApproval` except on `delete_item`. Tool `inputSchema`s don't include `dramaId` or `episodeId`.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agent-context.test.js test/agent-model-skills.test.js test/agent-tools.test.js test/agent-routes.test.js`
 
@@ -573,14 +573,14 @@ Expected: PASS
 
 - [ ] **Step 5: Commit**
 
-只加入本任务的文件和两个 lockfile。不要加入工作区里与助手无关的改动。
+Only add this task's files and the two lockfiles. Don't add unrelated workspace changes.
 
 ```bash
 git add backend-node/src/mastra/index.mjs backend-node/src/routes/agent.js backend-node/src/routes/index.js backend-node/src/response.js backend-node/src/server.js backend-node/skills/short-drama/SKILL.md backend-node/package.json backend-node/package-lock.json backend-node/test/agent-routes.test.js desktop/main.js desktop/scripts/copy-backend.js desktop/package.json desktop/package-lock.json
 git commit -m "feat: stream the drama agent from the existing API"
 ```
 
-### Task 9: 助手抽屉
+### Task 9: Assistant Drawer
 
 **Files:**
 - Create: `frontweb/src/stores/agentContext.js`
@@ -594,42 +594,42 @@ git commit -m "feat: stream the drama agent from the existing API"
 - Test: `frontweb/test/agentStream.test.js`
 
 **Interfaces:**
-- Consumes: 任务 8 的四条接口和 SSE 事件
+- Consumes: Task 8's four endpoints and SSE events
 - Produces: `parseSseBlock`、`useAgentContextStore`、`AgentDrawer`
 
-- [ ] **Step 1: 写失败测试**
+- [ ] **Step 1: Write failing tests**
 
-`parseSseBlock('data: {"type":"text-delta","text":"你"}')` 返回该对象。空行返回 null。`data: {` 这种坏 JSON 返回 null，不抛错。六种 `type`（含 `done` 和 `error`）都原样返回。
+`parseSseBlock('data: {"type":"text-delta","text":"你"}')` returns that object. Empty lines return null. Malformed JSON like `data: {` returns null without throwing. All six `type` values (including `done` and `error`) are returned unchanged.
 
-- [ ] **Step 2: 运行测试确认失败**
+- [ ] **Step 2: Run the tests to confirm failure**
 
-Run: `node --test test/agentStream.test.js`（工作目录 `frontweb`）
+Run: `node --test test/agentStream.test.js` (working directory `frontweb`)
 
 Expected: FAIL
 
-- [ ] **Step 3: 实现抽屉和页面接线**
+- [ ] **Step 3: Implement the drawer and page wiring**
 
-`useAgentContextStore` 的 id 是 `agentContext`，state 只有 `episodeId`，actions 是 `setEpisodeId` 和 `clear`。
+`useAgentContextStore` has id `agentContext`, state with only `episodeId`, and actions `setEpisodeId` and `clear`.
 
-`FilmCreate.vue` 监听 `useFilmStore().currentEpisode` 的 id，写入 `setEpisodeId`；`onBeforeUnmount` 调用 `clear`。`DramaCanvas.vue` 对 `filterEpisodeId` 做同样的事。`DramaDetail.vue` 进入时不自动写入。剧集页的抽屉额外显示「当前集」下拉，选项来自现有剧集详情接口里的 `episodes`（id、序号、标题）。用户选定后 `setEpisodeId`，未选则为 null。制作页和画布页不显示这个下拉。
+`FilmCreate.vue` watches `useFilmStore().currentEpisode`'s id and writes it via `setEpisodeId`; `onBeforeUnmount` calls `clear`. `DramaCanvas.vue` does the same for `filterEpisodeId`. `DramaDetail.vue` doesn't auto-write on entry. The drama page's drawer additionally shows a "Current Episode" dropdown, with options from the existing drama detail endpoint's `episodes` (id, number, title). Selecting one calls `setEpisodeId`; unselected means null. The production and canvas pages don't show this dropdown.
 
-`App.vue` 挂载 `AgentDrawer`。路由名是 `drama-detail`、`film`、`film-canvas` 时显示右下角按钮「助手」，否则不显示。抽屉宽 400px。
+`App.vue` mounts `AgentDrawer`. The bottom-right "Assistant" button shows only for routes named `drama-detail`, `film`, `film-canvas`. The drawer is 400px wide.
 
-`api/agent.js` 导出 `chat`（POST，`responseType: 'stream'` 或 fetch 读 body）、`approve`、`decline`、`history`。路径是 `/agent/chat`、`/agent/approve`、`/agent/decline`、`/agent/history`，走现有 `request` 的 `/api/v1` 前缀。聊天的流若 `axios` 不便读取，这条用 `fetch`，其他三条用 `request`。
+`api/agent.js` exports `chat` (POST, `responseType: 'stream'` or fetch reading the body), `approve`, `decline`, `history`. Paths are `/agent/chat`, `/agent/approve`, `/agent/decline`, `/agent/history`, under the existing `request` `/api/v1` prefix. If the chat stream is awkward to read with `axios`, use `fetch` for that one and `request` for the other three.
 
-抽屉打开时请求 history，渲染 `messages` 和 `pendingApprovals`。审批卡片显示 `label`、按钮「允许」和「拒绝」。`tool-result.ok === true` 且工具不是 `get_current_project`、`get_task` 时，`window.dispatchEvent(new CustomEvent('lmd-agent-changed', { detail: { dramaId } }))`。
+When the drawer opens, it requests history and renders `messages` and `pendingApprovals`. Approval cards show `label` with "Allow" and "Reject" buttons. When `tool-result.ok === true` and the tool isn't `get_current_project` or `get_task`, dispatch `window.dispatchEvent(new CustomEvent('lmd-agent-changed', { detail: { dramaId } }))`.
 
-三个页面监听该事件，且 `detail.dramaId` 等于当前剧时：`DramaDetail` 调用 `loadDrama`、`loadCharList`、`loadSceneList`；`FilmCreate` 调用 `loadDrama`；`DramaCanvas` 调用 `loadDrama(true)`。
+The three pages listen for that event, and when `detail.dramaId` equals the current drama: `DramaDetail` calls `loadDrama`, `loadCharList`, `loadSceneList`; `FilmCreate` calls `loadDrama`; `DramaCanvas` calls `loadDrama(true)`.
 
-`tool-result` 或后续任务对象里的 `taskId` 用 `taskAPI.get` 每 3 秒查询，直到 `completed` 或 `failed`，把状态写回同一条工具行。组件卸载时停止计时器。`imageUrl` 或 `localPath` 用现有静态地址方式显示缩略图。
+A `taskId` in a `tool-result` or later task object is polled with `taskAPI.get` every 3 seconds until `completed` or `failed`, writing the status back into the same tool row. The timer stops when the component unmounts. `imageUrl` or `localPath` shows a thumbnail via the existing static-address approach.
 
-- [ ] **Step 4: 运行测试确认通过**
+- [ ] **Step 4: Run the tests to confirm they pass**
 
 Run: `node --test test/agentStream.test.js`
 
 Expected: PASS
 
-再在 `backend-node` 运行任务 8 的四条测试，Expected: PASS。
+Then run Task 8's four tests in `backend-node`; Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
@@ -638,22 +638,22 @@ git add frontweb/src/stores/agentContext.js frontweb/src/utils/agentStream.js fr
 git commit -m "feat: add the drama assistant drawer"
 ```
 
-### Task 10: 桌面手测记录
+### Task 10: Desktop Manual Test Record
 
 **Files:**
-- 无新代码。这一项只在任务 1 和任务 9 都完成后执行。
+- No new code. This item only runs after Tasks 1 and 9 are both done.
 
 **Interfaces:**
-- Consumes: 可启动的 Electron 应用和抽屉
+- Consumes: a launchable Electron app and drawer
 
-- [ ] **Step 1: 启动桌面端**
+- [ ] **Step 1: Start the desktop app**
 
-在 `desktop/` 执行 `npm start`。窗口打开，项目列表能看见原有项目。
+Run `npm start` in `desktop/`. The window opens and the project list shows existing projects.
 
-- [ ] **Step 2: 走三条对话**
+- [ ] **Step 2: Run three conversations**
 
-打开一部剧。点「助手」，发送「看看这个项目」，回复里出现剧标题。再让它删除一个测试角色：卡片停住；点「拒绝」，角色还在；再次删除并点「允许」，角色消失，当前页列表刷新。
+Open a drama. Click "Assistant", send "take a look at this project", and the reply includes the drama title. Then have it delete a test character: the card pauses; click "Reject" and the character remains; delete again and click "Allow" — the character disappears and the current page list refreshes.
 
-- [ ] **Step 3: 确认失败不影响原功能**
+- [ ] **Step 3: Confirm failures don't affect existing features**
 
-若本机没有文本模型，发送消息时看到 `请先在 AI 配置里添加文本模型`，项目页仍可打开。不把这次手测写成自动化测试，也不要为了手测去调用真实出图接口，除非操作者自己要点一次。
+If the machine has no text model, sending a message shows `Please add a text model in AI Config first`, and the project page still opens. Don't turn this manual test into an automated test, and don't call a real image generation endpoint for it unless the operator chooses to.

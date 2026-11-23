@@ -1,27 +1,27 @@
 {
   "name": "local-mini-drama",
   "version": "1.1.0",
-  "description": "LocalMiniDrama 本地短剧助手 - AI短剧生成工具，从剧本到成片的全流程",
+  "description": "LocalMiniDrama - AI short drama generation tool, full pipeline from script to finished film",
   "author": "xuanyustudio",
   "homepage": "https://github.com/xuanyustudio/LocalMiniDrama",
-  "trigger": "生成短剧|创建短剧|制作短剧|短剧创作|生成分镜|生成视频|生成图片|生成角色|生成场景|生成道具|导出工程|导入工程|导入小说|合成视频|短剧项目|短剧助手|帮我写剧本|写一个短剧|我要拍短剧|生成本集|继续制作|查看项目|查看剧本|查看分镜|角色库|场景库|道具库|AI配置|配置密钥|配置API",
+  "trigger": "generate a short drama|create a short drama|make a short drama|short drama creation|generate storyboards|generate video|generate image|generate character|generate scene|generate prop|export project|import project|import novel|assemble video|short drama project|short drama assistant|help me write a script|write a short drama|I want to shoot a short drama|generate this episode|continue production|view projects|view script|view storyboard|character library|scene library|prop library|AI config|configure API key|configure API",
   "requiredTools": ["http", "memory"],
   "config": {
     "base_url": {
       "type": "string",
-      "description": "LocalMiniDrama 后端地址",
+      "description": "LocalMiniDrama backend address",
       "default": "http://localhost:5679"
     },
     "default_aspect_ratio": {
       "type": "string",
-      "description": "默认画面比例",
+      "description": "Default aspect ratio",
       "default": "16:9"
     },
     "default_video_duration": {
       "type": "number",
-      "description": "默认单个视频片段时长（秒）",
+      "description": "Default duration of a single video clip (seconds)",
       "default": 5
     }
   },
-  "keywords": ["短剧", "AI视频", "剧本生成", "分镜", "AI短剧", "localminidrama"]
+  "keywords": ["short drama", "AI video", "script generation", "storyboard", "AI short drama", "localminidrama"]
 }

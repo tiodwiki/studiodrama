@@ -3,7 +3,7 @@
        "service_type": "video",
        "provider": "xy",
        "api_protocol": "volcengine_omni",
-       "name": "OpenLux Seedance 2.0 视频（海外可注册）",
+       "name": "OpenLux Seedance 2.0 Video (open to overseas sign-up)",
        "base_url": "https://api.openlux.ai/api/v3",
        "api_key": "sk-1234",
        "model": [
