@@ -4,44 +4,44 @@
       <div class="header-left">
         <el-button text @click="$router.back()">
           <el-icon><ArrowLeft /></el-icon>
-          返回
+          Back
         </el-button>
-        <h2 class="page-title">自由创作</h2>
+        <h2 class="page-title">Free Create</h2>
       </div>
-      <p class="page-desc">不绑定剧集，直接输入文字生成图片或视频</p>
+      <p class="page-desc">Not tied to a drama — just type text to generate images or videos</p>
     </div>
 
     <div class="create-layout">
-      <!-- 左侧：输入面板 -->
+      <!-- Left: input panel -->
       <div class="input-panel">
         <el-tabs v-model="mode" class="mode-tabs">
-          <el-tab-pane label="🎨 生成图片" name="image" />
-          <el-tab-pane label="🎬 生成视频" name="video" />
+          <el-tab-pane label="🎨 Generate image" name="image" />
+          <el-tab-pane label="🎬 Generate video" name="video" />
         </el-tabs>
 
         <div class="form-section">
-          <div class="form-label">提示词 <span class="required">*</span></div>
+          <div class="form-label">Prompt <span class="required">*</span></div>
           <el-input
             v-model="prompt"
             type="textarea"
             :rows="5"
-            placeholder="描述你想要生成的画面内容..."
+            placeholder="Describe the scene you want to generate..."
             class="prompt-input"
           />
         </div>
 
         <div v-if="mode === 'video'" class="form-section">
-          <div class="form-label">参考图（可选）</div>
+          <div class="form-label">Reference image (optional)</div>
           <div class="ref-image-zone" @click="triggerRefImageUpload" @dragover.prevent @drop.prevent="onRefImageDrop">
             <template v-if="refImageDataUrl">
               <img :src="refImageDataUrl" class="ref-preview" />
               <div class="ref-actions">
-                <el-button size="small" type="danger" plain @click.stop="clearRefImage">移除</el-button>
+                <el-button size="small" type="danger" plain @click.stop="clearRefImage">Remove</el-button>
               </div>
             </template>
             <template v-else>
               <el-icon class="upload-icon"><Picture /></el-icon>
-              <div class="upload-tip">点击或拖拽上传参考图</div>
+              <div class="upload-tip">Click or drag to upload a reference image</div>
             </template>
           </div>
           <input ref="refImageInput" type="file" accept="image/*" style="display:none" @change="onRefImageChange" />
@@ -49,11 +49,11 @@
 
         <div class="form-section form-row">
           <div class="form-item">
-            <div class="form-label">风格</div>
-            <el-input v-model="style" placeholder="例如: cinematic, anime..." />
+            <div class="form-label">Style</div>
+            <el-input v-model="style" placeholder="e.g. cinematic, anime..." />
           </div>
           <div v-if="mode === 'image'" class="form-item">
-            <div class="form-label">比例</div>
+            <div class="form-label">Aspect ratio</div>
             <el-select v-model="aspectRatio">
               <el-option label="16:9" value="16:9" />
               <el-option label="9:16" value="9:16" />
@@ -62,12 +62,12 @@
             </el-select>
           </div>
           <div v-if="mode === 'video'" class="form-item">
-            <div class="form-label">时长</div>
+            <div class="form-label">Duration</div>
             <el-select v-model="duration">
-              <el-option label="3秒" :value="3" />
-              <el-option label="5秒" :value="5" />
-              <el-option label="8秒" :value="8" />
-              <el-option label="10秒" :value="10" />
+              <el-option label="3s" :value="3" />
+              <el-option label="5s" :value="5" />
+              <el-option label="8s" :value="8" />
+              <el-option label="10s" :value="10" />
             </el-select>
           </div>
         </div>
@@ -80,25 +80,25 @@
           class="generate-btn"
           @click="generate"
         >
-          {{ generating ? '生成中...' : (mode === 'image' ? '生成图片' : '生成视频') }}
+          {{ generating ? 'Generating...' : (mode === 'image' ? 'Generate image' : 'Generate video') }}
         </el-button>
       </div>
 
-      <!-- 右侧：结果展示 -->
+      <!-- Right: results -->
       <div class="result-panel">
         <div class="result-header">
-          <span class="result-title">生成结果</span>
-          <el-button v-if="results.length > 0" size="small" plain @click="clearResults">清空</el-button>
+          <span class="result-title">Results</span>
+          <el-button v-if="results.length > 0" size="small" plain @click="clearResults">Clear</el-button>
         </div>
 
         <div v-if="results.length === 0 && !generating" class="empty-result">
           <el-icon class="empty-icon"><MagicStick /></el-icon>
-          <p>生成的内容将显示在这里</p>
+          <p>Generated content will appear here</p>
         </div>
 
         <div v-if="generating" class="generating-tip">
           <el-icon class="is-loading"><Loading /></el-icon>
-          <span>正在生成，请稍候...</span>
+          <span>Generating, please wait...</span>
         </div>
 
         <div class="result-grid">
@@ -119,17 +119,17 @@
               />
               <div v-else-if="item.status === 'pending' || item.status === 'processing'" class="media-loading">
                 <el-icon class="is-loading"><Loading /></el-icon>
-                <span>{{ item.status === 'processing' ? '生成中...' : '排队中...' }}</span>
+                <span>{{ item.status === 'processing' ? 'Generating...' : 'Queued...' }}</span>
               </div>
               <div v-else-if="item.status === 'failed'" class="media-error">
                 <el-icon><CircleClose /></el-icon>
-                <span>{{ item.error || '生成失败' }}</span>
+                <span>{{ item.error || 'Generation failed' }}</span>
               </div>
             </div>
             <div class="result-meta">
               <span class="result-prompt">{{ item.prompt }}</span>
               <div class="result-actions">
-                <el-button v-if="item.url" size="small" plain @click="downloadItem(item)">下载</el-button>
+                <el-button v-if="item.url" size="small" plain @click="downloadItem(item)">Download</el-button>
               </div>
             </div>
           </div>
@@ -137,7 +137,7 @@
       </div>
     </div>
 
-    <!-- 图片预览 -->
+    <!-- Image preview -->
     <div v-if="previewUrl" class="image-preview-overlay" @click="previewUrl = null">
       <img :src="previewUrl" class="preview-img" @click.stop />
     </div>
@@ -164,7 +164,7 @@ const previewUrl = ref(null)
 const refImageDataUrl = ref(null)
 const refImageLocalPath = ref(null)
 const refImageInput = ref(null)
-/** 与后端视频异步超时一致（分钟 → 毫秒） */
+/** Matches the backend video async timeout (minutes → ms) */
 const videoPollMaxMs = ref(30 * 60 * 1000)
 
 onMounted(async () => {
@@ -261,12 +261,12 @@ async function generate() {
         await pollVideoTask(res.task_id, newItem)
       } else {
         newItem.status = 'failed'
-        newItem.error = '提交失败'
+        newItem.error = 'Submission failed'
       }
     }
   } catch (e) {
     newItem.status = 'failed'
-    newItem.error = e.message || '生成失败'
+    newItem.error = e.message || 'Generation failed'
     ElMessage.error(newItem.error)
   } finally {
     generating.value = false
@@ -288,13 +288,13 @@ async function pollImageTask(taskId, item, maxMs = 180000) {
       }
       if (res.status === 'failed') {
         item.status = 'failed'
-        item.error = res.error || '生成失败'
+        item.error = res.error || 'Generation failed'
         return
       }
     } catch (_) {}
   }
   item.status = 'failed'
-  item.error = '超时'
+  item.error = 'Timed out'
 }
 
 async function pollVideoTask(taskId, item) {
@@ -317,13 +317,13 @@ async function pollVideoTask(taskId, item) {
       }
       if (res?.status === 'failed') {
         item.status = 'failed'
-        item.error = res.error || '生成失败'
+        item.error = res.error || 'Generation failed'
         return
       }
     } catch (_) {}
   }
   item.status = 'failed'
-  item.error = '超时'
+  item.error = 'Timed out'
 }
 </script>
 

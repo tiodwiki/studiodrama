@@ -1,9 +1,9 @@
 <template>
   <div class="canvas-episode-node">
     <Handle type="target" :position="Position.Left" />
-    <span class="badge">第 {{ data.episode?.episode_number ?? '?' }} 集</span>
-    <span class="title">{{ data.episode?.title || '未命名集' }}</span>
-    <span class="count">{{ (data.episode?.storyboards || []).length }} 镜</span>
+    <span class="badge">Ep. {{ data.episode?.episode_number ?? '?' }}</span>
+    <span class="title">{{ data.episode?.title || 'Unnamed episode' }}</span>
+    <span class="count">{{ (data.episode?.storyboards || []).length }} shots</span>
   </div>
 </template>
 

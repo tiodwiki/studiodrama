@@ -3,15 +3,15 @@
     <el-alert type="info" :closable="false" class="sd2-intro" show-icon>
       <template #title>
         <span>
-          对接 BytePlus ModelArk / 火山方舟<strong>私有资产库</strong>（Seedance 2.0 等使用的 <code>Asset://</code> 素材）。
-          配置完成后请点击下方<strong>「保存到 AI 配置」</strong>，创作页「SD2认证」将优先使用「即梦2角色认证」；若未配置则使用此处保存的官方资产库配置。
-          官方流程：<a href="https://docs.byteplus.com/en/docs/ModelArk/2318270" target="_blank" rel="noopener">CreateAssetGroup</a>
+          Connects to the BytePlus ModelArk / Volcano Ark <strong>private asset library</strong> (the <code>Asset://</code> assets used by Seedance 2.0 and others).
+          After configuring, click <strong>"Save to AI Config"</strong> below; the create page's "SD2 verification" will prefer "Jimeng 2 character verification", and fall back to the official asset library config saved here when that is not configured.
+          Official flow:<a href="https://docs.byteplus.com/en/docs/ModelArk/2318270" target="_blank" rel="noopener">CreateAssetGroup</a>
           → CreateAsset → List / Get / Update / Delete。
-          带 <code>?Action=</code> 的接口为<strong>控制面 OpenAPI</strong>，须使用控制台
-          <a href="https://console.volcengine.com/iam/keymanage" target="_blank" rel="noopener">访问密钥（AK/SK）</a>签名，不能用推理用的 ARK API Key 当 Bearer，否则会报 Invalid Authorization（见
-          <a href="https://docs.byteplus.com/en/docs/ModelArk/1298459" target="_blank" rel="noopener">认证说明</a>）。
-          若已能调通接口但返回 <strong>403</strong> 且含 <code>not authorized</code> / <code>ark:CreateAssetGroup</code>，说明 AK 对应 IAM 用户<strong>缺策略</strong>：在控制台为该用户绑定含 ModelArk 私有资产/资产组管理的权限（参见
-          <a href="https://docs.byteplus.com/en/docs/ModelArk/1263493" target="_blank" rel="noopener">IAM 访问控制</a>），勿仅用「能推理」的极简权限。
+          Endpoints with <code>?Action=</code> are <strong>control-plane OpenAPIs</strong> and must be signed with the console's
+          <a href="https://console.volcengine.com/iam/keymanage" target="_blank" rel="noopener">access keys (AK/SK)</a>signature; the inference ARK API Key cannot be used as a Bearer token, or it will return Invalid Authorization (see
+          <a href="https://docs.byteplus.com/en/docs/ModelArk/1298459" target="_blank" rel="noopener">Authentication guide</a>）。
+          If the API responds but returns <strong>403</strong> containing <code>not authorized</code> / <code>ark:CreateAssetGroup</code>, the AK's IAM user is <strong>missing a policy</strong>: in the console, attach a policy with ModelArk private asset/asset-group management permissions to that user (see
+          <a href="https://docs.byteplus.com/en/docs/ModelArk/1263493" target="_blank" rel="noopener">IAM access control</a>); do not rely only on a minimal "can run inference" permission.
         </span>
       </template>
     </el-alert>
@@ -20,63 +20,63 @@
       <el-form-item label="Base URL">
         <el-input
           v-model="baseUrl"
-          placeholder="须含 /api/v3，如 https://ark.ap-southeast-1.byteplusapi.com/api/v3（仅域名时后端会尝试自动补全）"
+          placeholder="Must include /api/v3, e.g. https://ark.ap-southeast-1.byteplusapi.com/api/v3 (if only a domain is given, the backend tries to complete it automatically)"
           clearable
         />
-        <p class="field-hint">OpenAPI 与推理共用前缀一般为 <code>/api/v3</code>；若只填域名可能导致路由不对、工程名不生效。</p>
+        <p class="field-hint">OpenAPI and inference usually share the <code>/api/v3</code> prefix; entering only a domain may route incorrectly and the project name may not take effect.</p>
       </el-form-item>
-      <el-form-item label="鉴权方式">
+      <el-form-item label="Auth method">
         <el-radio-group v-model="authMode">
-          <el-radio-button value="volc_sign">AK/SK 签名（官方 OpenAPI）</el-radio-button>
-          <el-radio-button value="bearer">Bearer 推理 Key</el-radio-button>
+          <el-radio-button value="volc_sign">AK/SK signature (official OpenAPI)</el-radio-button>
+          <el-radio-button value="bearer">Bearer inference key</el-radio-button>
         </el-radio-group>
-        <p class="field-hint">选「官方 OpenAPI」路径时，请用本项并填写 AK/SK；选「Bearer」仅适合 <code>/asset/…</code> 等中转。</p>
+        <p class="field-hint">When using the "official OpenAPI" path, use this option and fill in the AK/SK; "Bearer" only fits relays such as <code>/asset/…</code>.</p>
       </el-form-item>
       <el-form-item v-if="authMode === 'bearer'" label="API Key">
-        <el-input v-model="apiKey" type="password" show-password placeholder="推理用 ARK / 中转 API Key" clearable />
+        <el-input v-model="apiKey" type="password" show-password placeholder="Inference ARK / relay API Key" clearable />
       </el-form-item>
       <template v-else>
         <el-form-item label="Access Key ID">
-          <el-input v-model="accessKeyId" placeholder="控制台 IAM Access Key ID" clearable />
+          <el-input v-model="accessKeyId" placeholder="Console IAM Access Key ID" clearable />
         </el-form-item>
         <el-form-item label="Secret Key">
           <el-input v-model="secretAccessKey" type="password" show-password placeholder="Secret Access Key" clearable />
         </el-form-item>
         <el-form-item label="Region">
-          <el-input v-model="signRegion" placeholder="可空：国内 ark 多为 cn-beijing；BytePlus 国际多为 ap-southeast-1" clearable />
+          <el-input v-model="signRegion" placeholder="Optional: domestic ark is usually cn-beijing; BytePlus international is usually ap-southeast-1" clearable />
         </el-form-item>
       </template>
-      <el-form-item label="路径模式">
+      <el-form-item label="Path mode">
         <el-select v-model="pathMode" style="width: 100%">
-          <el-option label="官方 OpenAPI：POST {Base}?Action=…&Version=…（火山/BytePlus 默认）" value="open_api_query" />
-          <el-option label="路径：POST {Base}/asset/{Action}（部分中转）" value="asset_subpath" />
-          <el-option label="扁平：POST {Base}/{Action}" value="flat" />
+          <el-option label="Official OpenAPI: POST {Base}?Action=…&Version=… (Volcano/BytePlus default)" value="open_api_query" />
+          <el-option label="Path: POST {Base}/asset/{Action} (some relays)" value="asset_subpath" />
+          <el-option label="Flat: POST {Base}/{Action}" value="flat" />
         </el-select>
-        <p class="field-hint">官方接口必须在 Query 里带 <code>Action</code>；若用 AnyFast 等自建路径再选中转模式。</p>
+        <p class="field-hint">Official APIs must carry <code>Action</code> in the query; if you use a self-built path like AnyFast, choose a relay mode instead.</p>
       </el-form-item>
       <el-form-item label="API Version">
-        <el-input v-model="apiVersion" placeholder="默认 2024-01-01（仅官方 OpenAPI 模式使用）" clearable />
+        <el-input v-model="apiVersion" placeholder="Default 2024-01-01 (only used in official OpenAPI mode)" clearable />
       </el-form-item>
-      <el-form-item v-if="pathMode === 'open_api_query'" label="工程 / 项目名">
+      <el-form-item v-if="pathMode === 'open_api_query'" label="Project name">
         <el-input
           v-model="projectName"
-          placeholder="与控制台「项目」标识完全一致（区分大小写、下划线等）"
+          placeholder="Must match the console \"Project\" identifier exactly (case, underscores, etc.)"
           clearable
         />
         <p class="field-hint">
-          会写入 <strong>Query</strong> 与 <strong>JSON Body</strong> 的 <code>ProjectName</code>（与 Action 一并签名）。
-          若仍报 403 且文案里是 <code>project/*</code>，多为 IAM 未授权该动作；请确认策略里资源是否包含你的工程（或 <code>project/*</code>），错误提示不一定替换为具体工程名。
+          Written into the <strong>Query</strong> and <strong>JSON Body</strong> as <code>ProjectName</code> (signed together with Action).
+          If it still returns 403 mentioning <code>project/*</code>, IAM usually has not authorized that action; check whether the policy's resources include your project (or <code>project/*</code>) — the error may not name the specific project.
         </p>
       </el-form-item>
-      <el-form-item label="model（可选）">
-        <el-input v-model="billingModel" placeholder="部分中转要求计费模型，如 volc-asset；官方直连可留空" clearable />
+      <el-form-item label="model (optional)">
+        <el-input v-model="billingModel" placeholder="Some relays require a billing model, e.g. volc-asset; leave empty for an official direct connection" clearable />
       </el-form-item>
-      <el-form-item label="从配置填入">
+      <el-form-item label="Fill from config">
         <el-select
           v-model="fillConfigId"
           filterable
           clearable
-          placeholder="选择已保存的视频类配置（火山等）"
+          placeholder="Select a saved video config (Volcano, etc.)"
           style="width: 100%"
           @change="onFillFromSaved"
         >
@@ -88,21 +88,21 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="默认资产组 Id">
+      <el-form-item label="Default asset group Id">
         <el-input
           v-model="assetGroupIdForCert"
-          placeholder="创作页 SD2 认证写入此组；可左侧点选资产组自动填入"
+          placeholder="The create page's SD2 verification writes into this group; click a group on the left to fill it in automatically"
           clearable
         />
-        <p class="field-hint">保存到 AI 配置时必填。与下方「资产」列表使用的组 Id 一致。</p>
+        <p class="field-hint">Required when saving to AI Config. Must match the group Id used by the "Assets" list below.</p>
       </el-form-item>
       <el-form-item label=" ">
         <div class="sd2-save-row">
           <el-button type="primary" :loading="savingConfig" @click="saveToAiConfig">
-            保存到 AI 配置
+            Save to AI Config
           </el-button>
           <span v-if="savedConfigId" class="sd2-saved-hint">
-            已关联配置 #{{ savedConfigId }}（创作页 SD2 认证在未配置「即梦2角色认证」时使用）
+            Linked to config #{{ savedConfigId }} (used by the create page's SD2 verification when "Jimeng 2 character verification" is not configured)
           </span>
         </div>
       </el-form-item>
@@ -110,10 +110,10 @@
 
     <el-row :gutter="16">
       <el-col :span="11">
-        <div class="panel-title">资产组</div>
+        <div class="panel-title">Asset groups</div>
         <div class="panel-actions">
-          <el-button type="primary" size="small" :loading="loadingGroups" @click="refreshGroups">刷新列表</el-button>
-          <el-button type="success" size="small" @click="openCreateGroup">新建组</el-button>
+          <el-button type="primary" size="small" :loading="loadingGroups" @click="refreshGroups">Refresh list</el-button>
+          <el-button type="success" size="small" @click="openCreateGroup">New group</el-button>
         </div>
         <el-table
           :data="groupRows"
@@ -124,60 +124,60 @@
           @current-change="onGroupRowChange"
         >
           <el-table-column prop="Id" label="Id" min-width="120" show-overflow-tooltip />
-          <el-table-column prop="Name" label="名称" min-width="100" show-overflow-tooltip />
-          <el-table-column label="操作" width="168" fixed="right">
+          <el-table-column prop="Name" label="Name" min-width="100" show-overflow-tooltip />
+          <el-table-column label="Actions" width="168" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="getGroupDetail(row)">详情</el-button>
-              <el-button link type="primary" size="small" @click="openEditGroup(row)">编辑</el-button>
-              <el-button link type="danger" size="small" @click="deleteGroup(row)">删除</el-button>
+              <el-button link type="primary" size="small" @click="getGroupDetail(row)">Details</el-button>
+              <el-button link type="primary" size="small" @click="openEditGroup(row)">Edit</el-button>
+              <el-button link type="danger" size="small" @click="deleteGroup(row)">Delete</el-button>
             </template>
           </el-table-column>
         </el-table>
       </el-col>
       <el-col :span="13">
-        <div class="panel-title">资产（需组 Id）</div>
+        <div class="panel-title">Assets (group Id required)</div>
         <div class="panel-actions row-gap">
-          <el-input v-model="assetGroupIdInput" placeholder="组 Id，或左侧点选一行" clearable style="flex: 1; min-width: 140px" />
-          <el-button type="primary" size="small" :loading="loadingAssets" @click="refreshAssets">刷新</el-button>
-          <el-button type="success" size="small" @click="openCreateAsset">新建资产</el-button>
+          <el-input v-model="assetGroupIdInput" placeholder="Group Id, or click a row on the left" clearable style="flex: 1; min-width: 140px" />
+          <el-button type="primary" size="small" :loading="loadingAssets" @click="refreshAssets">Refresh</el-button>
+          <el-button type="success" size="small" @click="openCreateAsset">New asset</el-button>
         </div>
         <el-table :data="assetRows" size="small" stripe max-height="320">
           <el-table-column prop="Id" label="Id" min-width="120" show-overflow-tooltip />
-          <el-table-column prop="Name" label="名称" min-width="90" show-overflow-tooltip />
-          <el-table-column prop="AssetType" label="类型" width="88" />
-          <el-table-column label="操作" width="168" fixed="right">
+          <el-table-column prop="Name" label="Name" min-width="90" show-overflow-tooltip />
+          <el-table-column prop="AssetType" label="Type" width="88" />
+          <el-table-column label="Actions" width="168" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="getAssetDetail(row)">详情</el-button>
-              <el-button link type="primary" size="small" @click="openEditAsset(row)">编辑</el-button>
-              <el-button link type="danger" size="small" @click="deleteAsset(row)">删除</el-button>
+              <el-button link type="primary" size="small" @click="getAssetDetail(row)">Details</el-button>
+              <el-button link type="primary" size="small" @click="openEditAsset(row)">Edit</el-button>
+              <el-button link type="danger" size="small" @click="deleteAsset(row)">Delete</el-button>
             </template>
           </el-table-column>
         </el-table>
       </el-col>
     </el-row>
 
-    <div class="panel-title" style="margin-top: 16px">最近一次响应（调试）</div>
+    <div class="panel-title" style="margin-top: 16px">Latest response (debug)</div>
     <el-input v-model="lastRawJson" type="textarea" :rows="6" readonly class="mono" />
 
-    <!-- 新建资产组 -->
+    <!-- New asset group -->
     <el-dialog v-model="dlgGroupCreate" title="CreateAssetGroup" width="480px" destroy-on-close>
       <el-form label-width="100px">
         <el-form-item label="Name" required>
-          <el-input v-model="formGroupName" placeholder="资产组名称" />
+          <el-input v-model="formGroupName" placeholder="Asset group name" />
         </el-form-item>
-        <el-form-item label="扩展 JSON">
-          <el-input v-model="formGroupExtraJson" type="textarea" :rows="3" placeholder='可选，合并进请求体，如 {"Description":"..."}' />
+        <el-form-item label="Extra JSON">
+          <el-input v-model="formGroupExtraJson" type="textarea" :rows="3" placeholder='Optional; merged into the request body, e.g. {"Description":"..."}' />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dlgGroupCreate = false">取消</el-button>
-        <el-button type="primary" :loading="dlgLoading" @click="submitCreateGroup">提交</el-button>
+        <el-button @click="dlgGroupCreate = false">Cancel</el-button>
+        <el-button type="primary" :loading="dlgLoading" @click="submitCreateGroup">Submit</el-button>
       </template>
     </el-dialog>
 
-    <!-- 编辑资产组 -->
+    <!-- Edit asset group -->
     <el-dialog v-model="dlgGroupEdit" title="UpdateAssetGroup" width="520px" destroy-on-close>
-      <el-alert type="warning" :closable="false" title="按官方文档填写需更新的字段；以下为常用名称修改。" style="margin-bottom: 12px" />
+      <el-alert type="warning" :closable="false" title="Fill in the fields to update per the official docs; the common case below is a name change." style="margin-bottom: 12px" />
       <el-form label-width="100px">
         <el-form-item label="Id" required>
           <el-input v-model="editGroupId" disabled />
@@ -185,21 +185,21 @@
         <el-form-item label="Name">
           <el-input v-model="editGroupName" />
         </el-form-item>
-        <el-form-item label="完整 JSON">
-          <el-input v-model="editGroupFullJson" type="textarea" :rows="6" placeholder='若填写则优先整段作为请求体（须含 Id）' />
+        <el-form-item label="Full JSON">
+          <el-input v-model="editGroupFullJson" type="textarea" :rows="6" placeholder='If filled in, the whole block is used as the request body (must include Id)' />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dlgGroupEdit = false">取消</el-button>
-        <el-button type="primary" :loading="dlgLoading" @click="submitUpdateGroup">提交</el-button>
+        <el-button @click="dlgGroupEdit = false">Cancel</el-button>
+        <el-button type="primary" :loading="dlgLoading" @click="submitUpdateGroup">Submit</el-button>
       </template>
     </el-dialog>
 
-    <!-- 新建资产 -->
+    <!-- New asset -->
     <el-dialog v-model="dlgAssetCreate" title="CreateAsset" width="520px" destroy-on-close>
       <el-form label-width="110px">
         <el-form-item label="GroupId" required>
-          <el-input v-model="formAssetGroupId" placeholder="资产组 Id" />
+          <el-input v-model="formAssetGroupId" placeholder="Asset group Id" />
         </el-form-item>
         <el-form-item label="Name" required>
           <el-input v-model="formAssetName" />
@@ -212,19 +212,19 @@
           </el-select>
         </el-form-item>
         <el-form-item label="model">
-          <el-input v-model="formAssetModel" placeholder="视频建议 volc-asset-video；音频 volc-asset-audio；图片可空" clearable />
+          <el-input v-model="formAssetModel" placeholder="Video: volc-asset-video is recommended; audio: volc-asset-audio; images can be left empty" clearable />
         </el-form-item>
         <el-form-item label="URL">
-          <el-input v-model="formAssetUrl" type="textarea" :rows="2" placeholder="公网 URL / data:image/...;base64,..." />
+          <el-input v-model="formAssetUrl" type="textarea" :rows="2" placeholder="Public URL / data:image/...;base64,..." />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dlgAssetCreate = false">取消</el-button>
-        <el-button type="primary" :loading="dlgLoading" @click="submitCreateAsset">提交</el-button>
+        <el-button @click="dlgAssetCreate = false">Cancel</el-button>
+        <el-button type="primary" :loading="dlgLoading" @click="submitCreateAsset">Submit</el-button>
       </template>
     </el-dialog>
 
-    <!-- 编辑资产 -->
+    <!-- Edit asset -->
     <el-dialog v-model="dlgAssetEdit" title="UpdateAsset" width="520px" destroy-on-close>
       <el-form label-width="100px">
         <el-form-item label="Id" required>
@@ -233,21 +233,21 @@
         <el-form-item label="Name">
           <el-input v-model="editAssetName" />
         </el-form-item>
-        <el-form-item label="完整 JSON">
-          <el-input v-model="editAssetFullJson" type="textarea" :rows="6" placeholder="若填写则整段作为请求体（须含 Id）" />
+        <el-form-item label="Full JSON">
+          <el-input v-model="editAssetFullJson" type="textarea" :rows="6" placeholder="If filled in, the whole block is used as the request body (must include Id)" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dlgAssetEdit = false">取消</el-button>
-        <el-button type="primary" :loading="dlgLoading" @click="submitUpdateAsset">提交</el-button>
+        <el-button @click="dlgAssetEdit = false">Cancel</el-button>
+        <el-button type="primary" :loading="dlgLoading" @click="submitUpdateAsset">Submit</el-button>
       </template>
     </el-dialog>
 
-    <!-- 详情 JSON -->
-    <el-dialog v-model="dlgDetail" title="详情" width="640px" destroy-on-close>
+    <!-- Details JSON -->
+    <el-dialog v-model="dlgDetail" title="Details" width="640px" destroy-on-close>
       <el-input :model-value="detailJson" type="textarea" :rows="16" readonly class="mono" />
       <template #footer>
-        <el-button type="primary" @click="dlgDetail = false">关闭</el-button>
+        <el-button type="primary" @click="dlgDetail = false">Close</el-button>
       </template>
     </el-dialog>
   </div>
@@ -259,7 +259,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { aiAPI } from '@/api/ai'
 
 const props = defineProps({
-  /** AI 配置列表（与 AI 配置页同源），用于一键填入 Base / Key */
+  /** AI config list (same source as the AI Config page), used to fill in Base / Key in one click */
   configs: { type: Array, default: () => [] },
 })
 
@@ -269,18 +269,18 @@ const baseUrl = ref('')
 const apiKey = ref('')
 const pathMode = ref('open_api_query')
 const apiVersion = ref('2024-01-01')
-/** OpenAPI 可选查询参数 ProjectName（与控制台项目对应，便于 IAM 精确到 project/某工程 而非 project/*） */
+/** Optional OpenAPI query parameter ProjectName (matches the console project, so IAM can target project/a-specific-project instead of project/*) */
 const projectName = ref('')
 const authMode = ref('volc_sign')
 const accessKeyId = ref('')
 const secretAccessKey = ref('')
 const signRegion = ref('')
-/** 仅合并到 List / Create 类请求，避免影响 Get/Update/Delete */
+/** Only merged into List / Create requests, so Get/Update/Delete are unaffected */
 const billingModel = ref('')
 const fillConfigId = ref(null)
 const savedConfigId = ref(null)
 const savingConfig = ref(false)
-/** 创作页 SD2 认证默认写入的资产组 */
+/** The asset group the create page's SD2 verification writes into by default */
 const assetGroupIdForCert = ref('')
 const loadingGroups = ref(false)
 const loadingAssets = ref(false)
@@ -389,11 +389,11 @@ onMounted(() => {
 async function saveToAiConfig() {
   const w = connWarn()
   if (!connReady() || w) {
-    ElMessage.warning(w || '请先完成连接信息')
+    ElMessage.warning(w || 'Please complete the connection details first')
     return
   }
   if (!assetGroupIdForCert.value.trim()) {
-    ElMessage.warning('请填写默认资产组 Id（创作页 SD2 认证需要）')
+    ElMessage.warning('Please enter a default asset group Id (required by the create page\'s SD2 verification)')
     return
   }
   const settings = {
@@ -411,7 +411,7 @@ async function saveToAiConfig() {
   }
   const payload = {
     service_type: 'model_ark_asset',
-    name: 'SD2 资产库',
+    name: 'SD2 Asset Library',
     provider: 'model_ark',
     base_url: baseUrl.value.trim(),
     api_key: authMode.value === 'bearer' ? apiKey.value : '',
@@ -425,15 +425,15 @@ async function saveToAiConfig() {
   try {
     if (savedConfigId.value) {
       await aiAPI.update(savedConfigId.value, payload)
-      ElMessage.success('已更新 AI 配置')
+      ElMessage.success('AI config updated')
     } else {
       const created = await aiAPI.create(payload)
       savedConfigId.value = created?.id ?? null
-      ElMessage.success('已保存到 AI 配置')
+      ElMessage.success('Saved to AI Config')
     }
     emit('saved')
   } catch (_) {
-    /* request 已统一报错 */
+    /* request reports errors centrally */
   } finally {
     savingConfig.value = false
   }
@@ -479,7 +479,7 @@ function onFillFromSaved(id) {
   if (!c) return
   baseUrl.value = (c.base_url || '').replace(/\/$/, '')
   apiKey.value = c.api_key || ''
-  ElMessage.success('已填入所选配置的 Base URL 与 API Key')
+  ElMessage.success('Filled in the selected config\'s Base URL and API Key')
 }
 
 function onGroupRowChange(row) {
@@ -506,16 +506,16 @@ function connReady() {
 }
 
 function connWarn() {
-  if (!baseUrl.value.trim()) return '请先填写 Base URL'
+  if (!baseUrl.value.trim()) return 'Please enter a Base URL first'
   if (authMode.value === 'volc_sign') {
     if (!accessKeyId.value.trim() || !secretAccessKey.value.trim()) {
-      return '官方 OpenAPI 请填写 Access Key ID 与 Secret Access Key（控制台 IAM，非推理 API Key）'
+      return 'For the official OpenAPI, enter the Access Key ID and Secret Access Key (console IAM, not the inference API Key)'
     }
   } else if (!apiKey.value.trim()) {
-    return '请先填写 API Key'
+    return 'Please enter an API Key first'
   }
   if (authMode.value === 'volc_sign' && pathMode.value !== 'open_api_query') {
-    return 'AK/SK 签名请配合「官方 OpenAPI」路径模式'
+    return 'AK/SK signing must be used with the "official OpenAPI" path mode'
   }
   return ''
 }
@@ -546,7 +546,7 @@ async function call(action, payload, opts = {}) {
 async function refreshGroups() {
   const w = connWarn()
   if (!connReady() || w) {
-    ElMessage.warning(w || '请先完成连接信息')
+    ElMessage.warning(w || 'Please complete the connection details first')
     return
   }
   loadingGroups.value = true
@@ -554,7 +554,7 @@ async function refreshGroups() {
     const body = {
       PageNumber: 1,
       PageSize: 50,
-      /** Filter、Filter.GroupType 均为官方 ListAssetGroups 必填；AIGC 为私有资产库常用类型 */
+      /** Filter and Filter.GroupType are both required by the official ListAssetGroups; AIGC is the common type for private asset libraries */
       Filter: {
         GroupType: 'AIGC',
       },
@@ -573,11 +573,11 @@ async function refreshAssets() {
   const gid = assetGroupIdInput.value.trim()
   const w = connWarn()
   if (!connReady() || w) {
-    ElMessage.warning(w || '请先完成连接信息')
+    ElMessage.warning(w || 'Please complete the connection details first')
     return
   }
   if (!gid) {
-    ElMessage.warning('请填写或选择资产组 Id')
+    ElMessage.warning('Please enter or select an asset group Id')
     return
   }
   loadingAssets.value = true
@@ -608,7 +608,7 @@ function openCreateGroup() {
 
 async function submitCreateGroup() {
   if (!formGroupName.value.trim()) {
-    ElMessage.warning('请填写 Name')
+    ElMessage.warning('Please enter a Name')
     return
   }
   dlgLoading.value = true
@@ -618,14 +618,14 @@ async function submitCreateGroup() {
       try {
         extra = JSON.parse(formGroupExtraJson.value)
       } catch (_) {
-        ElMessage.error('扩展 JSON 格式无效')
+        ElMessage.error('Invalid extra JSON format')
         return
       }
     }
     const payload = { Name: formGroupName.value.trim(), ...extra }
     const data = await call('CreateAssetGroup', payload, { withBillingModel: true })
     setLastJson(data)
-    ElMessage.success('已创建')
+    ElMessage.success('Created')
     dlgGroupCreate.value = false
     await refreshGroups()
   } finally {
@@ -660,7 +660,7 @@ async function submitUpdateGroup() {
       try {
         payload = JSON.parse(editGroupFullJson.value)
       } catch (_) {
-        ElMessage.error('完整 JSON 无效')
+        ElMessage.error('Invalid full JSON')
         return
       }
     } else {
@@ -668,7 +668,7 @@ async function submitUpdateGroup() {
     }
     const data = await call('UpdateAssetGroup', payload)
     setLastJson(data)
-    ElMessage.success('已更新')
+    ElMessage.success('Updated')
     dlgGroupEdit.value = false
     await refreshGroups()
   } finally {
@@ -678,7 +678,7 @@ async function submitUpdateGroup() {
 
 async function deleteGroup(row) {
   try {
-    await ElMessageBox.confirm(`确定删除资产组「${row.Name || row.Id}」？`, 'DeleteAssetGroup', {
+    await ElMessageBox.confirm(`Are you sure you want to delete asset group "${row.Name || row.Id}"?`, 'DeleteAssetGroup', {
       type: 'warning',
     })
   } catch (_) {
@@ -688,7 +688,7 @@ async function deleteGroup(row) {
   try {
     const data = await call('DeleteAssetGroup', { Id: row.Id })
     setLastJson(data)
-    ElMessage.success('已删除')
+    ElMessage.success('Deleted')
     if (assetGroupIdInput.value === row.Id) assetGroupIdInput.value = ''
     await refreshGroups()
   } finally {
@@ -707,7 +707,7 @@ function openCreateAsset() {
 
 async function submitCreateAsset() {
   if (!formAssetGroupId.value.trim() || !formAssetName.value.trim()) {
-    ElMessage.warning('请填写 GroupId 与 Name')
+    ElMessage.warning('Please enter a GroupId and Name')
     return
   }
   dlgLoading.value = true
@@ -721,7 +721,7 @@ async function submitCreateAsset() {
     if (formAssetModel.value.trim()) payload.model = formAssetModel.value.trim()
     const data = await call('CreateAsset', payload, { withBillingModel: true })
     setLastJson(data)
-    ElMessage.success('已创建')
+    ElMessage.success('Created')
     dlgAssetCreate.value = false
     await refreshAssets()
   } finally {
@@ -756,7 +756,7 @@ async function submitUpdateAsset() {
       try {
         payload = JSON.parse(editAssetFullJson.value)
       } catch (_) {
-        ElMessage.error('完整 JSON 无效')
+        ElMessage.error('Invalid full JSON')
         return
       }
     } else {
@@ -764,7 +764,7 @@ async function submitUpdateAsset() {
     }
     const data = await call('UpdateAsset', payload)
     setLastJson(data)
-    ElMessage.success('已更新')
+    ElMessage.success('Updated')
     dlgAssetEdit.value = false
     await refreshAssets()
   } finally {
@@ -774,7 +774,7 @@ async function submitUpdateAsset() {
 
 async function deleteAsset(row) {
   try {
-    await ElMessageBox.confirm(`确定删除资产「${row.Name || row.Id}」？`, 'DeleteAsset', { type: 'warning' })
+    await ElMessageBox.confirm(`Are you sure you want to delete asset "${row.Name || row.Id}"?`, 'DeleteAsset', { type: 'warning' })
   } catch (_) {
     return
   }
@@ -782,7 +782,7 @@ async function deleteAsset(row) {
   try {
     const data = await call('DeleteAsset', { Id: row.Id })
     setLastJson(data)
-    ElMessage.success('已删除')
+    ElMessage.success('Deleted')
     await refreshAssets()
   } finally {
     dlgLoading.value = false

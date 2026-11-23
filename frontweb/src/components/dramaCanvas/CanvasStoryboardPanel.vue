@@ -8,28 +8,28 @@
     @wheel.stop
   >
     <div class="panel-head">
-      <span>分镜 #{{ storyboard?.storyboard_number ?? storyboard?.id }}</span>
+      <span>Storyboard #{{ storyboard?.storyboard_number ?? storyboard?.id }}</span>
       <div class="head-actions">
         <span v-if="busyLabel" class="busy-tag">{{ busyLabel }}</span>
-        <el-button link size="small" type="primary" @click.stop="openListMode">列表详情</el-button>
-        <el-button link size="small" @click.stop="closePanel">收起</el-button>
+        <el-button link size="small" type="primary" @click.stop="openListMode">List details</el-button>
+        <el-button link size="small" @click.stop="closePanel">Collapse</el-button>
       </div>
     </div>
 
     <el-form label-position="left" label-width="36px" size="small" class="panel-form compact-form">
-      <el-form-item label="标题">
-        <el-input v-model="form.title" placeholder="分镜标题" @blur="saveMeta" />
+      <el-form-item label="Title">
+        <el-input v-model="form.title" placeholder="Storyboard title" @blur="saveMeta" />
       </el-form-item>
 
       <div class="relation-row">
-        <el-form-item label="角色" class="rel-item">
+        <el-form-item label="Character" class="rel-item">
           <el-select
             v-model="characterIds"
             multiple
             collapse-tags
             collapse-tags-tooltip
             filterable
-            placeholder="角色"
+            placeholder="Character"
             teleported
             popper-class="canvas-panel-popper"
             @visible-change="onSelectVisibleChange"
@@ -38,17 +38,17 @@
             <el-option
               v-for="c in characters"
               :key="c.id"
-              :label="c.name || '未命名'"
+              :label="c.name || 'Unnamed'"
               :value="normalizeEntityId(c.id)"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="场景" class="rel-item">
+        <el-form-item label="Scene" class="rel-item">
           <el-select
             v-model="sceneId"
             clearable
             filterable
-            placeholder="场景"
+            placeholder="Scene"
             teleported
             popper-class="canvas-panel-popper"
             @visible-change="onSelectVisibleChange"
@@ -57,19 +57,19 @@
             <el-option
               v-for="s in scenes"
               :key="s.id"
-              :label="s.location || '未命名'"
+              :label="s.location || 'Unnamed'"
               :value="normalizeEntityId(s.id)"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="道具" class="rel-item">
+        <el-form-item label="Prop" class="rel-item">
           <el-select
             v-model="propIds"
             multiple
             collapse-tags
             collapse-tags-tooltip
             filterable
-            placeholder="道具"
+            placeholder="Prop"
             teleported
             popper-class="canvas-panel-popper"
             @visible-change="onSelectVisibleChange"
@@ -78,96 +78,96 @@
             <el-option
               v-for="p in propsList"
               :key="p.id"
-              :label="p.name || '未命名'"
+              :label="p.name || 'Unnamed'"
               :value="normalizeEntityId(p.id)"
             />
           </el-select>
         </el-form-item>
       </div>
       <div class="inline-add-row">
-        <el-button link type="primary" size="small" @click.stop="createAsset('character')">+角色</el-button>
-        <el-button link type="primary" size="small" @click.stop="createAsset('scene')">+场景</el-button>
-        <el-button link type="primary" size="small" @click.stop="createAsset('prop')">+道具</el-button>
+        <el-button link type="primary" size="small" @click.stop="createAsset('character')">+Character</el-button>
+        <el-button link type="primary" size="small" @click.stop="createAsset('scene')">+Scene</el-button>
+        <el-button link type="primary" size="small" @click.stop="createAsset('prop')">+Prop</el-button>
       </div>
 
       <div class="meta-row">
-        <el-form-item label="景别" class="meta-item">
-          <el-input v-model="form.shot_type" placeholder="特写" @blur="saveMeta" />
+        <el-form-item label="Shot size" class="meta-item">
+          <el-input v-model="form.shot_type" placeholder="Close-up" @blur="saveMeta" />
         </el-form-item>
-        <el-form-item label="时长" class="meta-item narrow">
+        <el-form-item label="Duration" class="meta-item narrow">
           <el-input-number v-model="form.duration" :min="1" :max="120" controls-position="right" @change="saveMeta" />
         </el-form-item>
       </div>
 
       <template v-if="isUniversal">
-        <el-form-item label="全能词">
+        <el-form-item label="Omni segment">
           <el-input
             v-model="form.universal_segment_text"
             type="textarea"
             :rows="2"
             resize="vertical"
-            placeholder="全能模式片段描述"
+            placeholder="Omni-mode segment description"
           />
         </el-form-item>
-        <el-form-item label="视频词">
+        <el-form-item label="Video prompt">
           <el-input
             v-model="form.video_prompt"
             type="textarea"
             :rows="2"
             resize="vertical"
-            placeholder="生视频提示词"
+            placeholder="Video generation prompt"
           />
         </el-form-item>
       </template>
       <template v-else>
         <div class="text-row-2">
-          <el-form-item label="动作" class="flex-1">
+          <el-form-item label="Action" class="flex-1">
             <el-input
               v-model="form.action"
               type="textarea"
               :rows="2"
               resize="vertical"
-              placeholder="画面动作"
+              placeholder="On-screen action"
             />
           </el-form-item>
-          <el-form-item label="对白" class="flex-1">
+          <el-form-item label="Dialogue" class="flex-1">
             <el-input
               v-model="form.dialogue"
               type="textarea"
               :rows="2"
               resize="vertical"
-              placeholder="角色对白"
+              placeholder="Character dialogue"
             />
           </el-form-item>
         </div>
-        <el-form-item label="生图词">
+        <el-form-item label="Image prompt">
           <el-input
             v-model="form.image_prompt"
             type="textarea"
             :rows="2"
             resize="vertical"
-            placeholder="图片提示词"
+            placeholder="Image prompt"
           />
         </el-form-item>
-        <el-form-item label="视频词">
+        <el-form-item label="Video prompt">
           <el-input
             v-model="form.video_prompt"
             type="textarea"
             :rows="2"
             resize="vertical"
-            placeholder="视频提示词"
+            placeholder="Video prompt"
           />
         </el-form-item>
       </template>
     </el-form>
 
     <div class="panel-actions">
-      <el-button size="small" :loading="saving" @click.stop="saveFields">保存</el-button>
-      <el-button v-if="!isUniversal" size="small" :loading="busyStep === 'polish'" @click.stop="polishPrompt">润色</el-button>
-      <el-button v-if="!isUniversal" size="small" type="primary" :loading="busyStep === 'image'" @click.stop="runStep('image')">生图</el-button>
-      <el-button size="small" type="primary" :loading="busyStep === 'video'" @click.stop="runStep('video')">生视频</el-button>
-      <el-button size="small" type="warning" :loading="busyStep === 'audio'" @click.stop="runStep('audio')">配音</el-button>
-      <el-button size="small" type="danger" plain @click.stop="deleteStoryboard">删除</el-button>
+      <el-button size="small" :loading="saving" @click.stop="saveFields">Save</el-button>
+      <el-button v-if="!isUniversal" size="small" :loading="busyStep === 'polish'" @click.stop="polishPrompt">Polish</el-button>
+      <el-button v-if="!isUniversal" size="small" type="primary" :loading="busyStep === 'image'" @click.stop="runStep('image')">Generate image</el-button>
+      <el-button size="small" type="primary" :loading="busyStep === 'video'" @click.stop="runStep('video')">Generate video</el-button>
+      <el-button size="small" type="warning" :loading="busyStep === 'audio'" @click.stop="runStep('audio')">Dub</el-button>
+      <el-button size="small" type="danger" plain @click.stop="deleteStoryboard">Delete</el-button>
     </div>
   </div>
 </template>
@@ -274,7 +274,7 @@ async function onRelationChange() {
     })
     await ctx?.refreshDrama?.(true)
   } catch (e) {
-    ElMessage.error(e?.message || '关联保存失败')
+    ElMessage.error(e?.message || 'Failed to save associations')
   }
 }
 
@@ -288,7 +288,7 @@ async function saveMeta() {
     })
     await ctx?.refreshDrama?.(true)
   } catch (e) {
-    ElMessage.error(e?.message || '保存失败')
+    ElMessage.error(e?.message || 'Failed to save')
   }
 }
 
@@ -312,7 +312,7 @@ async function persistForm(silent = false) {
         duration: form.duration ?? 5,
       }
   await storyboardsAPI.update(props.storyboard.id, payload)
-  if (!silent) ElMessage.success('已保存')
+  if (!silent) ElMessage.success('Saved')
 }
 
 async function saveFields() {
@@ -323,7 +323,7 @@ async function saveFields() {
     await persistForm(false)
     await ctx?.refreshDrama?.(true)
   } catch (e) {
-    ElMessage.error(e?.message || '保存失败')
+    ElMessage.error(e?.message || 'Failed to save')
   } finally {
     saving.value = false
     if (!busyStep.value) ctx?.nodeStatus?.clear(sbNodeId.value)
@@ -333,18 +333,18 @@ async function saveFields() {
 async function deleteStoryboard() {
   if (!props.storyboard?.id) return
   try {
-    await ElMessageBox.confirm('确定删除该分镜？此操作不可恢复。', '删除分镜', {
+    await ElMessageBox.confirm('Are you sure you want to delete this storyboard? This cannot be undone.', 'Delete storyboard', {
       type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
     })
     await storyboardsAPI.delete(props.storyboard.id)
     ctx?.clearFocusedNode?.()
-    ElMessage.success('分镜已删除')
+    ElMessage.success('Storyboard deleted')
     await ctx?.refresh?.()
   } catch (e) {
     if (e === 'cancel') return
-    ElMessage.error(e?.message || '删除失败')
+    ElMessage.error(e?.message || 'Failed to delete')
   }
 }
 
@@ -355,10 +355,10 @@ async function polishPrompt() {
   try {
     const res = await storyboardsAPI.polishPrompt(props.storyboard.id)
     if (res?.polished_prompt) form.image_prompt = res.polished_prompt
-    ElMessage.success('提示词已润色')
+    ElMessage.success('Prompt polished')
     await ctx?.refreshDrama?.(true)
   } catch (e) {
-    ElMessage.error(e?.message || '润色失败')
+    ElMessage.error(e?.message || 'Failed to polish')
   } finally {
     busyStep.value = ''
     ctx?.nodeStatus?.clear(sbNodeId.value)
@@ -374,13 +374,13 @@ async function runStep(step) {
     try {
       await persistForm(true)
     } catch (e) {
-      ElMessage.error(e?.message || '保存失败')
+      ElMessage.error(e?.message || 'Failed to save')
       return
     }
   }
 
   busyStep.value = step
-  const statusMsg = CANVAS_NODE_STATUS_LABELS[step] || '处理中…'
+  const statusMsg = CANVAS_NODE_STATUS_LABELS[step] || 'Processing…'
   ctx?.nodeStatus?.set(sbNodeId.value, { step, message: statusMsg })
   if (step === 'image') ctx?.nodeStatus?.set(`sbimg:${sbId}`, { step, message: statusMsg })
   if (step === 'video') ctx?.nodeStatus?.set(`sbvid:${sbId}`, { step, message: statusMsg })
@@ -393,14 +393,14 @@ async function runStep(step) {
     else if (step === 'audio') {
       const res = await runAudioStep(sb)
       if (res?.skipped) {
-        ElMessage.info(res.reason || '已跳过')
+        ElMessage.info(res.reason || 'Skipped')
         return
       }
     }
-    ElMessage.success(step === 'image' ? '生图完成' : step === 'video' ? '视频生成完成' : '配音完成')
+    ElMessage.success(step === 'image' ? 'Image generated' : step === 'video' ? 'Video generated' : 'Dubbing complete')
     await ctx?.refresh?.()
   } catch (e) {
-    ElMessage.error(e?.message || '生成失败')
+    ElMessage.error(e?.message || 'Generation failed')
   } finally {
     busyStep.value = ''
     ctx?.nodeStatus?.clear(sbNodeId.value)

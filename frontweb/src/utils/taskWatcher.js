@@ -1,18 +1,18 @@
 /**
- * 助手抽屉的异步任务轮询器（从 components/AgentDrawer.vue 抽离，便于 node --test 直接单测）。
+ * Async task poller for the assistant drawer (extracted from components/AgentDrawer.vue so node --test can unit-test it directly).
  *
- * 修复 #79：原实现只在任务到达 completed/failed 时清除定时器，请求报错、返回空、
- * 任务一直 processing 都会按 3 秒一次的频率无限轮询下去。这里保持同样的轮询节奏与
- * 「拿到终态即返回」的语义，但增加整体时限：到时仍未拿到终态就停止轮询，并回调
- * status: 'timeout'，由调用方决定如何向用户呈现。
+ * Fix #79: the original implementation only cleared the timer when a task reached completed/failed; request errors, empty responses,
+ * and tasks stuck in processing would keep polling forever at one request every 3 seconds. This keeps the same polling cadence and
+ * "return as soon as a terminal state is reached" semantics, but adds an overall time limit: once it expires without a terminal state, polling stops and the callback fires with
+ * status: 'timeout', leaving it to the caller to decide how to present it to the user.
  */
 
 export const TASK_WATCH_INTERVAL_MS = 3000
 
-// 整体轮询上限。分镜/角色/场景出图（含批量）正常数分钟内完成；后端重启时会把遗留的
-// pending/processing 任务统一标为 failed（taskService.failOrphanedAsyncTasksOnStartup），
-// 但进程内卡死的 AI 调用或被清理的任务记录不会到终态。超过时限就停止查询，
-// 避免抽屉开着时对本地后端保持每 3 秒一次的无上限请求。
+// Overall polling cap. Storyboard/character/scene image generation (including batches) normally finishes within a few minutes; on backend restart, leftover
+// pending/processing tasks are all marked failed (taskService.failOrphanedAsyncTasksOnStartup),
+// but an AI call stuck inside a process or a cleaned-up task record never reaches a terminal state. Stop querying past the limit
+// to avoid unlimited one-request-every-3-seconds traffic against the local backend while the drawer stays open.
 export const TASK_WATCH_MAX_DURATION_MS = 15 * 60 * 1000
 
 export function createTaskWatcher({
@@ -31,8 +31,8 @@ export function createTaskWatcher({
   }
 
   /**
-   * 开始监视一个任务。getTask(taskId) 返回接口响应（兼容 { data } 包裹与裸任务对象）；
-   * 拿到终态或超过整体时限时回调一次 onTerminal({ status, task }) 并自动停止轮询。
+   * Start watching a task. getTask(taskId) returns the API response (supports both a { data } wrapper and a bare task object);
+   * Calls onTerminal({ status, task }) once when a terminal state is reached or the overall limit expires, then stops polling automatically.
    */
   function watch(taskId, onTerminal) {
     const startedAt = now()
@@ -42,7 +42,7 @@ export function createTaskWatcher({
         const task = await getTask(taskId)
         data = task?.data ?? task
       } catch (_) {
-        /* 瞬时错误下一轮再查，整体时限兜底 */
+        /* On a transient error, retry next round; the overall limit is the backstop */
       }
       if (data && (data.status === 'completed' || data.status === 'failed')) {
         stop(timer)
@@ -58,7 +58,7 @@ export function createTaskWatcher({
     return timer
   }
 
-  /** 清掉全部未结束的监视（组件卸载时调用）。 */
+  /** Clear all unfinished watches (called when the component unmounts). */
   function stopAll() {
     for (const timer of timers) clearTimer(timer)
     timers.clear()

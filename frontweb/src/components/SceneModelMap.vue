@@ -3,13 +3,13 @@
     <div class="page-header">
       <div class="header-left">
         <p class="page-desc">
-          配置不同业务场景使用的 AI 模型路由。当调用 generateText 时传入 scene_key，系统会优先使用此处配置的模型。
+          Configure which AI model route each business scenario uses. When generateText is called with a scene_key, the model configured here takes priority.
         </p>
       </div>
       <div class="header-right">
         <el-button type="primary" @click="openAdd">
           <el-icon><Plus /></el-icon>
-          添加业务场景配置
+          Add business scenario config
         </el-button>
       </div>
     </div>
@@ -22,7 +22,7 @@
         stripe
         style="width: 100%"
       >
-        <el-table-column prop="key" label="场景键 (scene_key)" min-width="220">
+        <el-table-column prop="key" label="Scene key (scene_key)" min-width="220">
           <template #default="{ row }">
             <div class="">
               <code class="scene-key">{{ row.key }}</code>
@@ -30,53 +30,53 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="service_type" label="服务类型" width="120">
+        <el-table-column prop="service_type" label="Service type" width="120">
           <template #default="{ row }">
             <el-tag :type="serviceTypeTagType(row.service_type)" size="small">
               {{ serviceTypeLabel(row.service_type) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="config_name" label="AI 配置" min-width="180">
+        <el-table-column prop="config_name" label="AI config" min-width="180">
           <template #default="{ row }">
-            <span v-if="row.config_id">{{ row.config_name || '配置 #' + row.config_id }}</span>
-            <el-tag v-else type="info" size="small">使用默认配置</el-tag>
+            <span v-if="row.config_id">{{ row.config_name || 'Config #' + row.config_id }}</span>
+            <el-tag v-else type="info" size="small">Use default config</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="model_override" label="模型覆盖" min-width="180">
+        <el-table-column prop="model_override" label="Model override" min-width="180">
           <template #default="{ row }">
             <span v-if="row.model_override" class="model-override">{{ row.model_override }}</span>
-            <span v-else class="text-muted">使用配置默认模型</span>
+            <span v-else class="text-muted">Use the config's default model</span>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column prop="description" label="Description" min-width="200" show-overflow-tooltip />
+        <el-table-column label="Actions" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
+            <el-button link type="primary" size="small" @click="openEdit(row)">Edit</el-button>
+            <el-button link type="danger" size="small" @click="onDelete(row)">Delete</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <el-empty v-if="list.length === 0" description="暂无场景模型映射配置" />
+      <el-empty v-if="list.length === 0" description="No scene-model mappings yet" />
     </template>
 
-    <!-- 添加/编辑对话框 -->
+    <!-- Add/Edit dialog -->
     <el-dialog
       v-model="dialogVisible"
-      :title="editingKey ? '编辑业务场景映射' : '添加业务场景映射'"
+      :title="editingKey ? 'Edit business scenario mapping' : 'Add business scenario mapping'"
       width="560px"
       :close-on-click-modal="false"
       @closed="resetForm"
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-        <el-form-item prop="key" label="场景键">
+        <el-form-item prop="key" label="Scene key">
           <el-select
             v-model="form.key"
             filterable
             allow-create
             default-first-option
-            placeholder="选择或输入场景键"
+            placeholder="Select or enter a scene key"
             style="width: 100%"
             :disabled="!!editingKey"
             @change="onKeyChange"
@@ -88,25 +88,25 @@
               :value="k.value"
             />
           </el-select>
-          <p class="field-tip">用于在代码中标识业务场景，选择后会自动设置对应的服务类型</p>
+          <p class="field-tip">Identifies the business scenario in code; the service type is set automatically after selection</p>
         </el-form-item>
 
-        <el-form-item prop="service_type" label="服务类型">
-          <el-select v-model="form.service_type" placeholder="选择服务类型" style="width: 100%" disabled>
-            <el-option label="文本/对话" value="text" />
-            <el-option label="文本生成图片" value="image" />
-            <el-option label="分镜图片生成" value="storyboard_image" />
-            <el-option label="视频生成" value="video" />
-            <el-option label="语音合成 TTS" value="tts" />
+        <el-form-item prop="service_type" label="Service type">
+          <el-select v-model="form.service_type" placeholder="Select a service type" style="width: 100%" disabled>
+            <el-option label="Text/Chat" value="text" />
+            <el-option label="Text-to-image" value="image" />
+            <el-option label="Storyboard image generation" value="storyboard_image" />
+            <el-option label="Video generation" value="video" />
+            <el-option label="Text-to-speech (TTS)" value="tts" />
           </el-select>
-          <p class="field-tip">由场景键自动决定，不可更改</p>
+          <p class="field-tip">Decided automatically by the scene key; cannot be changed</p>
         </el-form-item>
 
-        <el-form-item label="AI 配置">
+        <el-form-item label="AI config">
           <el-select
             v-model="form.config_id"
             clearable
-            placeholder="选择 AI 配置（留空使用默认）"
+            placeholder="Select an AI config (leave empty to use the default)"
             style="width: 100%"
             @change="onConfigChange"
           >
@@ -117,14 +117,14 @@
               :value="c.id"
             />
           </el-select>
-          <p class="field-tip">指定具体的 AI 服务配置，不选则使用该类服务的默认配置</p>
+          <p class="field-tip">Specify an AI service config; if none is selected, the default config for that service type is used</p>
         </el-form-item>
 
-        <el-form-item label="模型覆盖">
+        <el-form-item label="Model override">
           <el-select
             v-model="form.model_override"
             clearable
-            placeholder="选择模型（留空使用配置默认）"
+            placeholder="Select a model (leave empty to use the config default)"
             style="width: 100%"
             :disabled="!selectedConfigModels.length"
           >
@@ -136,20 +136,20 @@
             />
           </el-select>
           <p class="field-tip">
-            {{ selectedConfigModels.length ? '从该配置的可用模型中选择' : '请先选择 AI 配置' }}
+            {{ selectedConfigModels.length ? 'Choose from this config's available models' : 'Please select an AI config first' }}
           </p>
         </el-form-item>
-        <el-form-item prop="description" label="描述">
+        <el-form-item prop="description" label="Description">
           <el-input
             v-model="form.description"
-            placeholder="输入场景描述，便于理解用途"
+            placeholder="Enter a scene description so its purpose is clear"
           />
         </el-form-item>
       </el-form>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <el-button @click="dialogVisible = false">Cancel</el-button>
+        <el-button type="primary" :loading="saving" @click="save">Save</el-button>
       </template>
     </el-dialog>
   </div>
@@ -180,37 +180,37 @@ const form = ref({
 })
 
 const rules = {
-  key: [{ required: true, message: '请输入场景键', trigger: 'blur' }],
-  service_type: [{ required: true, message: '请选择服务类型', trigger: 'change' }]
+  key: [{ required: true, message: 'Please enter a scene key', trigger: 'blur' }],
+  service_type: [{ required: true, message: 'Please select a service type', trigger: 'change' }]
 }
 
-// 预定义场景键及其对应的服务类型
+// Predefined scene keys and their service types
 const predefinedKeys = [
-  { value: 'image_polish', label: 'image_polish - 分镜图提示词润色', service_type: 'text' },
-  // 目前程序里只内置了一个场景键：image_polish
-  // 以下为新增的场景键，已添加到对应的接口里
-  { value: 'role_image_polish', label: 'role_image_polish - 角色图提示词润色', service_type: 'text' },
-  { value: 'prop_image_polish', label: 'prop_image_polish - 道具图提示词润色', service_type: 'text' },
-  { value: 'scene_image_polish', label: 'scene_image_polish - 场景图提示词润色', service_type: 'text' },
-  { value: 'role_extraction', label: 'role_extraction - 角色提取', service_type: 'text' },
-  { value: 'prop_extraction', label: 'prop_extraction - 道具提取', service_type: 'text' },
-  { value: 'scene_extraction', label: 'scene_extraction - 场景提取', service_type: 'text' },
-  { value: 'storyboard_extraction', label: 'storyboard_extraction - 分镜生成', service_type: 'text' },
-  { value: 'identity_anchors', label: 'identity_anchors - 角色视觉锚点提炼', service_type: 'text' },
-  { value: 'frame_prompt', label: 'frame_prompt - 帧提示词生成', service_type: 'text' },
-  { value: 'novel_import', label: 'novel_import - 小说导入改写', service_type: 'text' },
-  { value: 'story_generation', label: 'story_generation - 故事生成', service_type: 'text' },
-  //  以下是其他服务类型...未实现
-  // 图片生成
-  // { value: 'role_image_gen', label: 'role_image_gen - 角色图片生成', service_type: 'image' },
-  // { value: 'prop_image_gen', label: 'prop_image_gen - 道具图片生成', service_type: 'image' },
-  // { value: 'scene_image_gen', label: 'scene_image_gen - 场景图片生成', service_type: 'image' },
-  // { value: 'storyboard_image_gen', label: 'storyboard_image_gen - 分镜图片生成', service_type: 'image' },
-  // { value: 'video_frame_gen', label: 'video_frame_gen - 视频帧生成', service_type: 'video' },// 首尾帧视频生成
-  // { value: 'video_full_gen', label: 'video_full_gen - 全能视频生成', service_type: 'video' },// 全能模式视频生成
+  { value: 'image_polish', label: 'image_polish - Storyboard image prompt polishing', service_type: 'text' },
+  // Only one scene key is built in for now: image_polish
+  // The scene keys below are new and have been added to the corresponding APIs
+  { value: 'role_image_polish', label: 'role_image_polish - Character image prompt polishing', service_type: 'text' },
+  { value: 'prop_image_polish', label: 'prop_image_polish - Prop image prompt polishing', service_type: 'text' },
+  { value: 'scene_image_polish', label: 'scene_image_polish - Scene image prompt polishing', service_type: 'text' },
+  { value: 'role_extraction', label: 'role_extraction - Character extraction', service_type: 'text' },
+  { value: 'prop_extraction', label: 'prop_extraction - Prop extraction', service_type: 'text' },
+  { value: 'scene_extraction', label: 'scene_extraction - Scene extraction', service_type: 'text' },
+  { value: 'storyboard_extraction', label: 'storyboard_extraction - Storyboard generation', service_type: 'text' },
+  { value: 'identity_anchors', label: 'identity_anchors - Character visual anchor refinement', service_type: 'text' },
+  { value: 'frame_prompt', label: 'frame_prompt - Frame prompt generation', service_type: 'text' },
+  { value: 'novel_import', label: 'novel_import - Novel import rewriting', service_type: 'text' },
+  { value: 'story_generation', label: 'story_generation - Story generation', service_type: 'text' },
+  // Other service types below... not implemented yet
+  // Image generation
+  // { value: 'role_image_gen', label: 'role_image_gen - Character image generation', service_type: 'image' },
+  // { value: 'prop_image_gen', label: 'prop_image_gen - Prop image generation', service_type: 'image' },
+  // { value: 'scene_image_gen', label: 'scene_image_gen - Scene image generation', service_type: 'image' },
+  // { value: 'storyboard_image_gen', label: 'storyboard_image_gen - Storyboard image generation', service_type: 'image' },
+  // { value: 'video_frame_gen', label: 'video_frame_gen - Video frame generation', service_type: 'video' },// First/last-frame video generation
+  // { value: 'video_full_gen', label: 'video_full_gen - Omni video generation', service_type: 'video' },// Omni-mode video generation
 ]
 
-// 根据服务类型筛选配置
+// Filter configs by service type
 const filteredConfigs = computed(() => {
   const currentServiceType = form.value.service_type
   console.log('filteredConfigs computed, service_type:', currentServiceType, 'configs:', configs.value.length)
@@ -223,18 +223,18 @@ const filteredConfigs = computed(() => {
   return filtered
 })
 
-// 获取选中配置的可用模型列表
+// Get the selected config's available model list
 const selectedConfigModels = computed(() => {
   return getSelectableModels(configs.value, form.value.service_type, form.value.config_id)
 })
 
 function serviceTypeLabel(type) {
   const map = {
-    text: '文本/对话',
-    image: '文本生成图片',
-    storyboard_image: '分镜图片生成',
-    video: '视频生成',
-    tts: '语音合成 TTS'
+    text: 'Text/Chat',
+    image: 'Text-to-image',
+    storyboard_image: 'Storyboard image generation',
+    video: 'Video generation',
+    tts: 'Text-to-speech (TTS)'
   }
   return map[type] || type
 }
@@ -250,17 +250,17 @@ function serviceTypeTagType(type) {
   return map[type] || ''
 }
 
-// 获取场景键的 label
+// Get a scene key's label
 function getSceneKeyLabel(key) {
   const matched = predefinedKeys.find(k => k.value === key)
   if (matched) {
-    // 从 label 中提取描述部分（去掉 key 前缀）
+    // Extract the description part from the label (drop the key prefix)
     return matched.label.replace(matched.value + ' - ', '')
   }
   return ''
 }
 
-// 场景键改变时自动设置服务类型
+// Set the service type automatically when the scene key changes
 function onKeyChange(key) {
   console.log('onKeyChange called with key:', key)
   const matched = predefinedKeys.find(k => k.value === key)
@@ -269,12 +269,12 @@ function onKeyChange(key) {
     form.value.service_type = matched.service_type
     console.log('service_type set to:', form.value.service_type)
   }
-  // 重置配置和模型选择
+  // Reset the config and model selection
   form.value.config_id = null
   form.value.model_override = ''
 }
 
-// 配置改变时重置模型选择
+// Reset the model selection when the config changes
 function onConfigChange(configId) {
   form.value.model_override = ''
 }
@@ -289,7 +289,7 @@ async function load() {
     configs.value = configsData || []
     console.log('Loaded configs:', configs.value.map(c => ({ id: c.id, name: c.name, service_type: c.service_type, is_active: c.is_active })))
     
-    // 合并配置名称
+    // Merge config names
     list.value = (mapsData || []).map(item => {
       const config = configs.value.find(c => c.id === item.config_id)
       return {
@@ -298,7 +298,7 @@ async function load() {
       }
     })
   } catch (err) {
-    ElMessage.error('加载场景模型映射失败: ' + (err.message || '未知错误'))
+    ElMessage.error('Failed to load scene-model mappings: ' + (err.message || 'Unknown error'))
   } finally {
     loading.value = false
   }
@@ -343,15 +343,15 @@ async function save() {
     
     if (editingKey.value) {
       await sceneModelMapAPI.update(editingKey.value, body)
-      ElMessage.success('更新成功')
+      ElMessage.success('Updated successfully')
     } else {
       await sceneModelMapAPI.create({ ...body, key: form.value.key })
-      ElMessage.success('创建成功')
+      ElMessage.success('Created successfully')
     }
     dialogVisible.value = false
     await load()
   } catch (err) {
-    ElMessage.error('保存失败: ' + (err.message || '未知错误'))
+    ElMessage.error('Failed to save: ' + (err.message || 'Unknown error'))
   } finally {
     saving.value = false
   }
@@ -360,16 +360,16 @@ async function save() {
 async function onDelete(row) {
   try {
     await ElMessageBox.confirm(
-      `确定要删除场景 "${row.key}" 的模型映射配置吗？`,
-      '确认删除',
+      `Are you sure you want to delete the model mapping for scene "${row.key}"?`,
+      'Confirm deletion',
       { type: 'warning' }
     )
     await sceneModelMapAPI.delete(row.key)
-    ElMessage.success('删除成功')
+    ElMessage.success('Deleted successfully')
     await load()
   } catch (err) {
     if (err !== 'cancel') {
-      ElMessage.error('删除失败: ' + (err.message || '未知错误'))
+      ElMessage.error('Failed to delete: ' + (err.message || 'Unknown error'))
     }
   }
 }

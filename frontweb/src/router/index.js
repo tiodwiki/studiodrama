@@ -7,55 +7,55 @@ const router = createRouter({
       path: '/',
       name: 'list',
       component: () => import('@/views/FilmList.vue'),
-      meta: { title: '项目列表' }
+      meta: { title: 'Project List' }
     },
     {
       path: '/drama/:id',
       name: 'drama-detail',
       component: () => import('@/views/DramaDetail.vue'),
-      meta: { title: '剧集管理' }
+      meta: { title: 'Drama Management' }
     },
     {
       path: '/film/:id',
       name: 'film',
       component: () => import('@/views/FilmCreate.vue'),
-      meta: { title: 'AI 视频生成' }
+      meta: { title: 'AI Video Generation' }
     },
     {
       path: '/film/:id/canvas',
       name: 'film-canvas',
       component: () => import('@/views/DramaCanvas.vue'),
-      meta: { title: '画布模式' }
+      meta: { title: 'Canvas Mode' }
     },
     {
       path: '/studio',
       name: 'studio-list',
       component: () => import('@/views/StudioList.vue'),
-      meta: { title: '自由画布' }
+      meta: { title: 'Free Canvas' }
     },
     {
       path: '/studio/:id',
       name: 'studio',
       component: () => import('@/views/StudioCanvas.vue'),
-      meta: { title: '自由画布' }
+      meta: { title: 'Free Canvas' }
     },
     {
       path: '/ai-config',
       name: 'ai-config',
       component: () => import('@/views/AiConfig.vue'),
-      meta: { title: 'AI 配置' }
+      meta: { title: 'AI Config' }
     },
     {
       path: '/free-create',
       name: 'free-create',
       component: () => import('@/views/FreeCreate.vue'),
-      meta: { title: '自由创作' }
+      meta: { title: 'Free Create' }
     },
     {
       path: '/media-library',
       name: 'media-library',
       component: () => import('@/views/MediaLibrary.vue'),
-      meta: { title: '媒体素材库' }
+      meta: { title: 'Media Library' }
     }
   ]
 })

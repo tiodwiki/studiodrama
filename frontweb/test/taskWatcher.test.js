@@ -7,8 +7,8 @@ import {
   TASK_WATCH_MAX_DURATION_MS,
 } from '../src/utils/taskWatcher.js'
 
-// 手工时钟：advance 推进到目标时刻，途中到点的定时器逐个触发并等待其异步回调结束，
-// 使「轮询 → 终态/超时 → 清定时器」按真实次序发生。
+// Manual clock: advance moves to the target time; timers that come due fire one by one, waiting for their async callbacks to finish,
+// so "poll → terminal state/timeout → clear timer" happens in the real order.
 function makeClock() {
   let now = 0
   let seq = 0
@@ -56,12 +56,12 @@ function makeWatcher(clock, getTask, overrides = {}) {
   })
 }
 
-test('轮询间隔与整体上限常量', () => {
+test('poll interval and overall cap constants', () => {
   assert.equal(TASK_WATCH_INTERVAL_MS, 3000)
   assert.equal(TASK_WATCH_MAX_DURATION_MS, 15 * 60 * 1000)
 })
 
-test('任务到 completed 终态后停止轮询并回调任务数据', async () => {
+test('stops polling after completed terminal state and calls back with task data', async () => {
   const clock = makeClock()
   let polls = 0
   const responses = [
@@ -88,7 +88,7 @@ test('任务到 completed 终态后停止轮询并回调任务数据', async () 
   assert.equal(seen.length, 1)
 })
 
-test('任务到 failed 终态后停止轮询并回调错误', async () => {
+test('stops polling after failed terminal state and calls back with the error', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => ({
@@ -104,7 +104,7 @@ test('任务到 failed 终态后停止轮询并回调错误', async () => {
   assert.equal(watcher.size(), 0)
 })
 
-test('兼容未包裹 data 的裸任务响应', async () => {
+test('supports bare task responses not wrapped in data', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => {
@@ -119,7 +119,7 @@ test('兼容未包裹 data 的裸任务响应', async () => {
   assert.equal(seen[0].status, 'completed')
 })
 
-test('一直 processing：按整体上限停止轮询并回调 timeout（#79 回归）', async () => {
+test('stays processing: stops polling at the overall cap and calls back timeout (#79 regression)', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => {
@@ -129,25 +129,25 @@ test('一直 processing：按整体上限停止轮询并回调 timeout（#79 回
   const seen = []
   watcher.watch('t1', (event) => seen.push(event))
 
-  // 上限内保持每 3 秒一次轮询，不提前放弃
+  // Within the cap, keep polling every 3 seconds; don't give up early
   await clock.advance(TASK_WATCH_MAX_DURATION_MS - TASK_WATCH_INTERVAL_MS)
   assert.equal(seen.length, 0)
   assert.equal(polls, (TASK_WATCH_MAX_DURATION_MS - TASK_WATCH_INTERVAL_MS) / TASK_WATCH_INTERVAL_MS)
 
-  // 到达上限：停止轮询并回调一次 timeout
+  // At the cap: stop polling and call back timeout once
   await clock.advance(TASK_WATCH_INTERVAL_MS)
   assert.equal(seen.length, 1)
   assert.equal(seen[0].status, 'timeout')
   assert.equal(watcher.size(), 0)
 
-  // 之后不再发请求
+  // No more requests after that
   const after = polls
   await clock.advance(TASK_WATCH_INTERVAL_MS * 10)
   assert.equal(polls, after)
   assert.equal(seen.length, 1)
 })
 
-test('接口持续报错同样受整体上限约束（#79 回归）', async () => {
+test('persistent API errors are also bound by the overall cap (#79 regression)', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => {
@@ -168,7 +168,7 @@ test('接口持续报错同样受整体上限约束（#79 回归）', async () =
   assert.equal(polls, after)
 })
 
-test('返回空同样受整体上限约束（#79 回归）', async () => {
+test('empty responses are also bound by the overall cap (#79 regression)', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => {
@@ -184,7 +184,7 @@ test('返回空同样受整体上限约束（#79 回归）', async () => {
   assert.equal(polls, TASK_WATCH_MAX_DURATION_MS / TASK_WATCH_INTERVAL_MS)
 })
 
-test('到时限那一轮拿到终态则按终态回调，不误报 timeout', async () => {
+test('a terminal state on the cap round calls back as terminal, without a false timeout', async () => {
   const clock = makeClock()
   let polls = 0
   const responses = Array.from({ length: TASK_WATCH_MAX_DURATION_MS / TASK_WATCH_INTERVAL_MS - 1 }, () => ({
@@ -203,7 +203,7 @@ test('到时限那一轮拿到终态则按终态回调，不误报 timeout', asy
   assert.equal(watcher.size(), 0)
 })
 
-test('stopAll 清掉全部未结束的监视（组件卸载路径）', async () => {
+test('stopAll clears all unfinished watchers (component unmount path)', async () => {
   const clock = makeClock()
   let polls = 0
   const watcher = makeWatcher(clock, async () => {

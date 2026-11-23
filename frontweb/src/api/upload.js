@@ -2,9 +2,9 @@ import request from '@/utils/request'
 
 export const uploadAPI = {
   /**
-   * 上传图片文件，返回 { url, local_path }。需传 File 对象。
+   * Upload an image file; returns { url, local_path }. A File object is required.
    * @param {File} file
-   * @param {{ dramaId?: number|string|null }} [opts] 有剧集 id 时写入 projects/…/uploads/，否则仍为根目录 uploads/
+   * @param {{ dramaId?: number|string|null }} [opts] When a drama id is given, files go under projects/…/uploads/; otherwise they stay in the root uploads/ folder
    */
   uploadImage(file, opts = {}) {
     const form = new FormData()
@@ -18,9 +18,9 @@ export const uploadAPI = {
     })
   },
   /**
-   * 从图片（base64 data URL 或 http URL）提取实体特征描述，不依赖已有实体 ID。
+   * Extract an entity's feature description from an image (base64 data URL or http URL), without needing an existing entity ID.
    * entityType: 'character' | 'scene' | 'prop'
-   * imageUrl: data:image/xxx;base64,... 或 http URL
+   * imageUrl: data:image/xxx;base64,... or an http URL
    */
   extractDescriptionFromImage(entityType, imageUrl, entityName) {
     return request.post('/extract-description-from-image', {

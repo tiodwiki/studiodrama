@@ -4,7 +4,7 @@ import { taskAPI } from '@/api/task'
 import { imagesAPI } from '@/api/images'
 import { videosAPI } from '@/api/videos'
 
-/** 资源类型常量 */
+/** Resource type constants */
 export const GEN_RESOURCE = {
   CHAR_IMAGE: 'char_image',
   PROP_IMAGE: 'prop_image',
@@ -21,9 +21,9 @@ export const GEN_RESOURCE = {
   GENERATE_STORY: 'generate_story',
 }
 
-/** 超过此时间仍为 running 且无进展则自动清理（毫秒） */
+/** Running tasks with no progress past this time are cleaned up automatically (ms) */
 const STALE_TASK_MS = 30 * 60 * 1000
-/** 后端任务 updated_at 长时间不变，视为重启后僵尸任务（毫秒） */
+/** A backend task whose updated_at stays unchanged for this long is treated as a zombie task left by a restart (ms) */
 const ORPHAN_PROCESSING_MS = 10 * 60 * 1000
 
 const LAST_FRAME_TYPES = new Set(['last', 'storyboard_last', 'tail', 'last_frame'])
@@ -60,12 +60,12 @@ function isOrphanedProcessingTask(remote, staleMs = ORPHAN_PROCESSING_MS) {
   return Date.now() - updatedAt > staleMs
 }
 
-const ORPHAN_TASK_MSG = '任务长时间无进展，可能因服务重启而中断，请重新操作'
-const USER_CANCEL_TASK_MSG = '用户已取消'
+const ORPHAN_TASK_MSG = 'Task stalled for a long time, possibly interrupted by a service restart; please try again'
+const USER_CANCEL_TASK_MSG = 'Cancelled by user'
 
 function taskFailMessage(t) {
-  if (!t) return '任务失败'
-  return (t.error || t.message || '任务失败').trim()
+  if (!t) return 'Task failed'
+  return (t.error || t.message || 'Task failed').trim()
 }
 
 export const useGenerationTaskStore = defineStore('generationTask', () => {
@@ -73,9 +73,9 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
   const tasks = ref(new Map())
   /** @type {Map<string, Promise>} taskId → poll promise */
   const pollPromises = ref(new Map())
-  /** 本会话已处理过的恢复 taskId，避免切集重复注册 */
+  /** taskIds already restored in this session, to avoid duplicate registration when switching episodes */
   const recoveredTaskIds = ref(new Set())
-  /** 用户或系统主动停止轮询的 taskId */
+  /** taskIds whose polling was stopped by the user or the system */
   const cancelledPollTaskIds = ref(new Set())
 
   const runningTasks = computed(() => {
@@ -163,14 +163,14 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
     return runningTasks.value
   }
 
-  /** 停止指定 taskId 的轮询并清除 store 中的 running 状态 */
+  /** Stop polling for the given taskId and clear its running state in the store */
   function stopPollingTask(taskId, reason) {
     if (!taskId) return
     cancelledPollTaskIds.value = new Set([...cancelledPollTaskIds.value, taskId])
-    markFailed({ taskId }, reason || '任务已停止')
+    markFailed({ taskId }, reason || 'Task stopped')
   }
 
-  /** 取消任务：通知后端并停止前端轮询 */
+  /** Cancel a task: notify the backend and stop frontend polling */
   async function cancelTask(meta, options = {}) {
     const reason = options.reason || USER_CANCEL_TASK_MSG
     const taskId = typeof meta === 'string' ? meta : meta?.taskId
@@ -187,16 +187,16 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
     markFailed(key, reason)
   }
 
-  /** 清除所有 running 任务（页面级兜底） */
+  /** Clear all running tasks (page-level fallback) */
   function clearAllRunningTasks(reason) {
     for (const t of [...runningTasks.value]) {
       if (t.taskId) stopPollingTask(t.taskId, reason)
-      else markFailed(t, reason || '已清除')
+      else markFailed(t, reason || 'Cleared')
     }
   }
 
   /**
-   * 校验 store 中 running 任务是否与后端一致；清理已完成/失败/超时的僵尸条目。
+   * Check whether running tasks in the store match the backend; clean up finished/failed/timed-out zombie entries.
    */
   async function reconcileRunningTasks(ctx = {}) {
     const { characters = [], props = [], scenes = [], storyboards = [] } = ctx
@@ -205,7 +205,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
 
     for (const t of running) {
       if (t.startedAt && now - t.startedAt > STALE_TASK_MS) {
-        markFailed(t, '任务等待超时，已自动清除（请刷新确认是否已完成）')
+        markFailed(t, 'Task wait timed out and was cleared automatically (refresh to confirm whether it finished)')
         continue
       }
 
@@ -228,7 +228,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
             markFailed(t, ORPHAN_TASK_MSG)
           }
         } catch (_) {
-          // 网络异常跳过，下次 reconcile 再试
+          // Skip on network errors; retry on the next reconcile
         }
         continue
       }
@@ -249,10 +249,10 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
   }
 
   /**
-   * 轮询异步任务；同一 taskId 只轮询一次，多路 await 共享结果。
+   * Poll an async task; each taskId is polled only once, with concurrent awaiters sharing the result.
    */
   function pollTask(taskId, meta, onDone, options = {}) {
-    if (!taskId) return Promise.resolve({ status: 'failed', error: '缺少 task_id' })
+    if (!taskId) return Promise.resolve({ status: 'failed', error: 'Missing task_id' })
 
     const key = markRunning({ ...meta, taskId })
 
@@ -270,8 +270,8 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
     const promise = new Promise((resolve) => {
       const tick = async () => {
         if (stopped || cancelledPollTaskIds.value.has(taskId)) {
-          markFailed(key, '任务轮询已停止')
-          return resolve({ status: 'cancelled', error: '任务轮询已停止' })
+          markFailed(key, 'Task polling stopped')
+          return resolve({ status: 'cancelled', error: 'Task polling stopped' })
         }
         attempts++
         try {
@@ -310,7 +310,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
           setTimeout(tick, interval)
         } else {
           const timeoutMsg = options.timeoutMessage
-            || '生成任务已超时（超过15分钟），请刷新页面查看是否已完成'
+            || 'Generation task timed out (over 15 minutes); refresh the page to check whether it finished'
           markFailed(key, timeoutMsg)
           if (showTimeoutToast && options.ElMessage) {
             options.ElMessage.warning(timeoutMsg)
@@ -335,7 +335,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
   }
 
   /**
-   * 若 task 仍在运行且尚未轮询，则 attach 轮询（用于页面刷新/切集恢复）。
+   * If the task is still running and not yet polled, attach polling (used when the page reloads or the episode is restored).
    */
   async function attachPollIfNeeded(taskId, meta, onDone, options = {}) {
     if (!taskId) return null
@@ -365,7 +365,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
         return { status: 'completed', result: t.result }
       }
     } catch (_) {
-      // 网络异常时仍尝试轮询
+      // Keep trying to poll even on network errors
     }
 
     markRunning({ ...meta, taskId })
@@ -380,7 +380,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
         if (t.status === 'completed') markDone({ ...meta, taskId })
         else if (t.status === 'failed') markFailed({ ...meta, taskId }, taskFailMessage(t))
         else if (!isActiveTaskStatus(t.status)) markDone({ ...meta, taskId })
-        else if (cancelledPollTaskIds.value.has(taskId)) markFailed({ ...meta, taskId }, '任务轮询已停止')
+        else if (cancelledPollTaskIds.value.has(taskId)) markFailed({ ...meta, taskId }, 'Task polling stopped')
       } catch (_) {}
       return
     }
@@ -392,7 +392,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
   }
 
   /**
-   * 从后端恢复当前集进行中的图片/视频/合成任务，并重新 attach 轮询。
+   * Restore the current episode's in-progress image/video/merge tasks from the backend and re-attach polling.
    */
   async function recoverPendingForEpisode(ctx) {
     const {
@@ -427,8 +427,8 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
     const sceneIdSet = new Set(scenes.map((s) => Number(s.id)))
     const propIdSet = new Set(props.map((p) => Number(p.id)))
     const epLabel = dramaTitle
-      ? `${dramaTitle} · 第${episodeNumber ?? ''}集`
-      : `第${episodeNumber ?? episodeId}集`
+      ? `${dramaTitle} · Ep. ${episodeNumber ?? ''}`
+      : `Ep. ${episodeNumber ?? episodeId}`
 
     const pollOpts = { ElMessage, showErrorToast: false, showTimeoutToast: false }
 
@@ -446,20 +446,20 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
         const sb = storyboards.find((s) => Number(s.id) === resourceId)
         const num = sb?.storyboard_number ?? resourceId
         label = resourceType === GEN_RESOURCE.SB_LAST_IMAGE
-          ? `${epLabel} 尾帧 #${num}`
+          ? `${epLabel} Last frame #${num}`
           : resourceType === GEN_RESOURCE.SB_FIRST_IMAGE
-            ? `${epLabel} 首帧 #${num}`
-            : `${epLabel} 分镜图 #${num}`
+            ? `${epLabel} First frame #${num}`
+            : `${epLabel} Storyboard image #${num}`
       } else if (img.character_id != null && charIdSet.has(Number(img.character_id))) {
         resourceType = GEN_RESOURCE.CHAR_IMAGE
         resourceId = Number(img.character_id)
         const c = characters.find((x) => Number(x.id) === resourceId)
-        label = `${epLabel} 角色图: ${c?.name || resourceId}`
+        label = `${epLabel} Character image: ${c?.name || resourceId}`
       } else if (img.scene_id != null && sceneIdSet.has(Number(img.scene_id))) {
         resourceType = GEN_RESOURCE.SCENE_IMAGE
         resourceId = Number(img.scene_id)
         const s = scenes.find((x) => Number(x.id) === resourceId)
-        label = `${epLabel} 场景图: ${s?.location || resourceId}`
+        label = `${epLabel} Scene image: ${s?.location || resourceId}`
       } else {
         return
       }
@@ -493,7 +493,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
         episodeNumber,
         resourceType: GEN_RESOURCE.SB_VIDEO,
         resourceId,
-        label: `${epLabel} 分镜视频 #${num}`,
+        label: `${epLabel} Storyboard video #${num}`,
       }
       _recoverAttachTask(vid.task_id, meta, () => callbacks.onStoryboardMedia?.(resourceId), pollOpts)
     }
@@ -528,16 +528,16 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
             episodeNumber,
             resourceType: GEN_RESOURCE.EPISODE_MERGE,
             resourceId: Number(episodeId),
-            label: `${epLabel} 合成视频`,
+            label: `${epLabel} Merged video`,
             taskId: t.id,
           }
           _recoverAttachTask(t.id, meta, () => callbacks.onDramaRefresh?.(), pollOpts)
           continue
         }
         const extractTypeMap = {
-          prop_extraction: { resourceType: GEN_RESOURCE.EXTRACT_PROPS, label: `${epLabel} 提取道具` },
-          background_extraction: { resourceType: GEN_RESOURCE.EXTRACT_SCENES, label: `${epLabel} 提取场景` },
-          storyboard_generation: { resourceType: GEN_RESOURCE.GENERATE_STORYBOARD, label: `${epLabel} AI生成分镜` },
+          prop_extraction: { resourceType: GEN_RESOURCE.EXTRACT_PROPS, label: `${epLabel} Extract props` },
+          background_extraction: { resourceType: GEN_RESOURCE.EXTRACT_SCENES, label: `${epLabel} Extract scenes` },
+          storyboard_generation: { resourceType: GEN_RESOURCE.GENERATE_STORYBOARD, label: `${epLabel} AI-generated storyboards` },
         }
         const extractCfg = extractTypeMap[t.type]
         if (extractCfg) {
@@ -555,7 +555,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
         }
       }
 
-      // 角色提取 task 挂在 dramaId 上，同一 taskId 只恢复一次（避免多集重复显示）
+      // Character-extraction tasks hang off dramaId; each taskId is restored only once (avoids showing it for multiple episodes)
       const dramaTasks = await taskAPI.listByResource(String(dramaId)).catch(() => [])
       for (const t of dramaTasks || []) {
         if (!isActiveTaskStatus(t.status)) continue
@@ -569,7 +569,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
           episodeNumber,
           resourceType: GEN_RESOURCE.EXTRACT_CHARACTERS,
           resourceId: Number(episodeId),
-          label: `${epLabel} 提取角色`,
+          label: `${epLabel} Extract characters`,
           taskId: t.id,
         }
         _recoverAttachTask(t.id, meta, () => callbacks.onDramaRefresh?.(), pollOpts)
@@ -588,7 +588,7 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
           episodeNumber,
           resourceType: GEN_RESOURCE.GENERATE_STORY,
           resourceId: Number(dramaId),
-          label: `${dramaTitle || '项目'} 生成剧本`,
+          label: `${dramaTitle || 'Project'} · Generate script`,
           taskId: t.id,
         }
         _recoverAttachTask(t.id, meta, () => callbacks.onDramaRefresh?.(), pollOpts)
@@ -617,15 +617,15 @@ export const useGenerationTaskStore = defineStore('generationTask', () => {
       await Promise.all([
         ...[...charIdSet].map((id) => {
           const c = characters.find((x) => Number(x.id) === Number(id))
-          return attachResourceTask(id, GEN_RESOURCE.CHAR_IMAGE, `${epLabel} 角色图: ${c?.name || id}`)
+          return attachResourceTask(id, GEN_RESOURCE.CHAR_IMAGE, `${epLabel} Character image: ${c?.name || id}`)
         }),
         ...[...propIdSet].map((id) => {
           const p = props.find((x) => Number(x.id) === Number(id))
-          return attachResourceTask(id, GEN_RESOURCE.PROP_IMAGE, `${epLabel} 道具图: ${p?.name || id}`)
+          return attachResourceTask(id, GEN_RESOURCE.PROP_IMAGE, `${epLabel} Prop image: ${p?.name || id}`)
         }),
         ...[...sceneIdSet].map((id) => {
           const s = scenes.find((x) => Number(x.id) === Number(id))
-          return attachResourceTask(id, GEN_RESOURCE.SCENE_IMAGE, `${epLabel} 场景图: ${s?.location || id}`)
+          return attachResourceTask(id, GEN_RESOURCE.SCENE_IMAGE, `${epLabel} Scene image: ${s?.location || id}`)
         }),
       ])
 

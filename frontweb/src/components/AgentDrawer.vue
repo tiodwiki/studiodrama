@@ -1,40 +1,40 @@
 <template>
-  <el-drawer :model-value="open" title="助手" direction="rtl" size="400px" @close="emit('update:open', false)">
+  <el-drawer :model-value="open" title="Assistant" direction="rtl" size="400px" @close="emit('update:open', false)">
     <div class="agent-drawer">
       <el-select
         v-if="showEpisodePicker"
         :model-value="agent.episodeId"
         class="episode-picker"
-        placeholder="当前集"
+        placeholder="Current episode"
         clearable
         @change="agent.setEpisodeId"
       >
         <el-option
           v-for="episode in agent.episodes"
           :key="episode.id"
-          :label="episode.title || ('第' + (episode.episode_number || '') + '集')"
+          :label="episode.title || ('Ep. ' + (episode.episode_number || ''))"
           :value="episode.id"
         />
       </el-select>
 
       <div ref="logRef" class="log">
-        <p v-if="!messages.length && !errorText" class="empty">可以让我看看这个项目，或改剧本、角色、场景和分镜。</p>
+        <p v-if="!messages.length && !errorText" class="empty">I can review this project, or edit the script, characters, scenes, and storyboards.</p>
         <article v-for="(message, index) in messages" :key="index" class="bubble" :class="message.role">
           <p v-if="message.text">{{ message.text }}</p>
           <p v-if="message.summary" class="summary">{{ message.summary }}</p>
           <img v-if="thumb(message)" :src="thumb(message)" alt="" />
           <div v-if="message.approval && message.approval.pending" class="approval">
-            <span>删除{{ message.approval.label || '这一项' }}？</span>
-            <el-button size="small" type="danger" @click="decide(message, true)">允许</el-button>
-            <el-button size="small" @click="decide(message, false)">拒绝</el-button>
+            <span>Delete {{ message.approval.label || 'this item' }}?</span>
+            <el-button size="small" type="danger" @click="decide(message, true)">Allow</el-button>
+            <el-button size="small" @click="decide(message, false)">Deny</el-button>
           </div>
         </article>
         <p v-if="errorText" class="error">{{ errorText }}</p>
       </div>
 
       <form class="composer" @submit.prevent="send">
-        <el-input v-model="draft" type="textarea" :rows="3" placeholder="说说要改什么" :disabled="busy" />
-        <el-button type="primary" native-type="submit" :loading="busy" :disabled="!draft.trim()">发送</el-button>
+        <el-input v-model="draft" type="textarea" :rows="3" placeholder="Tell me what to change" :disabled="busy" />
+        <el-button type="primary" native-type="submit" :loading="busy" :disabled="!draft.trim()">Send</el-button>
       </form>
     </div>
   </el-drawer>
@@ -96,18 +96,18 @@ function taskResult(data) {
 function watchTask(taskId, message) {
   taskWatcher.watch(taskId, ({ status, task }) => {
     if (status === 'timeout') {
-      message.summary = '生成仍在后台进行，已停止自动查询；完成后可在媒体库查看结果'
+      message.summary = 'Generation is still running in the background; auto-checking has stopped — you can view the result in the Media Library when it finishes'
       return
     }
     const result = taskResult(task)
     message.imageUrl = result.image_url || message.imageUrl
     message.localPath = result.local_path || message.localPath
     if (status === 'failed') {
-      message.summary = task.error || task.message || '生成失败'
+      message.summary = task.error || task.message || 'Generation failed'
     } else if (result.count != null) {
-      message.summary = `已完成，共 ${result.count} 个`
+      message.summary = `Done, ${result.count} in total`
     } else {
-      message.summary = '已完成'
+      message.summary = 'Done'
     }
     notifyChanged('generate_image')
   })
@@ -120,7 +120,7 @@ function onEvent(event) {
     if (last && last.role === 'assistant' && last.streaming) last.text += event.text || ''
     else messages.value.push({ role: 'assistant', text: event.text || '', streaming: true })
   } else if (event.type === 'tool-call') {
-    messages.value.push({ role: 'assistant', text: '', summary: `正在使用 ${event.toolName || '工具'}` })
+    messages.value.push({ role: 'assistant', text: '', summary: `Using ${event.toolName || 'tool'}` })
   } else if (event.type === 'tool-result') {
     const message = {
       role: 'assistant',
@@ -145,7 +145,7 @@ function onEvent(event) {
       },
     })
   } else if (event.type === 'error') {
-    errorText.value = event.message || '对话失败'
+    errorText.value = event.message || 'Chat failed'
   }
   scrollDown()
 }
@@ -167,7 +167,7 @@ async function send() {
   try {
     await agentAPI.chat(chatBody({ message }), onEvent)
   } catch (err) {
-    errorText.value = err.message || '对话失败'
+    errorText.value = err.message || 'Chat failed'
   } finally {
     busy.value = false
     for (const item of messages.value) item.streaming = false
@@ -184,7 +184,7 @@ async function decide(message, approved) {
     const call = approved ? agentAPI.approve : agentAPI.decline
     await call(chatBody({ runId: card.runId, toolCallId: card.toolCallId }), onEvent)
   } catch (err) {
-    errorText.value = err.message || '确认失败'
+    errorText.value = err.message || 'Confirmation failed'
     card.pending = true
   } finally {
     busy.value = false
@@ -205,7 +205,7 @@ async function loadHistory() {
     }
     scrollDown()
   } catch (err) {
-    errorText.value = err.message || '助手未就绪'
+    errorText.value = err.message || 'Assistant not ready'
   }
 }
 

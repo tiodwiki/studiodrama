@@ -4,9 +4,9 @@ import { parseSseBlock } from '@/utils/agentStream'
 async function readError(response) {
   try {
     const data = await response.json()
-    return data?.error?.message || '请求失败'
+    return data?.error?.message || 'Request failed'
   } catch (_) {
-    return '请求失败'
+    return 'Request failed'
   }
 }
 

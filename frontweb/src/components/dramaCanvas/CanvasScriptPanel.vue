@@ -8,42 +8,42 @@
     @wheel.stop
   >
     <div class="panel-head">
-      <span>剧本 · 第 {{ episode?.episode_number ?? '?' }} 集</span>
+      <span>Script · Ep. {{ episode?.episode_number ?? '?' }}</span>
       <div class="head-right">
         <span v-if="busyLabel" class="busy-tag">{{ busyLabel }}</span>
-        <el-button link size="small" @click.stop="closePanel">收起</el-button>
+        <el-button link size="small" @click.stop="closePanel">Collapse</el-button>
       </div>
     </div>
 
-    <p class="flow-hint">创作起点：编写剧本 → 提取角色/场景/道具 → AI 生成分镜 → 生图/生视频</p>
+    <p class="flow-hint">Starting point: write the script → extract characters/scenes/props → AI-generate storyboards → generate images/videos</p>
 
     <el-form label-position="left" label-width="44px" size="small" class="compact-form">
-      <el-form-item label="集标题">
-        <el-input v-model="form.title" placeholder="第 N 集" />
+      <el-form-item label="Episode title">
+        <el-input v-model="form.title" placeholder="Ep. N" />
       </el-form-item>
-      <el-form-item label="剧本">
+      <el-form-item label="Script">
         <el-input
           v-model="form.scriptContent"
           type="textarea"
           :rows="6"
           resize="vertical"
-          placeholder="在此粘贴或编写本集剧本…"
+          placeholder="Paste or write this episode's script here…"
           class="script-textarea"
         />
       </el-form-item>
     </el-form>
 
     <div class="stats-row">
-      <span>素材：{{ charCount }} 角色 · {{ sceneCount }} 场景 · {{ propCount }} 道具</span>
-      <span class="len">{{ scriptLen }} 字</span>
+      <span>Assets: {{ charCount }} characters · {{ sceneCount }} scenes · {{ propCount }} props</span>
+      <span class="len">{{ scriptLen }} chars</span>
     </div>
 
     <div class="panel-actions">
-      <el-button size="small" type="primary" :loading="saving" @click.stop="onSave">保存剧本</el-button>
-      <el-button size="small" :loading="extracting" @click.stop="onExtractChars">提取角色</el-button>
-      <el-button size="small" :loading="extracting" @click.stop="onExtractScenes">提取场景</el-button>
-      <el-button size="small" :loading="extracting" @click.stop="onExtractProps">提取道具</el-button>
-      <el-button size="small" type="warning" :loading="extracting" @click.stop="onExtractAll">一键提取</el-button>
+      <el-button size="small" type="primary" :loading="saving" @click.stop="onSave">Save script</el-button>
+      <el-button size="small" :loading="extracting" @click.stop="onExtractChars">Extract characters</el-button>
+      <el-button size="small" :loading="extracting" @click.stop="onExtractScenes">Extract scenes</el-button>
+      <el-button size="small" :loading="extracting" @click.stop="onExtractProps">Extract props</el-button>
+      <el-button size="small" type="warning" :loading="extracting" @click.stop="onExtractAll">Extract all</el-button>
     </div>
   </div>
 </template>
@@ -77,7 +77,7 @@ const busyLabel = computed(() => {
 })
 
 function syncForm(ep) {
-  form.title = ep?.title || `第${ep?.episode_number ?? ''}集`
+  form.title = ep?.title || `Ep. ${ep?.episode_number ?? ''}`
   form.scriptContent = ep?.script_content || ''
 }
 
@@ -93,7 +93,7 @@ function getScriptApi() {
 
 async function onSave() {
   if (!form.scriptContent.trim()) {
-    ElMessage.warning('请先填写剧本内容')
+    ElMessage.warning('Please enter the script content first')
     return
   }
   saving.value = true
@@ -103,7 +103,7 @@ async function onSave() {
       title: form.title,
     })
   } catch (e) {
-    ElMessage.error(e?.message || '保存失败')
+    ElMessage.error(e?.message || 'Failed to save')
   } finally {
     saving.value = false
   }
@@ -136,7 +136,7 @@ async function onExtractProps() {
 
 async function onExtractAll() {
   if (!form.scriptContent.trim()) {
-    ElMessage.warning('请先填写剧本')
+    ElMessage.warning('Please enter the script first')
     return
   }
   await runExtract(() =>

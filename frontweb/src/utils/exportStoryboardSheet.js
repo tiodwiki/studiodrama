@@ -1,29 +1,29 @@
-/** 分镜表导出列：每镜头一行，每个元素类型一列 */
+/** Storyboard sheet export columns: one row per shot, one column per element type */
 const COLUMNS = [
-  '镜头序号',
-  '镜号',
-  '镜头标题',
-  '段幕',
-  '时长(秒)',
-  '景别',
-  '运镜',
-  '场景',
-  '角色',
-  '道具',
-  '地点',
-  '时间',
-  '镜头描述',
-  '对白',
-  '解说旁白',
-  '动作',
-  '结果',
-  '氛围',
-  '布局描述',
-  '首帧提示词',
-  '尾帧提示词',
-  '图片提示词',
-  '视频提示词',
-  '全能片段',
+  'Shot No.',
+  'Shot',
+  'Shot Title',
+  'Act',
+  'Duration (s)',
+  'Shot Size',
+  'Camera Move',
+  'Scene',
+  'Characters',
+  'Props',
+  'Location',
+  'Time',
+  'Shot Description',
+  'Dialogue',
+  'Narration',
+  'Action',
+  'Result',
+  'Mood',
+  'Layout Description',
+  'First-Frame Prompt',
+  'Last-Frame Prompt',
+  'Image Prompt',
+  'Video Prompt',
+  'Omni Segment',
 ]
 
 function cellText(v) {
@@ -46,32 +46,32 @@ function escapeCsvCell(s) {
 }
 
 function charBlock(char) {
-  const name = cellText(char.name) || '未命名'
+  const name = cellText(char.name) || 'Unnamed'
   const parts = [
-    char.appearance && `外貌：${char.appearance}`,
-    char.personality && `性格：${char.personality}`,
-    char.description && `描述：${char.description}`,
-    char.polished_prompt && `提示词：${char.polished_prompt}`,
+    char.appearance && `Appearance: ${char.appearance}`,
+    char.personality && `Personality: ${char.personality}`,
+    char.description && `Description: ${char.description}`,
+    char.polished_prompt && `Prompt: ${char.polished_prompt}`,
   ].filter(Boolean)
   return parts.length ? `${name}\n${parts.join('\n')}` : name
 }
 
 function sceneBlock(scene) {
-  const head = cellText(scene.location) || '未命名场景'
+  const head = cellText(scene.location) || 'Unnamed scene'
   const parts = [
-    scene.time && `时间：${scene.time}`,
-    scene.prompt && `提示词：${scene.prompt}`,
-    scene.polished_prompt && `润色：${scene.polished_prompt}`,
+    scene.time && `Time: ${scene.time}`,
+    scene.prompt && `Prompt: ${scene.prompt}`,
+    scene.polished_prompt && `Polished: ${scene.polished_prompt}`,
   ].filter(Boolean)
   return parts.length ? `${head}\n${parts.join('\n')}` : head
 }
 
 function propBlock(prop) {
-  const name = cellText(prop.name) || '未命名'
+  const name = cellText(prop.name) || 'Unnamed'
   const parts = [
-    prop.type && `类型：${prop.type}`,
-    prop.description && `描述：${prop.description}`,
-    prop.prompt && `提示词：${prop.prompt}`,
+    prop.type && `Type: ${prop.type}`,
+    prop.description && `Description: ${prop.description}`,
+    prop.prompt && `Prompt: ${prop.prompt}`,
   ].filter(Boolean)
   return parts.length ? `${name}\n${parts.join('\n')}` : name
 }
@@ -97,7 +97,7 @@ function field(getField, sb, key) {
  * @param {Function} [ctx.getFirstFramePrompt] - (sbId) => string
  * @param {Function} [ctx.getLastFramePrompt] - (sbId) => string
  */
-/** 构建分镜表数据：严格一行对应一个分镜 */
+/** Build storyboard sheet data: strictly one row per storyboard */
 export function buildStoryboardSheetRows(ctx) {
   const {
     storyboards = [],
@@ -117,8 +117,8 @@ export function buildStoryboardSheetRows(ctx) {
     const segmentTitle = cellText(sb.segment_title)
     const segmentIndex = sb.segment_index != null ? Number(sb.segment_index) + 1 : ''
     const segment = segmentTitle
-      ? (segmentIndex ? `第${segmentIndex}幕·${segmentTitle}` : segmentTitle)
-      : (segmentIndex ? `第${segmentIndex}幕` : '')
+      ? (segmentIndex ? `Act ${segmentIndex} · ${segmentTitle}` : segmentTitle)
+      : (segmentIndex ? `Act ${segmentIndex}` : '')
 
     const scene = getScene?.(sbId)
     const chars = getCharacters?.(sbId) || []
@@ -127,7 +127,7 @@ export function buildStoryboardSheetRows(ctx) {
     rows.push([
       i + 1,
       sb.storyboard_number ?? i + 1,
-      cellText(field(getField, sb, 'title')) || `镜头${i + 1}`,
+      cellText(field(getField, sb, 'title')) || `Shot ${i + 1}`,
       segment,
       field(getField, sb, 'duration') || sb.duration || '',
       field(getField, sb, 'shot_type'),
@@ -155,11 +155,11 @@ export function buildStoryboardSheetRows(ctx) {
 }
 
 function formatExcelCellContent(s) {
-  // Excel 识别 &#10; 为单元格内换行，避免 <br/> 在部分软件里被拆成多行
+  // Excel treats &#10; as an in-cell line break; avoid <br/> being split into multiple rows by some apps
   return escapeHtml(s).replace(/\n/g, '&#10;')
 }
 
-/** 导出为 Excel 可打开的 HTML 表格（.xls，无需额外依赖） */
+/** Export as an HTML table Excel can open (.xls, no extra dependencies) */
 export function downloadStoryboardExcel(rows, filename) {
   const tdStyle = 'style="white-space:normal;vertical-align:top;mso-data-placement:same-cell;"'
   const header = COLUMNS.map((c) => `<th>${escapeHtml(c)}</th>`).join('')
@@ -171,7 +171,7 @@ export function downloadStoryboardExcel(rows, filename) {
   const html = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
 <head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-<x:Name>分镜表</x:Name></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>
+<x:Name>Storyboard Sheet</x:Name></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>
 <body><table border="1"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`
 
   const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8' })
@@ -182,7 +182,7 @@ export function downloadStoryboardExcel(rows, filename) {
   URL.revokeObjectURL(a.href)
 }
 
-/** CSV 备选（部分环境 .xls 受限时使用） */
+/** CSV fallback (used when .xls is restricted in some environments) */
 export function downloadStoryboardCsv(rows, filename) {
   const lines = [
     COLUMNS.map(escapeCsvCell).join(','),

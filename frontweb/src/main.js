@@ -1,12 +1,12 @@
 import { createApp, h } from 'vue'
 import './styles/theme.css'
-// 初始化主题（必须在挂载前执行）
+// Initialize the theme (must run before mount)
 import './composables/useTheme.js'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import { ElConfigProvider } from 'element-plus'
 import 'element-plus/dist/index.css'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
+import en from 'element-plus/dist/locale/en.mjs'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
@@ -35,5 +35,5 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 
 app.use(pinia)
 app.use(router)
-app.use(ElementPlus, { locale: zhCn })
+app.use(ElementPlus, { locale: en })
 app.mount('#app')

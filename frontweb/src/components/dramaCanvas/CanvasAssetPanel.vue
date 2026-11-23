@@ -10,7 +10,7 @@
   >
     <div class="panel-head">
       <span>{{ kindLabel }}</span>
-      <el-button link size="small" @click.stop="closePanel">收起</el-button>
+      <el-button link size="small" @click.stop="closePanel">Collapse</el-button>
     </div>
 
     <div class="panel-body">
@@ -20,7 +20,7 @@
           <div v-else-if="!generating" class="preview-empty">{{ kindIcon }}</div>
           <div v-if="generating || nodeBusy" class="preview-loading">
             <span class="spinner" />
-            <span>{{ nodeBusy?.message || '生成参考图…' }}</span>
+            <span>{{ nodeBusy?.message || 'Generating reference image…' }}</span>
           </div>
         </div>
         <div v-if="entityStatus" class="entity-status" :class="'st-' + entityStatus">{{ entityStatusLabel }}</div>
@@ -30,83 +30,83 @@
         <el-form label-position="left" label-width="44px" size="small" class="panel-form compact-form">
           <template v-if="kind === 'character'">
             <div class="form-row-2">
-              <el-form-item label="名称" class="flex-1">
-                <el-input v-model="form.name" placeholder="角色名" />
+              <el-form-item label="Name" class="flex-1">
+                <el-input v-model="form.name" placeholder="Character name" />
               </el-form-item>
-              <el-form-item label="类型" class="type-field">
+              <el-form-item label="Type" class="type-field">
                 <el-select
                   v-model="form.role"
                   clearable
-                  placeholder="类型"
+                  placeholder="Type"
                   teleported
                   popper-class="canvas-panel-popper"
                   @visible-change="onSelectVisibleChange"
                 >
-                  <el-option label="主角" value="main" />
-                  <el-option label="配角" value="supporting" />
+                  <el-option label="Lead" value="main" />
+                  <el-option label="Supporting" value="supporting" />
                 </el-select>
               </el-form-item>
             </div>
-            <el-form-item label="外貌">
+            <el-form-item label="Appearance">
               <el-input
                 v-model="form.appearance"
                 type="textarea"
                 :rows="2"
                 resize="vertical"
-                placeholder="外貌描述"
+                placeholder="Appearance description"
               />
             </el-form-item>
-            <el-form-item label="简介">
+            <el-form-item label="Bio">
               <el-input
                 v-model="form.description"
                 type="textarea"
                 :rows="2"
                 resize="vertical"
-                placeholder="角色简介"
+                placeholder="Character bio"
               />
             </el-form-item>
           </template>
 
           <template v-else-if="kind === 'scene'">
             <div class="form-row-2">
-              <el-form-item label="地点" class="flex-1">
-                <el-input v-model="form.location" placeholder="场景地点" />
+              <el-form-item label="Location" class="flex-1">
+                <el-input v-model="form.location" placeholder="Scene location" />
               </el-form-item>
-              <el-form-item label="时间" class="time-field">
-                <el-input v-model="form.time" placeholder="白天/夜" />
+              <el-form-item label="Time" class="time-field">
+                <el-input v-model="form.time" placeholder="Day/Night" />
               </el-form-item>
             </div>
-            <el-form-item label="描述">
+            <el-form-item label="Description">
               <el-input
                 v-model="form.prompt"
                 type="textarea"
                 :rows="2"
                 resize="vertical"
-                placeholder="场景描述"
+                placeholder="Scene description"
               />
             </el-form-item>
           </template>
 
           <template v-else>
-            <el-form-item label="名称">
-              <el-input v-model="form.name" placeholder="道具名称" />
+            <el-form-item label="Name">
+              <el-input v-model="form.name" placeholder="Prop name" />
             </el-form-item>
-            <el-form-item label="描述">
+            <el-form-item label="Description">
               <el-input
                 v-model="form.description"
                 type="textarea"
                 :rows="2"
                 resize="vertical"
-                placeholder="道具描述"
+                placeholder="Prop description"
               />
             </el-form-item>
-            <el-form-item label="提示">
+            <el-form-item label="Prompt">
               <el-input
                 v-model="form.prompt"
                 type="textarea"
                 :rows="2"
                 resize="vertical"
-                placeholder="生图提示词"
+                placeholder="Image prompt"
               />
             </el-form-item>
           </template>
@@ -115,7 +115,7 @@
     </div>
 
     <div class="panel-actions">
-      <el-button size="small" :loading="saving" @click.stop="saveAsset">保存</el-button>
+      <el-button size="small" :loading="saving" @click.stop="saveAsset">Save</el-button>
       <el-button
         v-if="canGenerate || generating"
         size="small"
@@ -123,10 +123,10 @@
         :loading="generating"
         @click.stop="generateImage"
       >
-        生成参考图
+        Generate reference image
       </el-button>
-      <el-button size="small" plain @click.stop="highlightRelated">关联分镜</el-button>
-      <el-button size="small" type="danger" plain @click.stop="deleteAsset">删除</el-button>
+      <el-button size="small" plain @click.stop="highlightRelated">Linked storyboards</el-button>
+      <el-button size="small" type="danger" plain @click.stop="deleteAsset">Delete</el-button>
     </div>
   </div>
 </template>
@@ -161,8 +161,8 @@ const form = reactive({
 })
 
 const kindLabel = computed(() => {
-  const map = { character: '角色', scene: '场景', prop: '道具' }
-  return map[props.kind] || '素材'
+  const map = { character: 'Character', scene: 'Scene', prop: 'Prop' }
+  return map[props.kind] || 'Asset'
 })
 
 const kindIcon = computed(() => {
@@ -175,8 +175,8 @@ const canGenerate = computed(() => !previewUrl.value)
 const entityStatus = computed(() => props.entity?.status || '')
 const entityStatusLabel = computed(() => {
   const s = entityStatus.value
-  const map = { pending: '待生成', processing: '生成中', completed: '已完成', failed: '失败' }
-  return map[s] || (previewUrl.value ? '已有参考图' : '无参考图')
+  const map = { pending: 'Pending', processing: 'Generating', completed: 'Completed', failed: 'Failed' }
+  return map[s] || (previewUrl.value ? 'Has reference image' : 'No reference image')
 })
 
 const nodeBusy = computed(() => {
@@ -207,11 +207,11 @@ function closePanel() {
 
 async function saveAsset() {
   saving.value = true
-  ctx?.nodeStatus?.set(props.nodeId, { step: 'save', message: '保存中…' })
+  ctx?.nodeStatus?.set(props.nodeId, { step: 'save', message: 'Saving…' })
   try {
     if (props.kind === 'character') {
       if (!form.name.trim()) {
-        ElMessage.warning('请填写角色名称')
+        ElMessage.warning('Please enter a character name')
         return
       }
       await characterAPI.update(props.entity.id, {
@@ -222,7 +222,7 @@ async function saveAsset() {
       })
     } else if (props.kind === 'scene') {
       if (!form.location.trim()) {
-        ElMessage.warning('请填写场景地点')
+        ElMessage.warning('Please enter a scene location')
         return
       }
       await sceneAPI.update(props.entity.id, {
@@ -232,7 +232,7 @@ async function saveAsset() {
       })
     } else {
       if (!form.name.trim()) {
-        ElMessage.warning('请填写道具名称')
+        ElMessage.warning('Please enter a prop name')
         return
       }
       await propAPI.update(props.entity.id, {
@@ -241,10 +241,10 @@ async function saveAsset() {
         prompt: form.prompt.trim() || undefined,
       })
     }
-    ElMessage.success('已保存')
+    ElMessage.success('Saved')
     await ctx?.refreshDrama?.(true)
   } catch (e) {
-    ElMessage.error(e?.message || '保存失败')
+    ElMessage.error(e?.message || 'Failed to save')
   } finally {
     saving.value = false
     if (!generating.value) ctx?.nodeStatus?.clear(props.nodeId)
@@ -253,13 +253,13 @@ async function saveAsset() {
 
 async function deleteAsset() {
   const label = props.kind === 'scene'
-    ? (props.entity.location || '未命名')
-    : (props.entity.name || '未命名')
+    ? (props.entity.location || 'Unnamed')
+    : (props.entity.name || 'Unnamed')
   try {
-    await ElMessageBox.confirm(`确定删除「${label.slice(0, 20)}」？`, '删除确认', {
+    await ElMessageBox.confirm(`Are you sure you want to delete "${label.slice(0, 20)}"?`, 'Confirm deletion', {
       type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
     })
     if (props.kind === 'character') {
       await characterAPI.delete(props.entity.id)
@@ -269,11 +269,11 @@ async function deleteAsset() {
       await propAPI.delete(props.entity.id)
     }
     ctx?.clearFocusedNode?.()
-    ElMessage.success('已删除')
+    ElMessage.success('Deleted')
     await ctx?.refresh?.()
   } catch (e) {
     if (e === 'cancel') return
-    ElMessage.error(e?.message || '删除失败')
+    ElMessage.error(e?.message || 'Failed to delete')
   }
 }
 
@@ -285,9 +285,9 @@ async function generateImage() {
       entity: props.entity,
       nodeId: props.nodeId,
     })
-    ElMessage.success('参考图已生成')
+    ElMessage.success('Reference image generated')
   } catch (e) {
-    ElMessage.error(e?.message || '生成失败')
+    ElMessage.error(e?.message || 'Generation failed')
   } finally {
     generating.value = false
   }

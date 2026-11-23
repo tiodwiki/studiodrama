@@ -1,12 +1,12 @@
 <template>
   <div class="episode-batch-import-trigger">
     <el-button size="small" @click="openDialog">
-      <el-icon><Upload /></el-icon>批量导入剧集
+      <el-icon><Upload /></el-icon>Batch import episodes
     </el-button>
 
     <el-dialog
       v-model="visible"
-      title="批量导入剧集"
+      title="Batch import episodes"
       width="920px"
       append-to-body
       destroy-on-close
@@ -14,80 +14,80 @@
     >
       <div class="batch-import-dialog">
         <el-tabs v-model="activeTab" class="batch-import-tabs">
-          <el-tab-pane label="1. 导入设置" name="config">
+          <el-tab-pane label="1. Import settings" name="config">
             <div class="batch-import-panel">
               <div class="batch-import-toolbar">
                 <input ref="fileInputRef" type="file" accept=".txt,text/plain" style="display:none" @change="onFileChange" />
                 <el-button @click="fileInputRef?.click()">
-                  <el-icon><Upload /></el-icon>选择 TXT 文件
+                  <el-icon><Upload /></el-icon>Choose TXT file
                 </el-button>
                 <span class="batch-import-file" :class="{ 'is-empty': !fileName }">
-                  {{ fileName || '未选择文件' }}
+                  {{ fileName || 'No file selected' }}
                 </span>
               </div>
 
               <el-form label-width="120px" class="batch-import-form">
-                <el-form-item label="章节正则">
-                  <el-input v-model="chapterPattern" placeholder="例如：^\s*(第\d+章[^\n]*)" />
+                <el-form-item label="Chapter pattern">
+                  <el-input v-model="chapterPattern" placeholder="e.g. ^\s*(Chapter\d+[^\n]*)" />
                 </el-form-item>
-                <el-form-item label="每集章节数">
+                <el-form-item label="Chapters per episode">
                   <el-input-number v-model="chaptersPerEpisode" :min="1" :max="100" />
                 </el-form-item>
               </el-form>
 
               <div class="batch-import-tip-block">
-                <div class="batch-import-tip">将提前准备好的小说原文或者剧本内容的.txt文件导入系统</div>
-                <div class="batch-import-tip">请正确输入用于匹配章节标题的正则表达式。</div>
-                <div class="batch-import-tip">示例：<code class="batch-import-code">^\s*(第\d+章[^\n]*)</code>、<code class="batch-import-code">^\s*(第\d+集[^\n]*)</code></div>
-                <div class="batch-import-tip">点击“确认导入配置”后，会先解析章节并切换到预览页。</div>
+                <div class="batch-import-tip">Import a prepared .txt file of novel text or script content into the system</div>
+                <div class="batch-import-tip">Enter the regular expression used to match chapter titles correctly.</div>
+                <div class="batch-import-tip">Example: <code class="batch-import-code">^\s*(Chapter\d+[^\n]*)</code> or <code class="batch-import-code">^\s*(Episode\d+[^\n]*)</code></div>
+                <div class="batch-import-tip">After clicking "Confirm import settings", chapters are parsed first and the preview page opens.</div>
               </div>
             </div>
           </el-tab-pane>
 
-          <el-tab-pane label="2. 预览确认" name="preview" :disabled="!previewReady">
+          <el-tab-pane label="2. Preview & confirm" name="preview" :disabled="!previewReady">
             <div class="batch-import-panel">
               <template v-if="previewEpisodes.length">
                 <div class="batch-import-preview-header">
-                  <span>共识别 {{ previewChapters.length }} 章，预计导入 {{ previewEpisodes.length }} 集</span>
+                  <span>Identified {{ previewChapters.length }} chapters; about {{ previewEpisodes.length }} episodes will be imported</span>
                 </div>
                 <el-table :data="previewEpisodes" border stripe height="420" class="batch-import-preview-table">
-                  <el-table-column prop="episode_number" label="集数" width="80" align="center" />
-                  <el-table-column prop="title" label="集标题" min-width="220" show-overflow-tooltip />
-                  <el-table-column label="包含章节" min-width="260" show-overflow-tooltip>
+                  <el-table-column prop="episode_number" label="Ep. No." width="80" align="center" />
+                  <el-table-column prop="title" label="Episode title" min-width="220" show-overflow-tooltip />
+                  <el-table-column label="Chapters" min-width="260" show-overflow-tooltip>
                     <template #default="scope">
-                      {{ scope.row.chapter_titles.join('、') || '未识别章节标题' }}
+                      {{ scope.row.chapter_titles.join(', ') || 'No chapter title identified' }}
                     </template>
                   </el-table-column>
-                  <el-table-column label="内容预览" min-width="320" show-overflow-tooltip>
+                  <el-table-column label="Content preview" min-width="320" show-overflow-tooltip>
                     <template #default="scope">
                       <div class="batch-import-preview-cell batch-import-preview-cell--single-line">
-                        {{ scope.row.script_content || '暂无内容' }}
+                        {{ scope.row.script_content || 'No content yet' }}
                       </div>
                     </template>
                   </el-table-column>
                 </el-table>
               </template>
-              <div v-else class="batch-import-empty">请先在上一步确认导入配置</div>
+              <div v-else class="batch-import-empty">Please confirm the import settings in the previous step</div>
             </div>
           </el-tab-pane>
         </el-tabs>
       </div>
       <template #footer>
-        <el-button @click="visible = false">取消</el-button>
-        <el-button v-if="activeTab === 'preview'" @click="activeTab = 'config'">上一步</el-button>
+        <el-button @click="visible = false">Cancel</el-button>
+        <el-button v-if="activeTab === 'preview'" @click="activeTab = 'config'">Previous</el-button>
         <el-button
           v-if="activeTab === 'config'"
           type="primary"
           :disabled="!rawText.trim()"
           @click="confirmConfig"
-        >确认导入配置</el-button>
+        >Confirm import settings</el-button>
         <el-button
           v-else
           type="primary"
           :disabled="!previewEpisodes.length"
           :loading="importing"
           @click="confirmImport"
-        >确认导入集数</el-button>
+        >Confirm episode import</el-button>
       </template>
     </el-dialog>
   </div>
@@ -154,18 +154,18 @@ function onFileChange(event) {
     rawText.value = String(ev.target?.result || '')
   }
   reader.onerror = () => {
-    ElMessage.error('读取文件失败')
+    ElMessage.error('Failed to read file')
   }
   reader.readAsText(file, 'utf-8')
 }
 
 function createChapterRegex(pattern) {
   const source = String(pattern || '').trim()
-  if (!source) throw new Error('请输入章节正则')
+  if (!source) throw new Error('Please enter a chapter pattern')
   try {
     return new RegExp(source, 'gm')
   } catch {
-    throw new Error('章节正则格式不正确')
+    throw new Error('Invalid chapter pattern')
   }
 }
 
@@ -174,7 +174,7 @@ function splitNovelChapters(text, pattern) {
   if (!normalized) return []
   const regex = createChapterRegex(pattern)
   const matches = [...normalized.matchAll(regex)]
-  if (!matches.length) throw new Error('未匹配到任何章节，请调整章节正则')
+  if (!matches.length) throw new Error('No chapters matched; adjust the chapter pattern')
   return matches.map((match, index) => {
     const title = String(match[1] || match[0] || '').trim()
     const titleStart = match.index ?? 0
@@ -184,7 +184,7 @@ function splitNovelChapters(text, pattern) {
       : normalized.length
     const content = normalized.slice(contentStart, nextTitleStart).trim()
     return {
-      title: title || `第${index + 1}章`,
+      title: title || `Chapter ${index + 1}`,
       content,
     }
   }).filter((chapter) => chapter.title || chapter.content)
@@ -216,32 +216,32 @@ function buildEpisodesFromChapters(chapters, sizeValue) {
 
 function confirmConfig() {
   if (!rawText.value.trim()) {
-    ElMessage.warning('请先选择 TXT 文件')
+    ElMessage.warning('Please choose a TXT file first')
     return
   }
   try {
     const chapters = splitNovelChapters(rawText.value, chapterPattern.value)
     const episodes = buildEpisodesFromChapters(chapters, chaptersPerEpisode.value)
     if (!episodes.length) {
-      ElMessage.warning('未生成可导入的集数')
+      ElMessage.warning('No importable episodes were generated')
       return
     }
     previewChapters.value = chapters
     previewEpisodes.value = episodes
     previewReady.value = true
     activeTab.value = 'preview'
-    ElMessage.success(`已识别 ${chapters.length} 章，可导入 ${episodes.length} 集`)
+    ElMessage.success(`Identified ${chapters.length} chapters; ${episodes.length} episodes can be imported`)
   } catch (e) {
     previewReady.value = false
     previewChapters.value = []
     previewEpisodes.value = []
-    ElMessage.error(e.message || '章节预览失败')
+    ElMessage.error(e.message || 'Chapter preview failed')
   }
 }
 
 async function confirmImport() {
   if (!previewEpisodes.value.length) {
-    ElMessage.warning('请先完成预览')
+    ElMessage.warning('Please finish the preview first')
     return
   }
   importing.value = true
@@ -253,10 +253,10 @@ async function confirmImport() {
       description: null,
       duration: 0,
     })))
-    ElMessage.success(`已导入 ${previewEpisodes.value.length} 集`)
+    ElMessage.success(`Imported ${previewEpisodes.value.length} episodes`)
     resetState()
   } catch (e) {
-    ElMessage.error(e.message || '批量导入失败')
+    ElMessage.error(e.message || 'Batch import failed')
   } finally {
     importing.value = false
   }

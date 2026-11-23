@@ -5,7 +5,7 @@
       class="omni-at-editor"
       contenteditable="true"
       spellcheck="false"
-      data-placeholder="输入 @ 选择素材；编辑区显示 @场景名 / @角色名，保存与提交仍为 @图片N"
+      data-placeholder="Type @ to pick an asset; the editor shows @SceneName / @CharacterName, but saving and submission still use @图片N"
       @input="onInput"
       @blur="onBlur"
       @keydown="onKeydown"
@@ -21,7 +21,7 @@
         role="listbox"
         @mousedown.prevent
       >
-        <div v-if="!slots.length" class="omni-at-menu-empty">当前没有可用的参考图（请为场景 / 角色 / 物品选择带图素材）</div>
+        <div v-if="!slots.length" class="omni-at-menu-empty">No reference images available yet (pick assets with images for scenes / characters / items)</div>
         <button
           v-for="s in slots"
           :key="s.index"
@@ -38,16 +38,16 @@
             <span class="omni-at-menu-tag" :class="'omni-at-menu-tag--' + s.kind">{{ kindLabel(s.kind) }}</span>
             <span class="omni-at-menu-name">{{ s.name }}</span>
             <span class="omni-at-menu-at">{{ menuPrimaryAt(s) }}</span>
-            <span class="omni-at-menu-at-sub">提交 {{ canonicalAt(s.index) }}</span>
+            <span class="omni-at-menu-at-sub">Submit {{ canonicalAt(s.index) }}</span>
           </span>
         </button>
       </div>
     </teleport>
     <div class="omni-at-footer">
-      <el-tooltip content="复制为 @图片N 格式（与提交视频一致）" placement="top">
+      <el-tooltip content="Copy as @图片N format (same as video submission)" placement="top">
         <el-button type="default" text size="small" class="omni-at-copy-btn" @click="onCopyCanonical">
           <el-icon><DocumentCopy /></el-icon>
-          复制提示词
+          Copy prompt
         </el-button>
       </el-tooltip>
     </div>
@@ -83,10 +83,10 @@ let skipNextModelWatch = false
 const CHIP_CLASS = 'omni-at-chip'
 
 function kindLabel(kind) {
-  if (kind === 'scene') return '场景'
-  if (kind === 'character') return '角色'
-  if (kind === 'prop') return '物品'
-  return '参考'
+  if (kind === 'scene') return 'Scene'
+  if (kind === 'character') return 'Character'
+  if (kind === 'prop') return 'Item'
+  return 'Reference'
 }
 
 function slotByIndex(index) {
@@ -100,7 +100,7 @@ function canonicalAt(index) {
   return `@图片${n}`
 }
 
-/** 编辑区展示用 @token；与存库/提交的 @图片N 一一对应 */
+/** Display @token for the editor; maps one-to-one to the stored/submitted @图片N */
 function makeDisplayAtToken(index) {
   const n = Number(index)
   const slot = slotByIndex(n)
@@ -109,7 +109,7 @@ function makeDisplayAtToken(index) {
   const list = props.slots || []
   const dup = list.filter((x) => String(x.name || '').trim() === name).length > 1
   if (!dup) return `@${name}`
-  const prefix = slot.kind === 'scene' ? '场景' : slot.kind === 'prop' ? '物品' : '角色'
+  const prefix = slot.kind === 'scene' ? 'Scene' : slot.kind === 'prop' ? 'Item' : 'Character'
   return `@${prefix}·${name}`
 }
 
@@ -138,7 +138,7 @@ function applyPlainTextToEditor(el, text) {
     span.textContent = disp
     span.setAttribute('role', 'button')
     span.setAttribute('tabindex', '0')
-    span.setAttribute('aria-label', `${disp}（提交为 ${canonicalAt(m[1])}），点击可更换`)
+    span.setAttribute('aria-label', `${disp} (submitted as ${canonicalAt(m[1])}); click to replace`)
     span.addEventListener('mousedown', onChipMouseDown)
     span.addEventListener('click', onChipClick)
     el.appendChild(span)
@@ -147,7 +147,7 @@ function applyPlainTextToEditor(el, text) {
   if (last < raw.length) el.appendChild(document.createTextNode(raw.slice(last)))
 }
 
-/** 规范串：仅含 @图片N，供 v-model / 存库 / 提交视频 / 复制 */
+/** Canonical string: contains only @图片N; used for v-model / storage / video submission / copying */
 function serializeEditor(el) {
   if (!el) return ''
   let out = ''
@@ -173,7 +173,7 @@ function chipCanonicalLength(node) {
   return canonicalAt(node.dataset?.n).length
 }
 
-/** 光标在「规范串」中的偏移（与 serializeEditor 一致） */
+/** Cursor offset within the "canonical string" (same as serializeEditor) */
 function getCaretCanonicalOffset(el) {
   const win = el?.ownerDocument?.defaultView || window
   const sel = win.getSelection()
@@ -369,7 +369,7 @@ function onPickSlot(index) {
     replaceChipEl.dataset.n = String(index)
     const disp = makeDisplayAtToken(index)
     replaceChipEl.textContent = disp
-    replaceChipEl.setAttribute('aria-label', `${disp}（提交为 ${canonicalAt(index)}），点击可更换`)
+    replaceChipEl.setAttribute('aria-label', `${disp} (submitted as ${canonicalAt(index)}); click to replace`)
     const next = serializeEditor(el)
     skipNextModelWatch = true
     emit('update:modelValue', next)
@@ -426,7 +426,7 @@ watch(
       if (n == null) return
       const disp = makeDisplayAtToken(n)
       chip.textContent = disp
-      chip.setAttribute('aria-label', `${disp}（提交为 ${canonicalAt(n)}），点击可更换`)
+      chip.setAttribute('aria-label', `${disp} (submitted as ${canonicalAt(n)}); click to replace`)
     })
   },
   { deep: true }
@@ -445,7 +445,7 @@ async function onCopyCanonical() {
   const text = serializeEditor(el)
   try {
     await navigator.clipboard.writeText(text)
-    ElMessage.success('已复制（@图片N 格式，与提交一致）')
+    ElMessage.success('Copied (@图片N format, same as submission)')
   } catch (_) {
     try {
       const ta = document.createElement('textarea')
@@ -456,9 +456,9 @@ async function onCopyCanonical() {
       ta.select()
       document.execCommand('copy')
       document.body.removeChild(ta)
-      ElMessage.success('已复制（@图片N 格式）')
+      ElMessage.success('Copied (@图片N format)')
     } catch (e2) {
-      ElMessage.error(e2?.message || '复制失败')
+      ElMessage.error(e2?.message || 'Copy failed')
     }
   }
 }
@@ -494,9 +494,6 @@ onBeforeUnmount(() => {
 }
 .omni-at-copy-btn:hover {
   color: #c4b5fd !important;
-}
-html.light .omni-at-copy-btn {
-  color: #6d28d9 !important;
 }
 .omni-at-editor {
   flex: 1;
@@ -542,23 +539,6 @@ html.light .omni-at-copy-btn {
   background: rgba(139, 92, 246, 0.38);
   border-color: #a78bfa;
 }
-html.light .omni-at-editor {
-  color: #1f2937;
-  background: var(--el-fill-color-blank, #fff);
-  border-color: var(--el-border-color, #dcdfe6);
-}
-html.light .omni-at-editor:focus {
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 1px rgba(124, 58, 237, 0.2) inset;
-}
-html.light :deep(.omni-at-chip) {
-  color: #5b21b6;
-  background: rgba(124, 58, 237, 0.12);
-  border-color: rgba(124, 58, 237, 0.35);
-}
-html.light :deep(.omni-at-chip:hover) {
-  background: rgba(124, 58, 237, 0.2);
-}
 </style>
 
 <style>
@@ -572,20 +552,12 @@ html.light :deep(.omni-at-chip:hover) {
   border: 1px solid rgba(248, 250, 252, 0.18);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
-html.light .omni-at-menu {
-  background: #fff;
-  border-color: #e2e8f0;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
-}
 .omni-at-menu-empty {
   font-size: 12px;
   color: #94a3b8;
   padding: 8px 6px;
   max-width: 260px;
   line-height: 1.45;
-}
-html.light .omni-at-menu-empty {
-  color: #64748b;
 }
 .omni-at-menu-item {
   display: flex;
@@ -607,12 +579,6 @@ html.light .omni-at-menu-empty {
 .omni-at-menu-item:hover {
   background: rgba(148, 163, 184, 0.15);
 }
-html.light .omni-at-menu-item {
-  color: #0f172a;
-}
-html.light .omni-at-menu-item:hover {
-  background: #f1f5f9;
-}
 .omni-at-menu-thumb-wrap {
   flex-shrink: 0;
   width: 44px;
@@ -621,10 +587,6 @@ html.light .omni-at-menu-item:hover {
   overflow: hidden;
   background: #0f172a;
   border: 1px solid rgba(148, 163, 184, 0.25);
-}
-html.light .omni-at-menu-thumb-wrap {
-  background: #f8fafc;
-  border-color: #e2e8f0;
 }
 .omni-at-menu-thumb {
   width: 100%;
@@ -671,22 +633,6 @@ html.light .omni-at-menu-thumb-wrap {
   background: rgba(245, 158, 11, 0.2);
   color: #fcd34d;
 }
-html.light .omni-at-menu-tag {
-  color: #475569;
-  background: #e2e8f0;
-}
-html.light .omni-at-menu-tag--scene {
-  color: #166534;
-  background: #dcfce7;
-}
-html.light .omni-at-menu-tag--character {
-  color: #1e40af;
-  background: #dbeafe;
-}
-html.light .omni-at-menu-tag--prop {
-  color: #92400e;
-  background: #fef3c7;
-}
 .omni-at-menu-name {
   font-size: 12px;
   font-weight: 500;
@@ -694,9 +640,6 @@ html.light .omni-at-menu-tag--prop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-html.light .omni-at-menu-name {
-  color: #334155;
 }
 .omni-at-menu-at {
   font-size: 11px;
@@ -707,11 +650,5 @@ html.light .omni-at-menu-name {
   font-size: 10px;
   font-family: ui-monospace, monospace;
   color: #94a3b8;
-}
-html.light .omni-at-menu-at {
-  color: #6d28d9;
-}
-html.light .omni-at-menu-at-sub {
-  color: #64748b;
 }
 </style>

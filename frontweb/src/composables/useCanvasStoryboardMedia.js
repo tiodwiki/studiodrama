@@ -3,7 +3,7 @@ import { imagesAPI } from '@/api/images'
 import { videosAPI } from '@/api/videos'
 
 /**
- * 加载当前剧集分镜的 images / videos 列表（与 FilmCreate.loadStoryboardMedia 对齐）
+ * Load the current episode's storyboard images / videos lists (kept in sync with FilmCreate.loadStoryboardMedia)
  */
 export function useCanvasStoryboardMedia() {
   const imagesBySbId = ref({})

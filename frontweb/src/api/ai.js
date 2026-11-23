@@ -19,11 +19,11 @@ export const aiAPI = {
   testConnection(body) {
     return request.post('/ai-configs/test', body)
   },
-  /** 即梦2角色认证：GET /api/business/v1/assets（body: base_url, api_key, limit?, cursor?） */
+  /** Jimeng 2 character verification: GET /api/business/v1/assets (body: base_url, api_key, limit?, cursor?) */
   listJimeng2MaterialAssets(body) {
     return request.post('/ai-configs/jimeng2-list-assets', body)
   },
-  /** ModelArk 私有资产库：action + payload，见 AI 配置页 SD2 资产管理 */
+  /** ModelArk private asset library: action + payload, see the AI Config page > SD2 Asset Management */
   modelArkAsset(body) {
     return request.post('/ai-configs/model-ark-asset', body)
   },

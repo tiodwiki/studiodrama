@@ -11,16 +11,16 @@
       <Handle type="source" :position="Position.Right" />
       <CanvasNodeStatusOverlay :node-id="id" />
       <div class="head">
-        <span class="badge">📜 剧本</span>
-        <span class="ep">第 {{ data.episode?.episode_number ?? '?' }} 集</span>
+        <span class="badge">📜 Script</span>
+        <span class="ep">Ep. {{ data.episode?.episode_number ?? '?' }}</span>
       </div>
       <div class="preview">{{ previewText }}</div>
       <div class="meta">
-        <span>{{ charCount }} 角色</span>
-        <span>{{ sceneCount }} 场景</span>
-        <span>{{ propCount }} 道具</span>
+        <span>{{ charCount }} Characters</span>
+        <span>{{ sceneCount }} Scenes</span>
+        <span>{{ propCount }} Props</span>
       </div>
-      <div class="hint">{{ showPanel ? '下方可编辑与提取' : '单击展开 · 创作起点' }}</div>
+      <div class="hint">{{ showPanel ? 'Edit and extract below' : 'Click to expand · starting point' }}</div>
     </div>
     <CanvasScriptPanel
       v-if="showPanel"
@@ -48,7 +48,7 @@ const showPanel = computed(() => ctx?.focusedNodeId?.value === props.id)
 const hasScript = computed(() => !!(props.data.episode?.script_content || '').trim())
 const previewText = computed(() => {
   if (props.data.summary) return props.data.summary
-  return hasScript.value ? '（剧本已填写）' : '暂无剧本，点击编辑'
+  return hasScript.value ? '(Script entered)' : 'No script yet; click to edit'
 })
 
 const charCount = computed(() => (ctx?.drama?.value?.characters || []).length)

@@ -1,6 +1,6 @@
 <template>
   <div class="style-picker-wrap">
-    <!-- 触发按钮，外观与 el-select 一致 -->
+    <!-- Trigger button, styled like el-select -->
     <div
       class="style-picker-trigger"
       :class="{ 'has-value': !!modelValue }"
@@ -17,10 +17,10 @@
       </span>
     </div>
 
-    <!-- 选择弹窗 -->
+    <!-- Picker dialog -->
     <el-dialog
       v-model="visible"
-      title="选择生成风格"
+      title="Choose a generation style"
       width="90vw"
       style="max-width: 1100px"
       class="style-picker-dialog"
@@ -31,14 +31,14 @@
       <div class="spd-search">
         <el-input
           v-model="search"
-          placeholder="搜索风格名称..."
+          placeholder="Search style names..."
           clearable
           style="width: 240px"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
         <span v-if="modelValue" class="spd-selected-hint">
-          已选：{{ getStyleLabel(modelValue) || displayLabel }}
+          Selected: {{ getStyleLabel(modelValue) || displayLabel }}
         </span>
       </div>
 
@@ -70,7 +70,7 @@
         </template>
 
         <template v-if="showCustomSection">
-          <div class="spd-group-title">其他</div>
+          <div class="spd-group-title">Other</div>
           <div class="spd-grid">
             <div
               class="spd-item"
@@ -78,9 +78,9 @@
               @click="openCustomEditor"
             >
               <div class="spd-thumb" :style="{ background: CUSTOM_SWATCH }">
-                <span class="spd-thumb-text">自定</span>
+                <span class="spd-thumb-text">Custom</span>
               </div>
-              <div class="spd-name">自定义</div>
+              <div class="spd-name">Custom</div>
               <div v-if="modelValue === CUSTOM_STYLE_VALUE" class="spd-check">✓</div>
             </div>
           </div>
@@ -93,20 +93,20 @@
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="描述画面风格，例如：赛博朋克水墨，霓虹灯映在宣纸上…"
+            placeholder="Describe the visual style, e.g. cyberpunk ink wash, neon light on rice paper…"
           />
           <div class="spd-custom-actions">
-            <el-button @click="showCustomEditor = false">取消</el-button>
-            <el-button type="primary" @click="confirmCustom">确认</el-button>
+            <el-button @click="showCustomEditor = false">Cancel</el-button>
+            <el-button type="primary" @click="confirmCustom">Confirm</el-button>
           </div>
         </div>
 
-        <div v-if="filteredGroups.length === 0 && !showCustomSection" class="spd-empty">没有匹配的风格</div>
+        <div v-if="filteredGroups.length === 0 && !showCustomSection" class="spd-empty">No matching styles</div>
       </div>
 
       <template #footer>
-        <el-button @click="clearAndClose">清除选择</el-button>
-        <el-button type="primary" @click="visible = false">完成</el-button>
+        <el-button @click="clearAndClose">Clear selection</el-button>
+        <el-button type="primary" @click="visible = false">Done</el-button>
       </template>
     </el-dialog>
   </div>
@@ -124,7 +124,7 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   customPrompt: { type: String, default: '' },
   options: { type: Array, default: () => [] },
-  placeholder: { type: String, default: '图片/视频风格' },
+  placeholder: { type: String, default: 'Image/video style' },
 })
 
 const emit = defineEmits(['update:modelValue', 'update:customPrompt', 'change'])
@@ -140,7 +140,7 @@ const selectedOption = computed(() => allOptions.value.find((o) => o.value === p
 const isCustom = computed(() => props.modelValue === CUSTOM_STYLE_VALUE)
 
 const displayLabel = computed(() => {
-  if (isCustom.value) return '自定义'
+  if (isCustom.value) return 'Custom'
   return selectedOption.value?.label || ''
 })
 
@@ -152,7 +152,7 @@ const triggerSwatchStyle = computed(() => {
 const showCustomSection = computed(() => {
   const kw = search.value.trim().toLowerCase()
   if (!kw) return true
-  return '自定义'.includes(kw) || 'custom'.includes(kw) || kw.includes('自定义') || kw.includes('custom')
+  return 'custom'.includes(kw) || kw.includes('custom')
 })
 
 const filteredGroups = computed(() => {
@@ -180,7 +180,7 @@ function openCustomEditor() {
 function confirmCustom() {
   const text = customDraft.value.trim()
   if (!text) {
-    ElMessage.warning('请填写画风描述')
+    ElMessage.warning('Please enter a style description')
     return
   }
   emit('update:customPrompt', text)
@@ -268,7 +268,7 @@ function clearAndClose() {
   color: var(--el-color-primary);
 }
 
-/* 弹窗内部 */
+/* Inside the dialog */
 .spd-search {
   display: flex;
   align-items: center;

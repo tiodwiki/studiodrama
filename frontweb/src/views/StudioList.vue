@@ -2,17 +2,17 @@
   <div v-loading="loading" class="studio-list">
     <header class="studio-list-header">
       <div>
-        <el-button text @click="router.push('/')">返回项目</el-button>
-        <h1>自由画布</h1>
+        <el-button text @click="router.push('/')">Back to projects</el-button>
+        <h1>Free Canvas</h1>
       </div>
-      <el-button v-if="canvases.length" type="primary" :loading="creating" @click="onCreate">新建画布</el-button>
+      <el-button v-if="canvases.length" type="primary" :loading="creating" @click="onCreate">New canvas</el-button>
     </header>
 
     <p v-if="error" class="studio-list-error">{{ error }}</p>
 
     <div v-else-if="!loading && canvases.length === 0" class="studio-list-empty">
-      <p>还没有画布</p>
-      <el-button type="primary" :loading="creating" @click="onCreate">新建画布</el-button>
+      <p>No canvases yet</p>
+      <el-button type="primary" :loading="creating" @click="onCreate">New canvas</el-button>
     </div>
 
     <div v-else class="studio-list-grid">
@@ -23,7 +23,7 @@
         class="studio-card"
         @click="router.push('/studio/' + canvas.id)"
       >
-        <span class="studio-card-title">{{ canvas.title || '未命名画布' }}</span>
+        <span class="studio-card-title">{{ canvas.title || 'Unnamed canvas' }}</span>
         <span class="studio-card-time">{{ formatTime(canvas.updated_at) }}</span>
       </button>
     </div>
@@ -62,7 +62,7 @@ async function load() {
     canvases.value = Array.isArray(rows) ? rows : []
   } catch (err) {
     canvases.value = []
-    error.value = err?.message || '画布列表加载失败'
+    error.value = err?.message || 'Failed to load canvas list'
   } finally {
     loading.value = false
   }
@@ -72,11 +72,11 @@ async function onCreate() {
   if (creating.value) return
   creating.value = true
   try {
-    const canvas = await create('未命名画布')
+    const canvas = await create('Unnamed canvas')
     if (canvas?.id == null) return
     await router.push('/studio/' + canvas.id)
   } catch {
-    // 拦截器已提示
+    // The interceptor already showed a message
   } finally {
     creating.value = false
   }

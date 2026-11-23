@@ -7,8 +7,8 @@ import { useGenerationTaskStore, GEN_RESOURCE } from '@/stores/generationTaskSto
 import { buildExtractTaskMeta, isEpisodeExtractRunning } from '@/composables/useGenerationTaskSync'
 
 /**
- * 道具管理 Composable
- * @param {object} deps - 共享依赖
+ * Prop management composable
+ * @param {object} deps - shared dependencies
  * @param {object} deps.store - Pinia store
  * @param {import('vue').ComputedRef} deps.dramaId
  * @param {import('vue').ComputedRef} deps.currentEpisodeId
@@ -25,7 +25,7 @@ export function useProps(deps) {
   function buildPropImageMeta(prop) {
     const dramaTitle = store.drama?.title || ''
     const epNum = store.currentEpisode?.episode_number
-    const epLabel = dramaTitle ? `${dramaTitle} · 第${epNum ?? ''}集` : `第${epNum ?? ''}集`
+    const epLabel = dramaTitle ? `${dramaTitle} · Ep. ${epNum ?? ''}` : `Ep. ${epNum ?? ''}`
     return {
       dramaId: dramaId.value,
       episodeId: currentEpisodeId.value,
@@ -33,7 +33,7 @@ export function useProps(deps) {
       episodeNumber: epNum,
       resourceType: GEN_RESOURCE.PROP_IMAGE,
       resourceId: prop.id,
-      label: `${epLabel} 道具图: ${prop.name || prop.id}`,
+      label: `${epLabel} Prop image: ${prop.name || prop.id}`,
     }
   }
 
@@ -47,7 +47,7 @@ export function useProps(deps) {
     return new File([u8arr], filename || 'reference.png', { type: mime })
   }
 
-  // ── 道具弹窗状态 ──────────────────────────────────────
+  // ── Prop dialog state ──────────────────────────────────────
   const showAddProp = ref(false)
   const addPropSaving = ref(false)
   const addPropForm = ref({ name: '', type: '', description: '', prompt: '' })
@@ -61,18 +61,18 @@ export function useProps(deps) {
   const addPropRefFileInput = ref(null)
   let editPropPollTimer = null
 
-  // 「添加道具」简单弹窗的独立参考图状态
+  // Standalone reference-image state for the simple "Add prop" dialog
   const addPropAddRefImage = ref(null)
   const addPropAddRefFileInput = ref(null)
   const extractingPropAddDesc = ref(false)
 
-  // ── 道具生成状态 ──────────────────────────────────────
+  // ── Prop generation state ──────────────────────────────────────
   const propsExtracting = computed(() =>
     isEpisodeExtractRunning(genStore, dramaId.value, currentEpisodeId.value, GEN_RESOURCE.EXTRACT_PROPS)
   )
   const generatingPropIds = reactive(new Set())
 
-  // ── 道具库状态 ────────────────────────────────────────
+  // ── Prop library state ────────────────────────────────────────
   const showPropLibrary = ref(false)
   const propLibraryList = ref([])
   const propLibraryLoading = ref(false)
@@ -98,14 +98,14 @@ export function useProps(deps) {
   let dramaAllPropKeywordTimer = null
 
 
-  // ── 函数 ──────────────────────────────────────────────
+  // Functions
   async function onExtractProps() {
     if (!currentEpisodeId.value) {
-      ElMessage.warning('请先完成剧本并保存')
+      ElMessage.warning('Please finish and save the script first')
       return
     }
     const epId = currentEpisodeId.value
-    const meta = buildExtractTaskMeta(store, dramaId.value, epId, GEN_RESOURCE.EXTRACT_PROPS, '提取道具')
+    const meta = buildExtractTaskMeta(store, dramaId.value, epId, GEN_RESOURCE.EXTRACT_PROPS, 'Extract props')
     genStore.markRunning(meta)
     try {
       const res = await propAPI.extractFromScript(epId)
@@ -113,14 +113,14 @@ export function useProps(deps) {
       if (taskId) {
         const pollRes = await pollTask(taskId, () => loadDrama(), meta)
         if (pollRes?.status !== 'failed') {
-          ElMessage.success('道具提取完成')
+          ElMessage.success('Prop extraction complete')
         }
       } else {
         await loadDrama()
-        ElMessage.success('道具提取任务已提交')
+        ElMessage.success('Prop extraction task submitted')
       }
     } catch (e) {
-      ElMessage.error(e.message || '提取失败')
+      ElMessage.error(e.message || 'Extraction failed')
     } finally {
       genStore.markDone(meta)
     }
@@ -175,11 +175,11 @@ export function useProps(deps) {
       const res = await propAPI.generatePrompt(form.id)
       if (res?.prompt) {
         form.prompt = res.prompt
-        ElMessage.success('提示词已生成')
+        ElMessage.success('Prompt generated')
         await loadDrama()
       }
     } catch (e) {
-      ElMessage.error(e.message || '生成提示词失败')
+      ElMessage.error(e.message || 'Failed to generate prompt')
     } finally {
       editPropPromptGenerating.value = false
     }
@@ -194,7 +194,7 @@ export function useProps(deps) {
       const refPath = uploadRes.local_path || uploadRes.url || ''
       await propAPI.putRefImage(propId, refPath)
     } catch (e) {
-      console.warn('[savePropRefImage] 保存参考图失败:', e.message)
+      console.warn('[savePropRefImage] Failed to save reference image:', e.message)
     }
   }
 
@@ -204,9 +204,9 @@ export function useProps(deps) {
     try {
       await propAPI.putRefImage(form.id, null)
       form.ref_image = ''
-      ElMessage.success('参考图已移除')
+      ElMessage.success('Reference image removed')
     } catch (e) {
-      ElMessage.error('移除失败')
+      ElMessage.error('Failed to remove')
     }
   }
 
@@ -218,10 +218,10 @@ export function useProps(deps) {
       const res = await propAPI.extractFromImage(form.id)
       if (res?.description) {
         form.description = res.description
-        ElMessage.success('已从图片提取道具描述')
+        ElMessage.success('Prop description extracted from the image')
       }
     } catch (e) {
-      ElMessage.error(e.message || '提取失败，请检查道具是否已上传参考图片')
+      ElMessage.error(e.message || 'Extraction failed; check whether the prop has a reference image uploaded')
     } finally {
       extractingPropDesc.value = false
     }
@@ -240,9 +240,9 @@ export function useProps(deps) {
       await savePropRefImageIfAny(editPropForm.value.id)
       await loadDrama()
       showEditProp.value = false
-      ElMessage.success('道具已保存')
+      ElMessage.success('Prop saved')
     } catch (e) {
-      ElMessage.error(e.message || '保存失败')
+      ElMessage.error(e.message || 'Failed to save')
     } finally {
       editPropSaving.value = false
     }
@@ -263,9 +263,9 @@ export function useProps(deps) {
       })
       showAddProp.value = false
       await loadDrama()
-      ElMessage.success('道具已添加')
+      ElMessage.success('Prop added')
     } catch (e) {
-      ElMessage.error(e.message || '添加失败')
+      ElMessage.error(e.message || 'Failed to add')
     } finally {
       addPropSaving.value = false
     }
@@ -281,16 +281,16 @@ export function useProps(deps) {
   async function onDeleteProp(prop) {
     try {
       await ElMessageBox.confirm(
-        `确定要删除道具「${(prop.name || '未命名').slice(0, 20)}」吗？此操作不可恢复。`,
-        '删除确认',
-        { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+        `Are you sure you want to delete the prop "${(prop.name || 'Unnamed').slice(0, 20)}"? This cannot be undone.`,
+        'Confirm deletion',
+        { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Cancel' }
       )
       await propAPI.delete(prop.id)
       await loadDrama()
-      ElMessage.success('道具已删除')
+      ElMessage.success('Prop deleted')
     } catch (e) {
       if (e === 'cancel') return
-      ElMessage.error(e.message || '删除失败')
+      ElMessage.error(e.message || 'Failed to delete')
     }
   }
 
@@ -306,9 +306,9 @@ export function useProps(deps) {
       if (taskId) {
         const pollRes = await pollTask(taskId, () => loadDrama(), meta)
         if (pollRes?.status === 'failed') {
-          prop.errorMsg = pollRes.error || '生成失败'
+          prop.errorMsg = pollRes.error || 'Generation failed'
         } else {
-          ElMessage.success('道具图片已生成')
+          ElMessage.success('Prop image generated')
         }
       } else {
         await loadDrama()
@@ -317,19 +317,19 @@ export function useProps(deps) {
           const p = list.find((x) => Number(x.id) === Number(prop.id))
           return !!(p && (p.image_url || p.local_path))
         })
-        ElMessage.success('道具图片已生成')
+        ElMessage.success('Prop image generated')
       }
     } catch (e) {
       console.error(e)
-      prop.errorMsg = e.message || '生成失败'
-      ElMessage.error(e.message || '提交失败')
+      prop.errorMsg = e.message || 'Generation failed'
+      ElMessage.error(e.message || 'Submission failed')
     } finally {
       generatingPropIds.delete(prop.id)
       genStore.markDone(meta)
     }
   }
 
-  // ── 道具库函数 ────────────────────────────────────────
+  // ── Prop library functions ────────────────────────────────────────
   async function loadPropLibraryList() {
     propLibraryLoading.value = true
     try {
@@ -442,11 +442,11 @@ export function useProps(deps) {
         description: editPropLibraryForm.value.description || null,
         tags: editPropLibraryForm.value.tags || null
       })
-      ElMessage.success('已保存')
+      ElMessage.success('Saved')
       showEditPropLibrary.value = false
       loadPropLibraryList()
     } catch (e) {
-      ElMessage.error(e.message || '保存失败')
+      ElMessage.error(e.message || 'Failed to save')
     } finally {
       editPropLibrarySaving.value = false
     }
@@ -455,41 +455,41 @@ export function useProps(deps) {
   async function onDeletePropLibrary(item) {
     try {
       await ElMessageBox.confirm(
-        `确定删除公共道具「${(item.name || '未命名').slice(0, 20)}」吗？`,
-        '删除确认',
-        { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+        `Are you sure you want to delete the shared prop "${(item.name || 'Unnamed').slice(0, 20)}"?`,
+        'Confirm deletion',
+        { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Cancel' }
       )
       await propLibraryAPI.delete(item.id)
-      ElMessage.success('已删除')
+      ElMessage.success('Deleted')
       loadPropLibraryList()
     } catch (e) {
       if (e === 'cancel') return
-      ElMessage.error(e.message || '删除失败')
+      ElMessage.error(e.message || 'Failed to delete')
     }
   }
 
   async function onAddPropToLibrary(prop) {
-    if (!hasAssetImage(prop)) { ElMessage.warning('请先为该道具生成或上传图片'); return }
+    if (!hasAssetImage(prop)) { ElMessage.warning('Please generate or upload an image for this prop first'); return }
     addingPropToLibraryId.value = prop.id
     try {
       await propAPI.addToLibrary(prop.id, {})
-      ElMessage.success('已加入本剧道具库')
+      ElMessage.success('Added to this drama\'s prop library')
       if (showPropLibrary.value) loadPropLibraryList()
     } catch (e) {
-      ElMessage.error(e.message || '加入失败')
+      ElMessage.error(e.message || 'Failed to add')
     } finally {
       addingPropToLibraryId.value = null
     }
   }
 
   async function onAddPropToMaterialLibrary(prop) {
-    if (!hasAssetImage(prop)) { ElMessage.warning('请先为该道具生成或上传图片'); return }
+    if (!hasAssetImage(prop)) { ElMessage.warning('Please generate or upload an image for this prop first'); return }
     addingPropToMaterialId.value = prop.id
     try {
       await propAPI.addToMaterialLibrary(prop.id)
-      ElMessage.success('已加入全局素材库')
+      ElMessage.success('Added to the global asset library')
     } catch (e) {
-      ElMessage.error(e.message || '加入失败')
+      ElMessage.error(e.message || 'Failed to add')
     } finally {
       addingPropToMaterialId.value = null
     }
@@ -497,7 +497,7 @@ export function useProps(deps) {
 
   async function addPropToEpisode(item, scope) {
     if (!store.dramaId || !currentEpisodeId.value) {
-      ElMessage.warning('请先选择本集')
+      ElMessage.warning('Please select this episode first')
       return
     }
     const loadingKey = propAddToEpisodeLoadingKey(scope, item.id)
@@ -513,7 +513,7 @@ export function useProps(deps) {
           image_url: item.image_url || existingProp.image_url || undefined,
           local_path: item.local_path || existingProp.local_path || undefined,
         })
-        ElMessage.success(`「${item.name || '道具'}」已更新到本集`)
+        ElMessage.success(`"${item.name || 'Prop'}" updated in this episode`)
       } else {
         await propAPI.create({
           drama_id: store.dramaId,
@@ -525,11 +525,11 @@ export function useProps(deps) {
           image_url: item.image_url || undefined,
           local_path: item.local_path || undefined,
         })
-        ElMessage.success(`「${item.name || '道具'}」已加入本集`)
+        ElMessage.success(`"${item.name || 'Prop'}" added to this episode`)
       }
       await loadDrama()
     } catch (e) {
-      ElMessage.error(e.message || '加入失败')
+      ElMessage.error(e.message || 'Failed to add')
     } finally {
       addingPropFromLibraryId.value = null
     }
@@ -547,7 +547,7 @@ export function useProps(deps) {
     return addPropToEpisode(item, 'team')
   }
 
-  // ── 添加道具简单弹窗的参考图 extract ─────────────────
+  // ── Reference-image extraction for the simple Add-prop dialog ─────────────────
   async function doExtractFromRef2(type) {
     if (type !== 'addProp') return
     const refImage = addPropAddRefImage.value
@@ -558,17 +558,17 @@ export function useProps(deps) {
       const res = await uploadAPI.extractDescriptionFromImage('prop', refImage.dataUrl, entityName)
       if (res?.description) {
         addPropForm.value.description = res.description
-        ElMessage.success('已从参考图提取特征描述')
+        ElMessage.success('Feature description extracted from the reference image')
       }
     } catch (e) {
-      ElMessage.error(e.message || '提取失败，请检查 AI 配置中是否有支持视觉的模型')
+      ElMessage.error(e.message || 'Extraction failed; check whether AI Config has a vision-capable model')
     } finally {
       extractingPropAddDesc.value = false
     }
   }
 
   return {
-    // 弹窗状态
+    // Dialog state
     showAddProp,
     addPropSaving,
     addPropForm,
@@ -582,10 +582,10 @@ export function useProps(deps) {
     addPropAddRefImage,
     addPropAddRefFileInput,
     extractingPropAddDesc,
-    // 生成状态
+    // Generation state
     propsExtracting,
     generatingPropIds,
-    // 库状态
+    // Library state
     showPropLibrary,
     propLibraryList,
     propLibraryLoading,
@@ -613,7 +613,7 @@ export function useProps(deps) {
     addingPropToMaterialId,
 
     addingPropFromLibraryId,
-    // 函数
+    // Functions
     onExtractProps,
     stopPropPromptPoll,
     editProp,

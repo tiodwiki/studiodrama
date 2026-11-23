@@ -12,46 +12,46 @@
       <span>{{ kindTitle }}</span>
       <div class="head-right">
         <span v-if="busyLabel" class="busy-tag">{{ busyLabel }}</span>
-        <el-button link size="small" @click.stop="closePanel">收起</el-button>
+        <el-button link size="small" @click.stop="closePanel">Collapse</el-button>
       </div>
     </div>
 
     <div class="panel-body">
       <template v-if="kind === 'text'">
-        <p class="summary">{{ summary || '暂无脚本内容' }}</p>
-        <el-button size="small" type="primary" plain @click.stop="focusStoryboard">编辑脚本</el-button>
+        <p class="summary">{{ summary || 'No script content yet' }}</p>
+        <el-button size="small" type="primary" plain @click.stop="focusStoryboard">Edit script</el-button>
       </template>
 
       <template v-else-if="kind === 'universal'">
-        <p class="summary">{{ summary || '暂无全能分镜词' }}</p>
+        <p class="summary">{{ summary || 'No omni segment yet' }}</p>
         <div class="panel-actions">
-          <el-button size="small" plain @click.stop="focusStoryboard">编辑</el-button>
-          <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('video')">重新生视频</el-button>
+          <el-button size="small" plain @click.stop="focusStoryboard">Edit</el-button>
+          <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('video')">Regenerate video</el-button>
         </div>
       </template>
 
       <template v-else-if="kind === 'image'">
         <div class="preview-wrap">
           <img v-if="url && !busy" :src="url" alt="" class="preview-img" />
-          <div v-else-if="!busy" class="preview-empty">无分镜图</div>
-          <div v-if="busy" class="preview-loading"><span class="spinner" />生图中…</div>
+          <div v-else-if="!busy" class="preview-empty">No storyboard image</div>
+          <div v-if="busy" class="preview-loading"><span class="spinner" />Generating image…</div>
         </div>
-        <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('image')">重新生图</el-button>
+        <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('image')">Regenerate image</el-button>
       </template>
 
       <template v-else-if="kind === 'video'">
         <div class="preview-wrap">
           <video v-if="url && !busy" :src="url" class="preview-vid" controls playsinline />
-          <div v-else-if="!busy" class="preview-empty">无视频</div>
-          <div v-if="busy" class="preview-loading"><span class="spinner" />生视频中…</div>
+          <div v-else-if="!busy" class="preview-empty">No video</div>
+          <div v-if="busy" class="preview-loading"><span class="spinner" />Generating video…</div>
         </div>
-        <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('video')">重新生视频</el-button>
+        <el-button size="small" type="primary" :loading="busy" @click.stop="runStep('video')">Regenerate video</el-button>
       </template>
 
       <template v-else-if="kind === 'audio'">
-        <div class="audio-label">{{ audioType === 'narration' ? '旁白音频' : '对白音频' }}</div>
+        <div class="audio-label">{{ audioType === 'narration' ? 'Narration audio' : 'Dialogue audio' }}</div>
         <audio v-if="url" :src="url" controls class="preview-aud" />
-        <el-button size="small" type="warning" :loading="busy" @click.stop="runStep('audio')">重新配音</el-button>
+        <el-button size="small" type="warning" :loading="busy" @click.stop="runStep('audio')">Re-dub</el-button>
       </template>
     </div>
   </div>
@@ -80,8 +80,8 @@ const busy = ref(false)
 const sbNodeId = computed(() => (props.storyboard?.id ? `sb:${props.storyboard.id}` : ''))
 
 const kindTitle = computed(() => {
-  const map = { text: '脚本摘要', universal: '全能分镜词', image: '分镜图', video: '视频', audio: '音频' }
-  return map[props.kind] || '媒体'
+  const map = { text: 'Script summary', universal: 'Omni segment', image: 'Storyboard image', video: 'Video', audio: 'Audio' }
+  return map[props.kind] || 'Media'
 })
 
 const busyLabel = computed(() => {
@@ -103,7 +103,7 @@ async function runStep(step) {
   const sbId = props.storyboard?.id
   if (!drama || !sbId) return
   busy.value = true
-  const statusMsg = CANVAS_NODE_STATUS_LABELS[step] || '处理中…'
+  const statusMsg = CANVAS_NODE_STATUS_LABELS[step] || 'Processing…'
   ctx?.nodeStatus?.set(props.nodeId, { step, message: statusMsg })
   ctx?.nodeStatus?.set(sbNodeId.value, { step, message: statusMsg })
   try {
@@ -115,14 +115,14 @@ async function runStep(step) {
     else if (step === 'audio') {
       const res = await runAudioStep(sb)
       if (res?.skipped) {
-        ElMessage.info(res.reason || '已跳过')
+        ElMessage.info(res.reason || 'Skipped')
         return
       }
     }
-    ElMessage.success('生成完成')
+    ElMessage.success('Generation complete')
     await ctx?.refresh?.()
   } catch (e) {
-    ElMessage.error(e?.message || '生成失败')
+    ElMessage.error(e?.message || 'Generation failed')
   } finally {
     busy.value = false
     ctx?.nodeStatus?.clear(props.nodeId)

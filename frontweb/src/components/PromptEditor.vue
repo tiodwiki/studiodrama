@@ -3,7 +3,7 @@
     <div v-if="loading" v-loading="true" class="loading-wrap" />
     <template v-else>
       <div class="editor-layout">
-        <!-- 左侧菜单 -->
+        <!-- Left menu -->
         <div class="left-sidebar">
           <div class="sidebar-menu">
             <div
@@ -19,19 +19,19 @@
                   type="warning"
                   size="small"
                   class="menu-tag"
-                >已自定义</el-tag>
-                <el-tag v-else type="info" size="small" class="menu-tag">默认</el-tag>
+                >Customized</el-tag>
+                <el-tag v-else type="info" size="small" class="menu-tag">Default</el-tag>
               </div>
               <div v-if="isDirty[p.key]" class="dirty-indicator" />
             </div>
           </div>
         </div>
 
-        <!-- 右侧编辑区 -->
+        <!-- Right edit area -->
         <div class="right-content">
           <p class="page-desc">
-            可自定义 AI 生成各阶段使用的提示词（System Prompt）。蓝色锁定区为 JSON
-            格式要求，不可修改以确保输出格式正确。
+            You can customize the prompts (system prompts) AI uses at each generation stage. The blue locked area holds the JSON
+            format requirements and cannot be edited, so output format stays correct.
           </p>
 
           <div v-if="currentPrompt" class="prompt-card">
@@ -43,8 +43,8 @@
                   type="warning"
                   size="small"
                   class="custom-tag"
-                >已自定义</el-tag>
-                <el-tag v-else type="info" size="small" class="custom-tag">使用默认</el-tag>
+                >Customized</el-tag>
+                <el-tag v-else type="info" size="small" class="custom-tag">Use default</el-tag>
               </div>
               <p class="prompt-desc">{{ currentPrompt.description }}</p>
             </div>
@@ -52,7 +52,7 @@
             <div class="prompt-edit-section">
               <div class="section-label">
                 <el-icon class="section-icon"><Edit /></el-icon>
-                <span>指令内容（可编辑）</span>
+                <span>Instructions (editable)</span>
               </div>
               <el-input
                 v-model="editState[currentPrompt.key]"
@@ -67,7 +67,7 @@
             <div v-if="currentPrompt.locked_suffix" class="prompt-locked-section">
               <div class="section-label section-label--locked">
                 <el-icon class="section-icon"><Lock /></el-icon>
-                <span>JSON 格式要求（锁定，不可修改）</span>
+                <span>JSON format requirements (locked, not editable)</span>
               </div>
               <div class="locked-content">{{ currentPrompt.locked_suffix }}</div>
             </div>
@@ -80,7 +80,7 @@
                 :disabled="!isDirty[currentPrompt.key]"
                 @click="save(currentPrompt)"
               >
-                保存
+                Save
               </el-button>
               <el-button
                 size="small"
@@ -88,7 +88,7 @@
                 :disabled="!currentPrompt.is_customized && !isDirty[currentPrompt.key]"
                 @click="reset(currentPrompt)"
               >
-                恢复默认
+                Restore default
               </el-button>
             </div>
           </div>
@@ -124,12 +124,12 @@ async function load() {
     for (const p of prompts.value) {
       editState.value[p.key] = p.current_body || p.default_body
     }
-    // 默认选中第一个
+    // Select the first one by default
     if (prompts.value.length > 0) {
       currentKey.value = prompts.value[0].key
     }
   } catch (_) {
-    ElMessage.error('加载提示词失败')
+    ElMessage.error('Failed to load prompts')
   } finally {
     loading.value = false
   }
@@ -149,7 +149,7 @@ function markDirty(key) {
 async function save(p) {
   const content = editState.value[p.key]
   if (!content?.trim()) {
-    ElMessage.warning('内容不能为空')
+    ElMessage.warning('Content cannot be empty')
     return
   }
   savingKey.value = p.key
@@ -158,7 +158,7 @@ async function save(p) {
     p.current_body = content.trim()
     p.is_customized = true
     isDirty.value[p.key] = false
-    ElMessage.success('已保存')
+    ElMessage.success('Saved')
   } catch (_) {
   } finally {
     savingKey.value = null
@@ -166,7 +166,7 @@ async function save(p) {
 }
 
 async function reset(p) {
-  await ElMessageBox.confirm(`确定将「${p.label}」恢复为系统默认提示词？`, '恢复默认', {
+  await ElMessageBox.confirm(`Are you sure you want to restore "${p.label}" to the system default prompt?`, 'Restore default', {
     type: 'warning',
   })
   resettingKey.value = p.key
@@ -176,7 +176,7 @@ async function reset(p) {
     p.is_customized = false
     editState.value[p.key] = p.default_body
     isDirty.value[p.key] = false
-    ElMessage.success('已恢复默认')
+    ElMessage.success('Restored to default')
   } catch (_) {
   } finally {
     resettingKey.value = null
@@ -195,14 +195,14 @@ onMounted(() => load())
   min-height: 200px;
 }
 
-/* 左右布局 */
+/* Two-column layout */
 .editor-layout {
   display: flex;
   height: 100%;
   min-height: calc(100vh - 120px);
 }
 
-/* 左侧菜单 */
+/* Left menu */
 .left-sidebar {
   width: 220px;
   flex-shrink: 0;
@@ -280,7 +280,7 @@ onMounted(() => load())
   border-radius: 50%;
 }
 
-/* 右侧内容区 */
+/* Right content area */
 .right-content {
   flex: 1;
   padding: 20px;

@@ -9,7 +9,7 @@ export function parseSseBlock(block) {
     try {
       events.push(JSON.parse(raw))
     } catch (_) {
-      /* 半包留给下一次拼接 */
+      /* Leave the partial packet for the next concatenation */
     }
   }
   return events

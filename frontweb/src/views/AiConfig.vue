@@ -3,13 +3,13 @@
     <header class="header">
       <div class="header-inner">
         <h1 class="logo" @click="goList">
-          <span class="logo-main">本地短剧助手</span>
+          <span class="logo-main">LocalMiniDrama</span>
           <span class="logo-sub">LocalMiniDrama</span>
         </h1>
-        <span class="page-title">AI 配置</span>
+        <span class="page-title">AI Config</span>
         <el-button class="btn-back" @click="goList">
           <el-icon><ArrowLeft /></el-icon>
-          返回
+          Back
         </el-button>
       </div>
     </header>
@@ -40,12 +40,6 @@ function goList() {
     radial-gradient(ellipse 80% 50% at 20% -20%, rgba(120, 60, 220, 0.18) 0%, transparent 60%),
     radial-gradient(ellipse 60% 40% at 80% 110%, rgba(60, 100, 220, 0.12) 0%, transparent 60%);
 }
-html.light .ai-config {
-  background: #f5f3ff;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 20% -20%, rgba(139, 92, 246, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 40% at 80% 110%, rgba(99, 102, 241, 0.08) 0%, transparent 60%);
-}
 .header {
   background: rgba(18, 18, 22, 0.82);
   backdrop-filter: blur(16px);
@@ -55,11 +49,6 @@ html.light .ai-config {
   position: sticky;
   top: 0;
   z-index: 100;
-}
-html.light .header {
-  background: rgba(255, 255, 255, 0.85);
-  border-bottom-color: rgba(139, 92, 246, 0.2);
-  box-shadow: 0 2px 16px rgba(139, 92, 246, 0.08);
 }
 .header-inner {
   max-width: 1200px;
@@ -96,22 +85,11 @@ html.light .header {
   color: #6d6d7a;
   -webkit-text-fill-color: #6d6d7a;
 }
-html.light .logo-main {
-  background: linear-gradient(135deg, #7c3aed, #6366f1);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-html.light .logo-sub {
-  color: #9ca3af;
-  -webkit-text-fill-color: #9ca3af;
-}
 .page-title {
   flex: 1;
   font-size: 16px;
   color: #a1a1aa;
 }
-html.light .page-title { color: #6b7280; }
 .main {
   max-width: 1200px;
   margin: 24px auto;
@@ -122,10 +100,5 @@ html.light .page-title { color: #6b7280; }
   padding: 20px 24px;
   border: 1px solid rgba(63, 63, 70, 0.7);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
-}
-html.light .main {
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(139, 92, 246, 0.15);
-  box-shadow: 0 4px 20px rgba(139, 92, 246, 0.08);
 }
 </style>

@@ -49,9 +49,9 @@ test('unknown legacy string still mirrors zh/en', () => {
 })
 
 test('getStyleLabel covers custom and presets', () => {
-  assert.equal(getStyleLabel('realistic'), '写实')
-  assert.equal(getStyleLabel(CUSTOM_STYLE_VALUE), '自定义')
-  assert.equal(getStyleLabel('2d gufeng'), '2D 古风')
+  assert.equal(getStyleLabel('realistic'), 'Realistic')
+  assert.equal(getStyleLabel(CUSTOM_STYLE_VALUE), 'Custom')
+  assert.equal(getStyleLabel('2d gufeng'), '2D Ancient Style')
   assert.equal(getStyleLabel('unknown-x'), 'unknown-x')
 })
 

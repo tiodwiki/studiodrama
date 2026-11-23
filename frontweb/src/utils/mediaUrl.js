@@ -1,4 +1,4 @@
-/** 统一媒体 URL：优先 local_path，其次 image_url / video_url */
+/** Normalize media URLs: prefer local_path, then image_url / video_url */
 export function assetImageUrl(item) {
   if (!item) return ''
   const lp = item.local_path && String(item.local_path).trim()

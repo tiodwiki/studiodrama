@@ -5,8 +5,8 @@ import { stylePromptMetadataForSave } from '@/constants/styleOptions'
 import { GEN_RESOURCE } from '@/stores/generationTaskStore'
 
 /**
- * 从故事梗概调用 AI 生成多集剧本并写入 drama（与 FilmCreate.onGenerateStory 一致）
- * 生成与保存由后端异步任务完成，离开页面后仍会入库。
+ * Call AI with a story synopsis to generate a multi-episode script and write it to the drama (same as FilmCreate.onGenerateStory)
+ * Generation and saving run as a backend async task, so they still land in the database after leaving the page.
  * @returns {Promise<{ ok: boolean, dramaId?: number, episodeCount?: number, error?: string }>}
  */
 export async function runGenerateStoryFromPremise({
@@ -30,12 +30,12 @@ export async function runGenerateStoryFromPremise({
   pollTask,
   replaceRouteWhenNew = true,
   onComplete,
-  /** 为 true 时保存集数/梗概后不调用 loadDrama（用于剧本管理页生成后直接 router.push 进创作页） */
+  /** When true, loadDrama is not called after saving the episode count/synopsis (used when the script-management page generates and then router.pushes straight into the create page) */
   skipPostLoad = false,
 }) {
   const text = (premise || '').trim()
   if (!text) {
-    ElMessage.warning('请先输入故事梗概')
+    ElMessage.warning('Please enter a story synopsis first')
     return { ok: false }
   }
 
@@ -44,7 +44,7 @@ export async function runGenerateStoryFromPremise({
     let dramaId = store.dramaId
     if (!dramaId) {
       const drama = await dramaAPI.create({
-        title: scriptTitle || '新故事',
+        title: scriptTitle || 'New story',
         description: text,
         genre: storyType || undefined,
         style: generationStyle || undefined,
@@ -61,7 +61,7 @@ export async function runGenerateStoryFromPremise({
       }
     }
 
-    const dramaTitle = store.drama?.title || scriptTitle || '项目'
+    const dramaTitle = store.drama?.title || scriptTitle || 'Project'
     const meta = {
       dramaId,
       episodeId: store.currentEpisode?.id ?? selectedEpisodeId?.value ?? 0,
@@ -69,7 +69,7 @@ export async function runGenerateStoryFromPremise({
       episodeNumber: store.currentEpisode?.episode_number ?? 1,
       resourceType: GEN_RESOURCE.GENERATE_STORY,
       resourceId: Number(dramaId),
-      label: `${dramaTitle} 生成剧本`,
+      label: `${dramaTitle} · Generate script`,
     }
 
     scriptGenerating.value = true
@@ -93,13 +93,13 @@ export async function runGenerateStoryFromPremise({
 
       const taskId = res?.task_id
       if (!taskId) {
-        ElMessage.error('未能启动剧本生成任务')
+        ElMessage.error('Could not start the script generation task')
         return { ok: false }
       }
 
       const pollRes = await pollTask(taskId, () => loadDrama?.(), meta)
       if (pollRes?.status !== 'completed') {
-        return { ok: false, error: pollRes?.error || '剧本生成失败' }
+        return { ok: false, error: pollRes?.error || 'Script generation failed' }
       }
 
       savedCurrentEpisodeNumber.value = 1
@@ -119,22 +119,22 @@ export async function runGenerateStoryFromPremise({
         : (pollRes?.result || {})
       const n = (store.drama?.episodes || []).length || parsedResult.episode_count || 1
       if (!skipPostLoad) {
-        ElMessage.success(n > 1 ? `剧本已生成，共 ${n} 集，已默认选中第1集` : '剧本已生成并已保存')
+        ElMessage.success(n > 1 ? `Script generated: ${n} episodes in total; Episode 1 is selected by default` : 'Script generated and saved')
       } else {
-        ElMessage.success(n > 1 ? `剧本已生成，共 ${n} 集` : '剧本已生成并已保存')
+        ElMessage.success(n > 1 ? `Script generated: ${n} episodes in total` : 'Script generated and saved')
       }
       if (typeof onComplete === 'function') {
         onComplete({ episodeCount: n, dramaId })
       }
       return { ok: true, dramaId, episodeCount: n }
     } catch (e) {
-      ElMessage.error(e.message || '剧本生成失败')
+      ElMessage.error(e.message || 'Script generation failed')
       return { ok: false, error: e.message }
     } finally {
       scriptGenerating.value = false
     }
   } catch (e) {
-    ElMessage.error(e.message || '故事生成失败')
+    ElMessage.error(e.message || 'Story generation failed')
     return { ok: false, error: e.message }
   } finally {
     storyGenerating.value = false

@@ -3,11 +3,11 @@
     <p v-if="loadError" class="studio-error">{{ loadError }}</p>
     <template v-else>
       <header v-if="!loading" class="studio-toolbar">
-        <el-button text @click="router.push('/studio')">画布列表</el-button>
+        <el-button text @click="router.push('/studio')">Canvas list</el-button>
         <el-input
           v-model="titleDraft"
           class="studio-title"
-          placeholder="画布标题"
+          placeholder="Canvas title"
           @blur="onTitleBlur"
           @keyup.enter="onTitleBlur"
         />
@@ -17,7 +17,7 @@
           <el-option label="1:1" value="1:1" />
         </el-select>
         <el-dropdown trigger="click" @command="onAddNode">
-          <el-button>添加节点</el-button>
+          <el-button>Add node</el-button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item
@@ -31,13 +31,13 @@
           </template>
         </el-dropdown>
         <el-button type="danger" plain :disabled="!canDeleteSelected()" @click="onDelete">
-          删除节点
+          Delete node
         </el-button>
       </header>
       <div v-if="pendingNodes.length" class="studio-confirm">
         <span>{{ pendingSummary }}</span>
-        <el-button type="primary" :loading="confirmBusy" :disabled="confirmBusy" @click="onConfirm(true)">允许</el-button>
-        <el-button :loading="confirmBusy" :disabled="confirmBusy" @click="onConfirm(false)">拒绝</el-button>
+        <el-button type="primary" :loading="confirmBusy" :disabled="confirmBusy" @click="onConfirm(true)">Allow</el-button>
+        <el-button :loading="confirmBusy" :disabled="confirmBusy" @click="onConfirm(false)">Deny</el-button>
       </div>
       <div class="studio-flow">
         <VueFlow
@@ -93,19 +93,19 @@ const NODE_MODEL_SERVICES = {
 }
 
 const NODE_TYPES = [
-  { type: 'text', label: '文本' },
-  { type: 'script', label: '剧本' },
-  { type: 'character', label: '角色' },
-  { type: 'scene', label: '场景' },
-  { type: 'prop', label: '道具' },
-  { type: 'storyboard', label: '分镜' },
-  { type: 'upload', label: '上传图' },
-  { type: 'image', label: '图片' },
-  { type: 'video', label: '视频' },
-  { type: 'audio', label: '配音' },
-  { type: 'compose', label: '合成' },
-  { type: 'style', label: '风格' },
-  { type: 'group', label: '编组' },
+  { type: 'text', label: 'Text' },
+  { type: 'script', label: 'Script' },
+  { type: 'character', label: 'Character' },
+  { type: 'scene', label: 'Scene' },
+  { type: 'prop', label: 'Prop' },
+  { type: 'storyboard', label: 'Storyboard' },
+  { type: 'upload', label: 'Upload image' },
+  { type: 'image', label: 'Image' },
+  { type: 'video', label: 'Video' },
+  { type: 'audio', label: 'Dubbing' },
+  { type: 'compose', label: 'Compose' },
+  { type: 'style', label: 'Style' },
+  { type: 'group', label: 'Group' },
 ]
 
 const TYPE_LABELS = Object.fromEntries(NODE_TYPES.map((item) => [item.type, item.label]))
@@ -126,68 +126,68 @@ const MAIN_FIELD = {
 }
 
 const NODE_FIELDS = {
-  text: [{ key: 'text', label: '文本', kind: 'area' }],
+  text: [{ key: 'text', label: 'Text', kind: 'area' }],
   script: [
-    { key: 'title', label: '标题', kind: 'text' },
-    { key: 'premise', label: '前提', kind: 'area' },
-    { key: 'text', label: '正文', kind: 'area' },
+    { key: 'title', label: 'Title', kind: 'text' },
+    { key: 'premise', label: 'Premise', kind: 'area' },
+    { key: 'text', label: 'Body', kind: 'area' },
   ],
   character: [
-    { key: 'name', label: '名字', kind: 'text' },
-    { key: 'prompt', label: '形象', kind: 'area' },
+    { key: 'name', label: 'Name', kind: 'text' },
+    { key: 'prompt', label: 'Look', kind: 'area' },
   ],
   scene: [
-    { key: 'name', label: '名字', kind: 'text' },
-    { key: 'prompt', label: '场景', kind: 'area' },
+    { key: 'name', label: 'Name', kind: 'text' },
+    { key: 'prompt', label: 'Scene', kind: 'area' },
   ],
   prop: [
-    { key: 'name', label: '名字', kind: 'text' },
-    { key: 'prompt', label: '道具', kind: 'area' },
+    { key: 'name', label: 'Name', kind: 'text' },
+    { key: 'prompt', label: 'Prop', kind: 'area' },
   ],
   storyboard: [
-    { key: 'shot_number', label: '镜号', kind: 'text' },
-    { key: 'action', label: '动作', kind: 'area' },
-    { key: 'dialogue', label: '台词', kind: 'area' },
-    { key: 'prompt', label: '提示词', kind: 'area' },
-    { key: 'duration', label: '时长', kind: 'duration' },
+    { key: 'shot_number', label: 'Shot no.', kind: 'text' },
+    { key: 'action', label: 'Action', kind: 'area' },
+    { key: 'dialogue', label: 'Lines', kind: 'area' },
+    { key: 'prompt', label: 'Prompt', kind: 'area' },
+    { key: 'duration', label: 'Duration', kind: 'duration' },
   ],
-  image: [{ key: 'prompt', label: '提示词', kind: 'area' }],
+  image: [{ key: 'prompt', label: 'Prompt', kind: 'area' }],
   video: [
-    { key: 'prompt', label: '提示词', kind: 'area' },
-    { key: 'duration', label: '时长', kind: 'duration' },
+    { key: 'prompt', label: 'Prompt', kind: 'area' },
+    { key: 'duration', label: 'Duration', kind: 'duration' },
   ],
   audio: [
-    { key: 'text', label: '台词', kind: 'area' },
-    { key: 'voice_id', label: '音色', kind: 'text' },
+    { key: 'text', label: 'Lines', kind: 'area' },
+    { key: 'voice_id', label: 'Voice', kind: 'text' },
   ],
-  style: [{ key: 'text', label: '风格', kind: 'area' }],
-  group: [{ key: 'title', label: '标题', kind: 'text' }],
+  style: [{ key: 'text', label: 'Style', kind: 'area' }],
+  group: [{ key: 'title', label: 'Title', kind: 'text' }],
 }
 
 const NODE_ACTIONS = {
   script: [
-    { action: 'generate_text', label: '生成正文' },
-    { action: 'split_storyboards', label: '拆成分镜' },
+    { action: 'generate_text', label: 'Generate body' },
+    { action: 'split_storyboards', label: 'Split into storyboards' },
   ],
-  storyboard: [{ action: 'generate_text', label: '生成这一镜' }],
-  character: [{ action: 'generate_image', label: '生成形象' }],
-  scene: [{ action: 'generate_image', label: '生成场景图' }],
-  prop: [{ action: 'generate_image', label: '生成道具图' }],
-  image: [{ action: 'generate_image', label: '生成图片' }],
-  video: [{ action: 'generate_video', label: '生成视频' }],
-  audio: [{ action: 'generate_audio', label: '生成配音' }],
+  storyboard: [{ action: 'generate_text', label: 'Generate this shot' }],
+  character: [{ action: 'generate_image', label: 'Generate look' }],
+  scene: [{ action: 'generate_image', label: 'Generate scene image' }],
+  prop: [{ action: 'generate_image', label: 'Generate prop image' }],
+  image: [{ action: 'generate_image', label: 'Generate image' }],
+  video: [{ action: 'generate_video', label: 'Generate video' }],
+  audio: [{ action: 'generate_audio', label: 'Generate dubbing' }],
 }
 
 const STATUS_TEXT = {
-  awaiting_confirm: '等待确认',
-  running: '生成中',
-  succeeded: '已完成',
-  failed: '失败',
+  awaiting_confirm: 'Awaiting confirmation',
+  running: 'Generating',
+  succeeded: 'Completed',
+  failed: 'Failed',
 }
 
 const RELATION_ORDER = ['prompt_for', 'media_input_for', 'context_for', 'composition_input_for']
 
-// 与后端 freeCanvas document.js 的合法连线一致。同一对类型按 RELATION_ORDER 取第一对。
+// Matches the legal edges in backend freeCanvas document.js. For the same type pair, the first pair in RELATION_ORDER wins.
 const LEGAL_PAIRS = [
   ['text', 'prompt_for', 'script'],
   ['text', 'prompt_for', 'storyboard'],
@@ -326,7 +326,7 @@ const StudioNode = markRaw(defineComponent({
       const refSrcs = refList.map((item) => mediaUrl(item, 'image_url')).filter(Boolean)
       if (!selected && props.type === 'video' && refSrcs.length) {
         children.push(h('div', { class: 'studio-node-ref' }, [
-          h('span', `参考图 ×${refSrcs.length}`),
+          h('span', `Reference images ×${refSrcs.length}`),
           h('div', { class: 'studio-node-ref-grid' }, refSrcs.map((src, index) => h('img', {
             key: `${src}-${index}`,
             class: 'studio-node-ref-img',
@@ -342,7 +342,7 @@ const StudioNode = markRaw(defineComponent({
         const panelLocked = nodeBusy || status === 'awaiting_confirm' || Boolean(busy)
         if (props.type === 'video') {
           panel.push(h('div', { class: 'studio-node-ref-block nodrag nowheel' }, [
-            h('span', refSrcs.length ? `参考图（上游 ${refSrcs.length} 张）` : '参考图（上游图片）'),
+            h('span', refSrcs.length ? `Reference images (${refSrcs.length} upstream)` : 'Reference images (upstream images)'),
             refSrcs.length
               ? h('div', { class: 'studio-node-ref-grid' }, refSrcs.map((src, index) => h('img', {
                 key: `${src}-${index}`,
@@ -350,7 +350,7 @@ const StudioNode = markRaw(defineComponent({
                 src,
                 alt: '',
               })))
-              : h('div', { class: 'studio-node-ref-empty' }, '请从图片/上传节点连到本节点（可多张）'),
+              : h('div', { class: 'studio-node-ref-empty' }, 'Connect from an image/upload node to this node (multiple allowed)'),
           ]))
         }
         for (const field of fieldsOf(props.type)) {
@@ -366,7 +366,7 @@ const StudioNode = markRaw(defineComponent({
               class: 'nodrag nowheel',
             }, () => [3, 5, 8, 10].map((seconds) => h(ElOption, {
               key: seconds,
-              label: `${seconds} 秒`,
+              label: `${seconds}s`,
               value: String(seconds),
             })))
             : h(ElInput, {
@@ -388,7 +388,7 @@ const StudioNode = markRaw(defineComponent({
         }
         if (props.type === 'upload') {
           panel.push(h('label', { class: 'studio-node-field nodrag nowheel' }, [
-            h('span', '上传图片'),
+            h('span', 'Upload image'),
             h('input', {
               type: 'file',
               accept: 'image/*',
@@ -402,7 +402,7 @@ const StudioNode = markRaw(defineComponent({
         if (modelOptions.length) {
           const modelValue = defaultModelValue(modelOptions, controls.modelDraft.value || props.data?.model)
           panel.push(h('label', { class: 'studio-node-field nodrag nowheel' }, [
-            h('span', '模型'),
+            h('span', 'Model'),
             h(ElSelect, {
               modelValue,
               'onUpdate:modelValue': (value) => { controls.modelDraft.value = value },
@@ -410,7 +410,7 @@ const StudioNode = markRaw(defineComponent({
               teleported: false,
               disabled: panelLocked,
               class: 'nodrag nowheel studio-node-model',
-              placeholder: '选择模型',
+              placeholder: 'Select a model',
             }, () => modelOptions.map((item) => h(ElOption, {
               key: item.value,
               label: item.label,
@@ -423,14 +423,14 @@ const StudioNode = markRaw(defineComponent({
         const anyActionLoading = acts.some((item) => busy === `${props.id}:${item.action}`) || nodeBusy
         if (acts.length) {
           panel.push(h('label', { class: 'studio-node-field nodrag nowheel' }, [
-            h('span', '补充说明'),
+            h('span', 'Additional notes'),
             h(ElInput, {
               modelValue: controls.instructionDraft.value,
               'onUpdate:modelValue': (value) => { controls.instructionDraft.value = value },
               type: 'textarea',
               rows: 2,
               size: 'small',
-              placeholder: '可留空',
+              placeholder: 'Can be left empty',
               disabled: panelLocked,
               class: 'nodrag nowheel',
             }),
@@ -448,7 +448,7 @@ const StudioNode = markRaw(defineComponent({
               event.stopPropagation()
               controls.onSend()
             },
-          }, () => (sendLoading ? '保存中' : '保存')),
+          }, () => (sendLoading ? 'Saving' : 'Save')),
           ...acts.map((item) => {
             const actionLoading = busy === `${props.id}:${item.action}`
               || (nodeBusy && (!pendingAction || pendingAction === item.action))
@@ -463,7 +463,7 @@ const StudioNode = markRaw(defineComponent({
                 event.stopPropagation()
                 controls.onRun(item.action)
               },
-            }, () => (actionLoading ? '生成中' : item.label))
+            }, () => (actionLoading ? 'Generating' : item.label))
           }),
           h(ElButton, {
             type: 'danger',
@@ -475,7 +475,7 @@ const StudioNode = markRaw(defineComponent({
               event.stopPropagation()
               controls.onDelete()
             },
-          }, () => (deleteLoading ? '删除中' : '删除')),
+          }, () => (deleteLoading ? 'Deleting' : 'Delete')),
         ]
         panel.push(h('div', { class: 'studio-node-actions nodrag nowheel' }, buttons))
         children.push(h('div', { class: 'studio-node-panel nodrag nowheel' }, panel))
@@ -521,8 +521,8 @@ const selected = computed(() => (
 const pendingNodes = computed(() => pendingConfirmNodes(document.value?.nodes))
 const pendingSummary = computed(() => {
   const action = pendingNodes.value[0]?.data?.pending_action
-  const label = { generate_image: '出图', generate_video: '出视频', generate_audio: '配音' }[action] || '生成'
-  return `将为 ${pendingNodes.value.length} 个节点${label}`
+  const label = { generate_image: 'Generate image', generate_video: 'Generate video', generate_audio: 'Dub' }[action] || 'Generate'
+  return `${label} for ${pendingNodes.value.length} nodes`
 })
 
 function syncDrafts(node) {
@@ -555,7 +555,7 @@ const flowEdges = computed(() => (document.value?.edges || []).map((edge) => ({
   id: edge.id,
   source: edge.source,
   target: edge.target,
-  label: edge.relation === 'media_input_for' ? '参考图' : undefined,
+  label: edge.relation === 'media_input_for' ? 'Reference image' : undefined,
   labelStyle: edge.relation === 'media_input_for' ? { fill: '#a5b4fc', fontSize: 11 } : undefined,
   labelBgStyle: edge.relation === 'media_input_for' ? { fill: '#18181b' } : undefined,
 })))
@@ -563,7 +563,7 @@ const flowEdges = computed(() => (document.value?.edges || []).map((edge) => ({
 let disposed = false
 let dragTimer = null
 let chain = Promise.resolve()
-// 指针还按着的坐标，以及松手后文档尚未确认的坐标。未拖过的 (0, 0) 占位不进这里。
+// Coordinates while the pointer is still held down, and coordinates the document hasn't confirmed after release. The never-dragged (0, 0) placeholder doesn't go here.
 const draggingPositions = new Map()
 const pendingPositions = new Map()
 
@@ -680,7 +680,7 @@ function applyPayload(payload, options = {}) {
 }
 
 function isStale(error) {
-  return String(error?.message || '').includes('画布已被更新')
+  return String(error?.message || '').includes('画布已被更新') || String(error?.message || '').includes('Canvas has been updated')
 }
 
 function latestDraggedPosition(id, savedNode) {
@@ -743,7 +743,7 @@ function runCommand(body, options = {}) {
     try {
       await reload()
     } catch {
-      // 拦截器已提示
+      // The interceptor already showed a message
     }
   })
   return task
@@ -765,7 +765,7 @@ function matchRelation(sourceType, targetType) {
 function onConnect(connection) {
   const relation = matchRelation(nodeType(connection?.source), nodeType(connection?.target))
   if (!relation) {
-    ElMessage.error('这种连线不允许')
+    ElMessage.error('This connection is not allowed')
     return
   }
   runCommand({
@@ -818,7 +818,7 @@ function onDelete() {
     approved: true,
   }).then(() => {
     if (selectedId.value === id) selectedId.value = ''
-    ElMessage.success('已删除')
+    ElMessage.success('Deleted')
   }).catch(() => {}).finally(() => {
     if (busyKey.value === key) busyKey.value = ''
   })
@@ -864,7 +864,7 @@ function onSend() {
   focusedField.value = ''
   const patch = collectFieldPatch(node)
   if (!Object.keys(patch).length) {
-    ElMessage.success('已是最新内容')
+    ElMessage.success('Already up to date')
     return
   }
   const key = `${node.id}:send`
@@ -874,7 +874,7 @@ function onSend() {
     id: node.id,
     data: patch,
   }).then(() => {
-    ElMessage.success('已保存')
+    ElMessage.success('Saved')
   }).catch(() => {}).finally(() => {
     if (busyKey.value === key) busyKey.value = ''
   })
@@ -904,7 +904,7 @@ function onRun(action) {
   const node = selected.value
   if (!node || busyKey.value) return
   if (action === 'generate_video' && !upstreamMediaList(node.id).length) {
-    ElMessage.warning('请先把图片或上传节点连到本视频节点作为参考图')
+    ElMessage.warning('Connect an image or upload node to this video node first to use as a reference image')
     return
   }
   focusedField.value = ''
@@ -922,7 +922,7 @@ function onRun(action) {
     instruction: instructionDraft.value,
     ...(model ? { model } : {}),
   })).catch(() => {}).finally(() => {
-    // 异步生成会进入 running，由节点状态继续显示转圈；同步结束则立刻清掉。
+    // Async generation enters running and the node status keeps showing a spinner; synchronous completion clears it immediately.
     const current = (document.value?.nodes || []).find((item) => item.id === node.id)
     if (busyKey.value === key && current?.status !== 'running') busyKey.value = ''
   })
@@ -1066,7 +1066,7 @@ async function load() {
     applyCanvas(canvas)
   } catch (error) {
     if (!isCurrentCanvas(id)) return
-    loadError.value = error?.message || '画布加载失败'
+    loadError.value = error?.message || 'Failed to load canvas'
   } finally {
     if (isCurrentCanvas(id)) loading.value = false
   }

@@ -1,4 +1,4 @@
-/** 从 drama.metadata 解析画布布局（旧 JSON 无此字段时返回 null） */
+/** Parse the canvas layout from drama.metadata (returns null for old JSON without this field) */
 export function parseCanvasLayout(metadata) {
   if (metadata == null) return null
   let meta = metadata
@@ -13,7 +13,7 @@ export function parseCanvasLayout(metadata) {
   return meta.canvas_layout || null
 }
 
-/** 合并 metadata 并写入 canvas_layout（阶段 B 使用） */
+/** Merge metadata and write canvas_layout (used in phase B) */
 export function mergeCanvasLayoutIntoMetadata(metadata, canvasLayout) {
   let meta = metadata
   if (typeof meta === 'string') {
@@ -30,7 +30,7 @@ export function mergeCanvasLayoutIntoMetadata(metadata, canvasLayout) {
   }
 }
 
-/** 读取已保存节点坐标，无则返回 fallback */
+/** Read saved node coordinates, or return the fallback when none exist */
 export function resolveNodePosition(savedLayout, nodeId, fallback) {
   const saved = savedLayout?.nodes?.[nodeId]
   if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
@@ -49,7 +49,7 @@ export function resolveViewport(savedLayout, fallback = { x: 0, y: 0, zoom: 0.75
 
 const NON_DRAGGABLE_TYPES = new Set(['canvasLabel', 'canvasAddButton'])
 
-/** 从当前 Vue Flow 节点与视口构建可持久化的 canvas_layout */
+/** Build a persistable canvas_layout from the current Vue Flow nodes and viewport */
 export function buildCanvasLayoutPayload(flowNodes, viewport, existingLayout = null) {
   const nodes = { ...(existingLayout?.nodes || {}) }
   for (const node of flowNodes || []) {

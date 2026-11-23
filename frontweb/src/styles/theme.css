@@ -1,238 +1,360 @@
 /* =====================================================
-   暗色模式（默认）— html.dark 或无类名时生效
+   xAI design tokens — dark only (single source of truth)
+   Canvas #0a0a0a · canvas-soft #1a1c20 · card #191919
+   canvas-mid #363a3f · hairline #212327 · ink #ffffff
+   body #dadbdf · mute #7d8187 · sunset #ff7a17 (sparingly)
+   dusk #7c3aed · twilight #c4b5fd · breeze #a0c3ec
+   No light mode: there are no light-theme rules anywhere.
+   Font: Inter (system-ui fallback, no external download),
+   weight 400 only; mono for eyebrows/labels.
+   Cards: 8px radius, #191919, 1px hairline border, no shadows.
+   NOTE: theme.css loads BEFORE element-plus/dist/index.css
+   (see main.js), so Element Plus overrides below use the
+   `html` prefix to outrank Element Plus' own selectors.
    ===================================================== */
-:root,
+:root {
+  /* xAI palette */
+  --xai-canvas:      #0a0a0a;
+  --xai-canvas-soft: #1a1c20;
+  --xai-canvas-card: #191919;
+  --xai-canvas-mid:  #363a3f;
+  --xai-hairline:    #212327;
+  --xai-ink:         #ffffff;
+  --xai-body:        #dadbdf;
+  --xai-mute:        #7d8187;
+  --xai-sunset:      #ff7a17;
+  --xai-dusk:        #7c3aed;
+  --xai-twilight:    #c4b5fd;
+  --xai-breeze:      #a0c3ec;
+
+  /* App tokens (kept names — views reference these) */
+  --bg-page:       #0a0a0a;
+  --bg-card:       #191919;
+  --bg-inner:      #1a1c20;
+  --bg-hover:      #363a3f;
+  --border-color:  #212327;
+  --border-muted:  #363a3f;
+  --text-primary:  #dadbdf;
+  --text-bright:   #ffffff;
+  --text-muted:    #7d8187;
+  --text-subtle:   #7d8187;
+  --text-faint:    #565a61;
+  --shadow:        none;
+
+  /* Type */
+  --font-display: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body:    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+/* Element Plus variables — html.dark outranks Element Plus' own
+   :root block (same file order, higher specificity). Sunset is the
+   single accent: active states, links, checkboxes, progress. */
 html.dark {
-  --bg-page:       #0f0f12;
-  --bg-card:       #18181b;
-  --bg-inner:      #1c1c1e;
-  --bg-hover:      #27272a;
-  --border-color:  #27272a;
-  --border-muted:  #3f3f46;
-  --text-primary:  #e4e4e7;
-  --text-bright:   #fafafa;
-  --text-muted:    #a1a1aa;
-  --text-subtle:   #71717a;
-  --text-faint:    #52525b;
-  --shadow:        0 2px 12px rgba(0,0,0,.4);
+  --el-color-primary: #ff7a17;
+  --el-color-primary-light-3: #ff9a4d;
+  --el-color-primary-light-5: #ffb37a;
+  --el-color-primary-light-7: #ffcf9e;
+  --el-color-primary-light-8: #ffe1c2;
+  --el-color-primary-light-9: #fff1e2;
+  --el-color-primary-dark-2: #e56a0a;
+  --el-bg-color: #191919;
+  --el-bg-color-page: #0a0a0a;
+  --el-bg-color-overlay: #191919;
+  --el-text-color-primary: #dadbdf;
+  --el-text-color-regular: #dadbdf;
+  --el-text-color-secondary: #7d8187;
+  --el-text-color-placeholder: #565a61;
+  --el-border-color: #212327;
+  --el-border-color-light: #363a3f;
+  --el-border-color-lighter: #363a3f;
+  --el-fill-color: #1a1c20;
+  --el-fill-color-blank: #191919;
+  --el-fill-color-light: #363a3f;
+  --el-fill-color-lighter: #363a3f;
+  --el-mask-color: rgba(0, 0, 0, 0.7);
 }
 
-/* =====================================================
-   亮色模式 — html.light 时生效
-   ===================================================== */
-html.light {
-  --bg-page:       #f4f4f5;
-  --bg-card:       #ffffff;
-  --bg-inner:      #fafafa;
-  --bg-hover:      #f0f0f1;
-  --border-color:  #e4e4e7;
-  --border-muted:  #d4d4d8;
-  --text-primary:  #18181b;
-  --text-bright:   #09090b;
-  --text-muted:    #52525b;
-  --text-subtle:   #71717a;
-  --text-faint:    #a1a1aa;
-  --shadow:        0 2px 12px rgba(0,0,0,.08);
-}
-
-/* ── 通用基础 ── */
+/* ── Base ── */
 html, body, #app, .app {
   background: var(--bg-page) !important;
   color: var(--text-primary) !important;
+  font-family: var(--font-body) !important;
+  font-weight: 400 !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── 各页面结构 ── */
-html.light .film-list,
-html.light .film-create,
-html.light .drama-detail,
-html.light .drama-canvas-page {
-  background: var(--bg-page);
-  color: var(--text-primary);
+/* Display sizes: negative tracking, weight 400 */
+html .page-title,
+html .section-title,
+html h1, html h2,
+html .logo-main {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
-/* header */
-html.light .header {
-  background: var(--bg-card) !important;
-  border-bottom-color: var(--border-color) !important;
-}
-html.light .logo { color: var(--text-bright) !important; }
-html.light .page-title { color: var(--text-muted) !important; }
-
-/* card / section */
-html.light .card,
-html.light .section.card {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .section-title { color: var(--text-bright) !important; }
-
-/* project card (FilmList) */
-html.light .project-card {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .project-card:hover { border-color: var(--el-color-primary) !important; }
-html.light .project-title { color: var(--text-bright) !important; }
-html.light .project-desc { color: var(--text-muted) !important; }
-html.light .project-meta { color: var(--text-faint) !important; }
-
-/* episode card */
-html.light .episode-card {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .episode-title { color: var(--text-bright) !important; }
-html.light .episode-num,
-html.light .episode-preview { color: var(--text-muted) !important; }
-
-/* quick-nav */
-html.light .quick-nav {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .nav-item:hover { background: var(--bg-hover) !important; }
-html.light .nav-label { color: var(--text-primary) !important; }
-html.light .nav-sub-item:hover { background: var(--bg-hover) !important; }
-
-/* asset / library items */
-html.light .asset-cover {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .library-item {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .library-item-name { color: var(--text-bright) !important; }
-html.light .library-item-desc { color: var(--text-muted) !important; }
-html.light .library-empty { color: var(--text-subtle) !important; }
-
-/* storyboard */
-html.light .sb-card,
-html.light .storyboard-row {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .sb-panel {
-  border-color: var(--border-color) !important;
-}
-html.light .sb-panel-title { color: var(--text-bright) !important; }
-html.light .sb-video-placeholder {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
+/* Eyebrows / small labels: mono */
+html .nav-sidebar-title,
+html .sb-config-label,
+html .asl-label,
+html .frame-layout-anchor-label,
+html .pipeline-error-title,
+html .batch-error-title,
+html .atp-title,
+html .segment-index-badge {
+  font-family: var(--font-mono);
 }
 
-/* collapse / blocks */
-html.light .resource-block,
-html.light .block-header {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
+/* ── Cards: 8px radius, #191919, 1px hairline, no shadows ── */
+html .card,
+html .section.card,
+html .el-card {
+  background: #191919 !important;
+  border: 1px solid #212327 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+html .el-card__header {
+  border-bottom-color: #212327 !important;
 }
 
-/* textarea / input overrides */
-html.light .story-textarea textarea {
-  background: var(--bg-inner) !important;
-  color: var(--text-primary) !important;
-  border-color: var(--border-color) !important;
-}
-
-/* progress / pipeline */
-html.light .pipeline-panel {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-}
-html.light .pipeline-error-item { color: #dc2626 !important; }
-
-/* ── Element Plus 亮色覆盖 ── */
-html.light {
-  --el-bg-color: var(--bg-card);
-  --el-bg-color-page: var(--bg-page);
-  --el-bg-color-overlay: var(--bg-card);
-  --el-text-color-primary: var(--text-primary);
-  --el-text-color-regular: var(--text-primary);
-  --el-text-color-secondary: var(--text-muted);
-  --el-text-color-placeholder: var(--text-faint);
-  --el-border-color: var(--border-color);
-  --el-border-color-light: var(--border-muted);
-  --el-border-color-lighter: var(--border-muted);
-  --el-fill-color: var(--bg-inner);
-  --el-fill-color-blank: var(--bg-card);
-  --el-fill-color-light: var(--bg-hover);
-  --el-fill-color-lighter: var(--bg-hover);
-  --el-mask-color: rgba(255,255,255,.7);
-}
-
-html.light .el-card,
-html.light .el-dialog {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-primary) !important;
-}
-html.light .el-dialog__header { border-bottom-color: var(--border-color) !important; }
-html.light .el-dialog__title { color: var(--text-bright) !important; }
-
-html.light .el-input__wrapper,
-html.light .el-textarea,
-html.light .el-textarea__wrapper {
-  background: var(--bg-inner) !important;
-  box-shadow: 0 0 0 1px var(--border-color) !important;
-}
-html.light .el-input__inner,
-html.light .el-textarea__inner {
+/* ── Buttons: pill 9999px, white outline; primary = white pill, near-black text ── */
+html .el-button {
+  border-radius: 9999px !important;
   background: transparent !important;
-  color: var(--text-primary) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #dadbdf !important;
+  box-shadow: none !important;
+  font-weight: 400 !important;
+}
+html .el-button:hover,
+html .el-button:focus-visible {
+  border-color: rgba(255, 255, 255, 0.55) !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+html .el-button--primary:not(.is-link):not(.is-plain) {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #0a0a0a !important;
+}
+html .el-button--primary:not(.is-link):not(.is-plain):hover,
+html .el-button--primary:not(.is-link):not(.is-plain):focus-visible {
+  background: #e8e8e8 !important;
+  border-color: #e8e8e8 !important;
+  color: #0a0a0a !important;
+}
+html .el-button--primary.is-plain {
+  background: rgba(255, 122, 23, 0.08) !important;
+  border-color: rgba(255, 122, 23, 0.55) !important;
+  color: #ff7a17 !important;
+}
+html .el-button.is-link {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html .el-button.is-link:not(.el-button--primary) {
+  color: #dadbdf !important;
+}
+html .el-button.is-disabled,
+html .el-button.is-disabled:hover {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #565a61 !important;
+  background: transparent !important;
 }
 
-html.light .el-select-dropdown {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
+/* ── Inputs / selects / textareas: #191919, hairline, 8px ── */
+html .el-input__wrapper,
+html .el-textarea__wrapper {
+  background: #191919 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px #212327 !important;
 }
-html.light .el-select-dropdown__item { color: var(--text-primary) !important; }
-html.light .el-select-dropdown__item.hover,
-html.light .el-select-dropdown__item:hover { background: var(--bg-hover) !important; }
-
-html.light .el-collapse-item__header,
-html.light .el-collapse-item__wrap {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-primary) !important;
+html .el-input__wrapper:hover,
+html .el-textarea__wrapper:hover {
+  box-shadow: 0 0 0 1px #363a3f !important;
 }
-
-html.light .el-table,
-html.light .el-table__header-wrapper,
-html.light .el-table tr {
-  background: var(--bg-card) !important;
-  color: var(--text-primary) !important;
+html .el-input__wrapper.is-focus,
+html .el-textarea__wrapper.is-focus {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
 }
-html.light .el-table td,
-html.light .el-table th { border-color: var(--border-color) !important; }
-
-html.light .el-pagination { color: var(--text-primary) !important; }
-html.light .el-pager li { background: var(--bg-inner) !important; color: var(--text-primary) !important; }
-
-html.light .el-radio-button__inner {
-  background: var(--bg-inner) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-primary) !important;
+html .el-input__inner,
+html .el-textarea__inner {
+  background: transparent !important;
+  color: #dadbdf !important;
 }
-html.light .el-radio-button__original-radio:checked + .el-radio-button__inner {
-  background: var(--el-color-primary) !important;
-  color: #fff !important;
+html .el-input__inner::placeholder,
+html .el-textarea__inner::placeholder {
+  color: #565a61 !important;
 }
-
-html.light .el-message-box {
-  background: var(--bg-card) !important;
-  border-color: var(--border-color) !important;
+html .el-input-number .el-input__wrapper {
+  background: #191919 !important;
 }
-html.light .el-message-box__title { color: var(--text-bright) !important; }
-html.light .el-message-box__content { color: var(--text-primary) !important; }
-
-/* 标签、小字 */
-html.light span, html.light label, html.light p {
-  color: inherit;
+html .el-select__wrapper {
+  background: #191919 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 1px #212327 !important;
+}
+html .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+}
+html .el-input__count,
+html .el-select__placeholder {
+  color: #565a61 !important;
 }
 
-/* AI 配置字段帮助提示框 */
+/* Dropdowns / poppers: #191919, hairline, 8px, no shadow */
+html .el-select-dropdown,
+html .el-popper,
+html .el-dropdown-menu,
+html .el-tooltip__popper {
+  background: #191919 !important;
+  border: 1px solid #212327 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+html .el-select-dropdown__item,
+html .el-dropdown-menu__item {
+  color: #dadbdf !important;
+}
+html .el-select-dropdown__item.hover,
+html .el-select-dropdown__item:hover,
+html .el-dropdown-menu__item:hover,
+html .el-select-dropdown__item.is-selected {
+  background: #363a3f !important;
+  color: #ffffff !important;
+}
+html .el-popper__arrow::before {
+  background: #191919 !important;
+  border-color: #212327 !important;
+}
+
+/* ── Dialog / message box: #191919, hairline, 8px, no shadow ── */
+html .el-dialog,
+html .el-message-box {
+  background: #191919 !important;
+  border: 1px solid #212327 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: #dadbdf !important;
+}
+html .el-dialog__header {
+  border-bottom-color: #212327 !important;
+}
+html .el-dialog__title,
+html .el-message-box__title {
+  color: #ffffff !important;
+}
+html .el-message-box__content {
+  color: #dadbdf !important;
+}
+html .el-dialog__headerbtn .el-dialog__close {
+  color: #7d8187 !important;
+}
+html .el-dialog__headerbtn:hover .el-dialog__close {
+  color: #ffffff !important;
+}
+
+/* ── Table: #191919, hairline ── */
+html .el-table,
+html .el-table__header-wrapper,
+html .el-table tr,
+html .el-table__body-wrapper {
+  background: #191919 !important;
+  color: #dadbdf !important;
+}
+html .el-table td,
+html .el-table th {
+  border-color: #212327 !important;
+}
+html .el-table th.el-table__cell {
+  background: #1a1c20 !important;
+  color: #ffffff !important;
+  font-weight: 400 !important;
+}
+html .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #1a1c20 !important;
+}
+html .el-table__row:hover > td.el-table__cell {
+  background: #363a3f !important;
+}
+html .el-table tr .el-button.is-link,
+html .el-table tr .el-button.is-link span {
+  color: var(--el-color-primary) !important;
+}
+
+/* ── Collapse ── */
+html .el-collapse-item__header,
+html .el-collapse-item__wrap {
+  background: #191919 !important;
+  border-color: #212327 !important;
+  color: #dadbdf !important;
+}
+
+/* ── Tabs: muted items, white active, sunset active bar ── */
+html .el-tabs__item {
+  color: #7d8187 !important;
+  font-weight: 400 !important;
+}
+html .el-tabs__item.is-active {
+  color: #ffffff !important;
+}
+html .el-tabs__active-bar {
+  background: #ff7a17 !important;
+  border-radius: 2px !important;
+}
+html .el-tabs__nav-wrap::after {
+  background: #212327 !important;
+}
+
+/* ── Radio buttons: dark pill; checked = white pill, near-black text ── */
+html .el-radio-button__inner {
+  background: #191919 !important;
+  border-color: #212327 !important;
+  color: #dadbdf !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+  font-weight: 400 !important;
+}
+html .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #0a0a0a !important;
+  box-shadow: none !important;
+}
+
+/* ── Pagination ── */
+html .el-pagination {
+  color: #dadbdf !important;
+}
+html .el-pager li {
+  background: #191919 !important;
+  color: #dadbdf !important;
+  border-radius: 8px !important;
+}
+html .el-pager li.is-active {
+  color: #ff7a17 !important;
+}
+
+/* ── Upload dragger ── */
+html .el-upload-dragger {
+  background: #191919 !important;
+  border: 1px dashed #363a3f !important;
+  border-radius: 8px !important;
+}
+
+/* ── Progress: track mid, bar sunset ── */
+html .el-progress-bar__outer {
+  background: #363a3f !important;
+}
+html .el-progress-bar__inner {
+  background: #ff7a17 !important;
+}
+
+/* AI config field help popover */
 .cfg-tip-popper.el-popper {
   max-width: 300px;
 }
@@ -242,243 +364,33 @@ html.light span, html.light label, html.light p {
 }
 
 /* =====================================================
-   亮色模式增强 — 更现代的视觉效果
-   ===================================================== */
-
-/* 主色改为紫色系 */
-html.light {
-  --el-color-primary: #7c3aed;
-  --el-color-primary-light-3: #a78bfa;
-  --el-color-primary-light-5: #c4b5fd;
-  --el-color-primary-light-7: #ddd6fe;
-  --el-color-primary-light-8: #ede9fe;
-  --el-color-primary-light-9: #f5f3ff;
-  --el-color-primary-dark-2: #6d28d9;
-}
-
-/* 卡片升级 */
-html.light .card,
-html.light .el-card {
-  box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04) !important;
-  border-color: #e8e8ef !important;
-  border-radius: 14px !important;
-}
-
-/* 页面标题区美化 */
-html.light .header {
-  background: linear-gradient(135deg, #ffffff 0%, #faf9ff 100%) !important;
-  border-bottom: 1px solid #e8e8ef !important;
-  box-shadow: 0 1px 8px rgba(0,0,0,.05) !important;
-}
-
-/* Logo 加紫色渐变 */
-html.light .logo {
-  background: linear-gradient(135deg, #7c3aed, #a78bfa) !important;
-  -webkit-background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  background-clip: text !important;
-}
-
-/* 项目卡片美化 */
-html.light .project-card {
-  background: #ffffff !important;
-  border: 1px solid #e8e8ef !important;
-  border-radius: 14px !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.04) !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
-}
-html.light .project-card:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 4px 12px rgba(124,58,237,.12), 0 12px 32px rgba(124,58,237,.06) !important;
-  border-color: #a78bfa !important;
-}
-
-/* 操作卡片（快速开始）美化 */
-html.light .action-card {
-  background: linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%) !important;
-  border: 2px dashed #c4b5fd !important;
-}
-html.light .action-card:hover {
-  border-color: #a78bfa !important;
-  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
-}
-html.light .action-card-title {
-  color: #7c3aed !important;
-}
-
-/* Section card 美化 */
-html.light .section.card {
-  border-radius: 14px !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.03) !important;
-}
-
-/* 资源库 library-item 美化 */
-html.light .library-item {
-  background: #fafafa !important;
-  border: 1px solid #ebebf0 !important;
-  border-radius: 10px !important;
-  transition: box-shadow 0.15s, border-color 0.15s !important;
-}
-html.light .library-item:hover {
-  box-shadow: 0 2px 8px rgba(124,58,237,.1) !important;
-  border-color: #c4b5fd !important;
-}
-
-/* Storyboard 卡片 */
-html.light .sb-card,
-html.light .storyboard-row {
-  border-radius: 12px !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,.05) !important;
-}
-
-/* 表格美化 */
-html.light .el-table {
-  border-radius: 10px !important;
-  overflow: hidden !important;
-}
-html.light .el-table th.el-table__cell {
-  background: #f8f7ff !important;
-  color: #4c1d95 !important;
-  font-weight: 600 !important;
-}
-html.light .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
-  background: #fdfcff !important;
-}
-
-/* 表格内 link 按钮颜色恢复（防被 tr color !important 覆盖） */
-html.light .el-table tr .el-button.is-link,
-html.light .el-table tr .el-button.is-link span {
-  color: var(--el-color-primary) !important;
-}
-html.light .el-table tr .el-button.is-link.el-button--danger,
-html.light .el-table tr .el-button.is-link.el-button--danger span {
-  color: var(--el-color-danger) !important;
-}
-
-/* 按钮通用圆角 */
-html.light .el-button {
-  border-radius: 8px !important;
-}
-/* 勿作用于 is-plain：否则背景被强制为实色渐变而字色仍为 plain 主色，对比度丢失 */
-html.light .el-button--primary:not(.is-link):not(.is-plain) {
-  background: linear-gradient(135deg, #7c3aed, #6d28d9) !important;
-  border-color: transparent !important;
-  box-shadow: 0 2px 8px rgba(124,58,237,.25) !important;
-}
-html.light .el-button--primary:not(.is-link):not(.is-plain):hover {
-  background: linear-gradient(135deg, #6d28d9, #5b21b6) !important;
-  box-shadow: 0 4px 12px rgba(124,58,237,.35) !important;
-}
-html.light .el-button.is-link {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* 输入框 */
-html.light .el-input__wrapper {
-  border-radius: 8px !important;
-  box-shadow: 0 0 0 1px #ddd6fe !important;
-  transition: box-shadow 0.2s !important;
-}
-html.light .el-input__wrapper:hover {
-  box-shadow: 0 0 0 1px #a78bfa !important;
-}
-html.light .el-input__wrapper.is-focus {
-  box-shadow: 0 0 0 2px #7c3aed !important;
-}
-html.light .el-textarea__wrapper {
-  border-radius: 8px !important;
-  box-shadow: 0 0 0 1px #ddd6fe !important;
-}
-html.light .el-textarea__wrapper:hover {
-  box-shadow: 0 0 0 1px #a78bfa !important;
-}
-
-/* 对话框 */
-html.light .el-dialog {
-  border-radius: 16px !important;
-  box-shadow: 0 8px 40px rgba(0,0,0,.12) !important;
-}
-
-/* 分集卡片 */
-html.light .episode-card {
-  border-radius: 12px !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,.06) !important;
-  transition: transform 0.15s, box-shadow 0.15s !important;
-}
-html.light .episode-card:hover {
-  transform: translateY(-1px) !important;
-  box-shadow: 0 4px 16px rgba(124,58,237,.1) !important;
-  border-color: #a78bfa !important;
-}
-
-/* page bg 更细腻 */
-html.light {
-  --bg-page: #f4f2fa;
-}
-html.light html, html.light body, html.light #app, html.light .app {
-  background: #f4f2fa !important;
-}
-
-/* 资产管理 header banner */
-html.light .asset-cover {
-  border-radius: 10px !important;
-  overflow: hidden !important;
-}
-
-/* el-tabs 美化 */
-html.light .el-tabs__item {
-  color: #71717a !important;
-  font-weight: 500 !important;
-}
-html.light .el-tabs__item.is-active {
-  color: #7c3aed !important;
-  font-weight: 600 !important;
-}
-html.light .el-tabs__active-bar {
-  background: #7c3aed !important;
-  border-radius: 2px !important;
-}
-html.light .el-tabs__nav-wrap::after {
-  background: #ebebf0 !important;
-}
-
-/* 导航 tab（按钮型）美化 */
-html.light .el-radio-button__inner {
-  border-radius: 8px !important;
-}
-
-/* 页面整体内容区最大宽度限制样式 */
-html.light .main {
-  padding-top: 28px !important;
-}
-
-/* =====================================================
-   全局 ElMessage：更大、更易读、略长停留（与 main.js message.duration 配合）
-   placement=top 时横向已为居中，此处强化宽度与正文排版
+   Global ElMessage: bigger, more readable, slightly longer
+   (pairs with main.js message.duration)
    ===================================================== */
 .el-message {
   min-width: min(92vw, 520px) !important;
   max-width: min(94vw, 720px) !important;
   padding: 14px 20px !important;
   box-sizing: border-box !important;
+  background: #191919 !important;
+  border: 1px solid #212327 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
 }
 .el-message .el-message__content {
   font-size: 15px !important;
   line-height: 1.55 !important;
   text-align: center !important;
   word-break: break-word;
+  color: #dadbdf !important;
 }
 .el-message .el-message__icon {
   font-size: 20px !important;
 }
 .el-message .el-message__closeBtn {
   font-size: 18px !important;
+  color: #7d8187 !important;
 }
-html.dark .el-message--error {
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
-}
-html.light .el-message--error {
-  box-shadow: 0 4px 20px rgba(245, 108, 108, 0.18);
+.el-message--error {
+  border-color: #212327 !important;
 }

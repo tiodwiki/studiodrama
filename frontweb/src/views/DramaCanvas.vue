@@ -3,16 +3,16 @@
     <header class="header">
       <div class="header-inner">
         <h1 class="logo" @click="router.push('/')">
-          <span class="logo-main">本地短剧助手</span>
-          <span class="logo-sub">画布模式</span>
+          <span class="logo-main">LocalMiniDrama</span>
+          <span class="logo-sub">Canvas Mode</span>
         </h1>
         <span class="breadcrumb-sep">›</span>
-        <span class="page-title">{{ drama?.title || '加载中…' }}</span>
+        <span class="page-title">{{ drama?.title || 'Loading…' }}</span>
 
         <el-select
           v-model="filterEpisodeId"
           class="episode-select"
-          placeholder="全部集数"
+          placeholder="All episodes"
           clearable
           size="small"
           style="width: 150px"
@@ -20,66 +20,62 @@
           <el-option
             v-for="ep in (drama?.episodes || [])"
             :key="ep.id"
-            :label="ep.title || '第' + (ep.episode_number || 0) + '集'"
+            :label="ep.title || 'Ep. ' + (ep.episode_number || 0)"
             :value="ep.id"
           />
         </el-select>
 
-        <span v-if="layoutSaveState === 'saving'" class="layout-status saving">保存中…</span>
-        <span v-else-if="layoutSaveState === 'saved'" class="layout-status saved">已保存</span>
-        <span v-else-if="layoutSaveState === 'error'" class="layout-status error">保存失败</span>
+        <span v-if="layoutSaveState === 'saving'" class="layout-status saving">Saving…</span>
+        <span v-else-if="layoutSaveState === 'saved'" class="layout-status saved">Saved</span>
+        <span v-else-if="layoutSaveState === 'error'" class="layout-status error">Failed to save</span>
 
         <div class="header-actions">
           <el-button size="small" type="warning" plain @click="focusScriptNode">
-            剧本
+            Script
           </el-button>
           <el-button size="small" @click="openCreateDialog('storyboard')">
             <el-icon><Plus /></el-icon>
-            分镜
+            Storyboards
           </el-button>
-          <el-button size="small" @click="openCreateDialog('character')">角色</el-button>
-          <el-button size="small" @click="openCreateDialog('scene')">场景</el-button>
-          <el-button size="small" @click="openCreateDialog('prop')">道具</el-button>
+          <el-button size="small" @click="openCreateDialog('character')">Character</el-button>
+          <el-button size="small" @click="openCreateDialog('scene')">Scene</el-button>
+          <el-button size="small" @click="openCreateDialog('prop')">Prop</el-button>
           <el-button size="small" @click="openCreateDialog('episode')">
             <el-icon><Plus /></el-icon>
-            集
+            Episode
           </el-button>
           <el-button size="small" :loading="aligningNodes" @click="onAlignNodes">
             <el-icon><Grid /></el-icon>
-            对齐节点
+            Align nodes
           </el-button>
           <el-button type="primary" plain @click="goListMode">
             <el-icon><List /></el-icon>
-            列表模式
-          </el-button>
-          <el-button class="btn-theme" @click="toggleTheme">
-            <el-icon><Sunny v-if="isDark" /><Moon v-else /></el-icon>
-            {{ isDark ? '浅色' : '暗色' }}
+            List mode
           </el-button>
         </div>
       </div>
 
       <div class="workflow-bar">
-        <span class="wf-hint">已选 {{ selectedStoryboardIds.length }} 个分镜</span>
+        <span class="wf-hint">{{ selectedStoryboardIds.length }} storyboards selected</span>
         <el-checkbox-group v-model="pipelineSteps" size="small" class="wf-steps">
-          <el-checkbox value="image">生图</el-checkbox>
-          <el-checkbox value="video">生视频</el-checkbox>
-          <el-checkbox value="audio">配音</el-checkbox>
+          <el-checkbox value="image">Generate images</el-checkbox>
+          <el-checkbox value="video">Generate videos</el-checkbox>
+          <el-checkbox value="audio">Dub</el-checkbox>
         </el-checkbox-group>
         <el-button size="small" :disabled="selectedStoryboardIds.length === 0" @click="onCreateWorkflowGroup">
-          创建工作流
+          Create workflow
         </el-button>
         <el-select
           v-model="activeGroupId"
           size="small"
-          placeholder="选择工作流"
+          placeholder="Select a workflow"
           clearable
           style="width: 160px"
         >
           <el-option
             v-for="g in workflowGroups"
             :key="g.id"
-            :label="`${g.title} (${(g.storyboard_ids || []).length}镜)`"
+            :label="`${g.title} (${(g.storyboard_ids || []).length} shots)`"
             :value="g.id"
           />
         </el-select>
@@ -90,17 +86,17 @@
           :disabled="!activeGroupId"
           @click="onRunActiveGroup"
         >
-          整组重跑
+          Rerun group
         </el-button>
         <el-button size="small" type="danger" plain :disabled="!activeGroupId" @click="onDeleteActiveGroup">
-          删除工作流
+          Delete workflow
         </el-button>
       </div>
 
       <div v-if="workflowProgress" class="workflow-progress">{{ workflowProgress }}</div>
 
       <div class="generate-bar">
-        <span class="gen-label">本集生成</span>
+        <span class="gen-label">Generate this episode</span>
         <el-button
           size="small"
           type="primary"
@@ -108,7 +104,7 @@
           :disabled="!filterEpisodeId || workflowRunning"
           @click="aiGenerateStoryboards"
         >
-          AI 生成分镜
+          AI-generate storyboards
         </el-button>
         <el-button
           size="small"
@@ -116,7 +112,7 @@
           :disabled="!filterEpisodeId || workflowRunning"
           @click="batchGenerateImages"
         >
-          批量生图
+          Batch-generate images
         </el-button>
         <el-button
           size="small"
@@ -124,9 +120,9 @@
           :disabled="!filterEpisodeId || workflowRunning"
           @click="batchGenerateVideos"
         >
-          批量生视频
+          Batch-generate videos
         </el-button>
-        <span class="gen-hint" title="完整创作流水线">剧本 → 提取角色/场景/道具 → 分镜 → 生图 → 视频</span>
+        <span class="gen-hint" title="Full creation pipeline">Script → extract characters/scenes/props → storyboards → images → videos</span>
       </div>
       <div v-if="episodeGenProgress" class="workflow-progress episode-gen">{{ episodeGenProgress }}</div>
     </header>
@@ -135,18 +131,18 @@
       <aside v-if="drama" class="canvas-sidebar">
         <div class="sidebar-section sidebar-script">
           <div class="sec-label sec-label-row">
-            <span>📜 剧本</span>
-            <el-button link size="small" type="warning" @click="focusScriptNode">编辑</el-button>
+            <span>📜 Script</span>
+            <el-button link size="small" type="warning" @click="focusScriptNode">Edit</el-button>
           </div>
-          <p class="sidebar-script-tip">从头创作：先写剧本，再提取左侧素材</p>
+          <p class="sidebar-script-tip">Start from scratch: write the script first, then extract assets on the left</p>
         </div>
         <div class="sidebar-title">
-          素材库
-          <el-button v-if="highlightAssetId" link size="small" @click="clearAssetHighlight">清除</el-button>
+          Asset library
+          <el-button v-if="highlightAssetId" link size="small" @click="clearAssetHighlight">Clear</el-button>
         </div>
         <div class="sidebar-section">
           <div class="sec-label sec-label-row">
-            <span>角色 {{ (drama.characters || []).length }}</span>
+            <span>Characters {{ (drama.characters || []).length }}</span>
             <el-button link size="small" type="primary" @click="openCreateDialog('character')">+</el-button>
           </div>
           <div
@@ -156,12 +152,12 @@
             :class="{ active: highlightAssetId === 'char:' + c.id }"
             @click="selectSidebarAsset('char:' + c.id)"
           >
-            {{ c.name || '未命名' }}
+            {{ c.name || 'Unnamed' }}
           </div>
         </div>
         <div class="sidebar-section">
           <div class="sec-label sec-label-row">
-            <span>场景 {{ (drama.scenes || []).length }}</span>
+            <span>Scenes {{ (drama.scenes || []).length }}</span>
             <el-button link size="small" type="primary" @click="openCreateDialog('scene')">+</el-button>
           </div>
           <div
@@ -171,12 +167,12 @@
             :class="{ active: highlightAssetId === 'scene:' + s.id }"
             @click="selectSidebarAsset('scene:' + s.id)"
           >
-            {{ s.location || '未命名' }}
+            {{ s.location || 'Unnamed' }}
           </div>
         </div>
         <div class="sidebar-section">
           <div class="sec-label sec-label-row">
-            <span>道具 {{ (drama.props || []).length }}</span>
+            <span>Props {{ (drama.props || []).length }}</span>
             <el-button link size="small" type="primary" @click="openCreateDialog('prop')">+</el-button>
           </div>
           <div
@@ -186,12 +182,12 @@
             :class="{ active: highlightAssetId === 'prop:' + p.id }"
             @click="selectSidebarAsset('prop:' + p.id)"
           >
-            {{ p.name || '未命名' }}
+            {{ p.name || 'Unnamed' }}
           </div>
         </div>
 
         <div class="sidebar-section workflow-list">
-          <div class="sec-label">工作流 {{ workflowGroups.length }}</div>
+          <div class="sec-label">Workflows {{ workflowGroups.length }}</div>
           <div
             v-for="g in workflowGroups"
             :key="g.id"
@@ -200,12 +196,12 @@
             @click="activeGroupId = g.id"
           >
             <div class="wf-item-title">{{ g.title }}</div>
-            <div class="wf-item-meta">{{ (g.storyboard_ids || []).length }} 镜 · {{ (g.pipeline || []).join('→') }}</div>
+            <div class="wf-item-meta">{{ (g.storyboard_ids || []).length }} shots · {{ (g.pipeline || []).join('→') }}</div>
           </div>
-          <div v-if="!workflowGroups.length" class="sidebar-empty">框选分镜后点「创建工作流」</div>
+          <div v-if="!workflowGroups.length" class="sidebar-empty">Select storyboards by dragging a box, then click "Create workflow"</div>
         </div>
 
-        <p class="sidebar-tip">经典模式流水线：分镜 → 脚本摘要 → 分镜图 → 视频。摘要节点是画布可视化，列表里合并在分镜编辑区。顶栏「本集生成」可 AI 批量操作；单击分镜可单镜生图/生视频。</p>
+        <p class="sidebar-tip">Classic pipeline: storyboard → script summary → storyboard image → video. Summary nodes are canvas visualizations; in the list they live in the storyboard edit area. Use "Generate this episode" in the top bar for AI batch operations; click a storyboard to generate its image/video individually.</p>
       </aside>
 
       <div ref="canvasMainRef" class="canvas-main">
@@ -238,7 +234,7 @@
           <Controls />
           <MiniMap pannable zoomable />
         </VueFlow>
-        <el-empty v-else-if="!loading" description="暂无画布数据" />
+        <el-empty v-else-if="!loading" description="No canvas data yet" />
         <CanvasFloatingToolbar v-if="drama && nodes.length" />
       </div>
     </div>
@@ -266,7 +262,7 @@ import { VueFlow } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Controls } from '@vue-flow/controls'
 import { MiniMap } from '@vue-flow/minimap'
-import { List, Moon, Plus, Sunny, Grid } from '@element-plus/icons-vue'
+import { List, Plus, Grid } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import '@vue-flow/core/dist/style.css'
@@ -275,7 +271,6 @@ import '@vue-flow/controls/dist/style.css'
 import '@vue-flow/minimap/dist/style.css'
 
 import { dramaAPI } from '@/api/drama'
-import { useTheme } from '@/composables/useTheme'
 import { runWorkflowGroup } from '@/composables/useCanvasWorkflowRunner'
 import { CANVAS_CONTEXT_KEY } from '@/composables/useCanvasContext'
 import { useCanvasStoryboardMedia } from '@/composables/useCanvasStoryboardMedia'
@@ -321,7 +316,6 @@ import CanvasFlowAligner from '@/components/dramaCanvas/CanvasFlowAligner.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { isDark, toggle: toggleTheme } = useTheme()
 const { imagesBySbId, videosBySbId, loadForDrama } = useCanvasStoryboardMedia()
 
 const loading = ref(false)
@@ -489,7 +483,7 @@ async function onCreateSubmit(form) {
   try {
     await submitCreate(form)
   } catch (e) {
-    ElMessage.error(e?.message || '创建失败')
+    ElMessage.error(e?.message || 'Failed to create')
   }
 }
 
@@ -566,7 +560,7 @@ async function persistCanvasState({ layoutOnly = false, groupsOnly = false } = {
     const meta = parseDramaMetadata(updated.metadata)
     if (meta.canvas_layout) layoutCache.value = meta.canvas_layout
     if (meta.workflow_groups) workflowGroups.value = meta.workflow_groups
-    // 仅合并 metadata / 时间戳，勿用精简对象覆盖 episodes、characters 等完整数据
+    // Only merge metadata / timestamps; do not overwrite full data such as episodes and characters with a trimmed object
     if (drama.value && updated) {
       drama.value = {
         ...drama.value,
@@ -600,7 +594,7 @@ async function persistCanvasState({ layoutOnly = false, groupsOnly = false } = {
     }, 2000)
   } catch (e) {
     layoutSaveState.value = 'error'
-    ElMessage.error(e?.message || '保存失败')
+    ElMessage.error(e?.message || 'Failed to save')
   }
 }
 
@@ -651,7 +645,7 @@ function focusScriptNode() {
     if (eps.length === 1) epId = eps[0].id
   }
   if (!epId) {
-    ElMessage.warning('请先选择或新建集数')
+    ElMessage.warning('Please select or create an episode first')
     return
   }
   if (!filterEpisodeId.value) filterEpisodeId.value = epId
@@ -693,9 +687,9 @@ async function onAlignNodes() {
       }
     }
     await persistCanvasState({ layoutOnly: true })
-    ElMessage.success('节点已按规则对齐并适配当前视图')
+    ElMessage.success('Nodes aligned to the rules and fitted to the current view')
   } catch (e) {
-    ElMessage.error(e?.message || '对齐失败')
+    ElMessage.error(e?.message || 'Failed to align')
   } finally {
     aligningNodes.value = false
   }
@@ -714,7 +708,7 @@ async function loadDrama(silent = false) {
     await loadForDrama(drama.value, filterEpisodeId.value)
     rebuildGraph()
   } catch (e) {
-    if (!silent) ElMessage.error(e?.message || '加载项目失败')
+    if (!silent) ElMessage.error(e?.message || 'Failed to load project')
   } finally {
     if (!silent) loading.value = false
   }
@@ -722,14 +716,14 @@ async function loadDrama(silent = false) {
 
 async function onCreateWorkflowGroup() {
   if (!selectedStoryboardIds.value.length) {
-    ElMessage.warning('请先框选或 Ctrl 点击选择分镜节点')
+    ElMessage.warning('Select storyboard nodes by dragging a box or Ctrl-clicking first')
     return
   }
   try {
-    const { value } = await ElMessageBox.prompt('工作流名称', '创建工作流', {
-      confirmButtonText: '创建',
-      cancelButtonText: '取消',
-      inputValue: `工作流 ${workflowGroups.value.length + 1}`,
+    const { value } = await ElMessageBox.prompt('Workflow name', 'Create workflow', {
+      confirmButtonText: 'Create',
+      cancelButtonText: 'Cancel',
+      inputValue: `Workflow ${workflowGroups.value.length + 1}`,
     })
     workflowGroups.value = createWorkflowGroup(workflowGroups.value, {
       title: value?.trim() || undefined,
@@ -739,40 +733,40 @@ async function onCreateWorkflowGroup() {
     activeGroupId.value = workflowGroups.value[workflowGroups.value.length - 1]?.id || null
     await persistCanvasState({ groupsOnly: true })
     rebuildGraph()
-    ElMessage.success('工作流已创建')
+    ElMessage.success('Workflow created')
   } catch (_) {}
 }
 
 async function onDeleteActiveGroup() {
   if (!activeGroupId.value) return
   try {
-    await ElMessageBox.confirm('确定删除该工作流？', '删除工作流', { type: 'warning' })
+    await ElMessageBox.confirm('Are you sure you want to delete this workflow?', 'Delete workflow', { type: 'warning' })
     workflowGroups.value = deleteWorkflowGroup(workflowGroups.value, activeGroupId.value)
     activeGroupId.value = workflowGroups.value[0]?.id || null
     await persistCanvasState({ groupsOnly: true })
     rebuildGraph()
-    ElMessage.success('已删除')
+    ElMessage.success('Deleted')
   } catch (_) {}
 }
 
 async function onRunActiveGroup() {
   const group = workflowGroups.value.find((g) => g.id === activeGroupId.value)
   if (!group) {
-    ElMessage.warning('请先选择工作流')
+    ElMessage.warning('Please select a workflow first')
     return
   }
   try {
     await ElMessageBox.confirm(
-      `将对 ${(group.storyboard_ids || []).length} 个分镜依次执行：${(group.pipeline || pipelineSteps.value).join(' → ')}\n耗时可能较长，是否继续？`,
-      '整组重跑',
-      { type: 'warning', confirmButtonText: '开始执行' }
+      `Will run for ${(group.storyboard_ids || []).length} storyboards in order: ${(group.pipeline || pipelineSteps.value).join(' → ')}\nThis may take a while. Continue?`,
+      'Rerun group',
+      { type: 'warning', confirmButtonText: 'Start' }
     )
   } catch {
     return
   }
 
   workflowRunning.value = true
-  workflowProgress.value = '准备执行…'
+  workflowProgress.value = 'Preparing…'
   try {
     const summary = await runWorkflowGroup(drama.value, {
       ...group,
@@ -785,22 +779,22 @@ async function onRunActiveGroup() {
         return findStoryboardInDrama(drama.value, storyboardId)?.storyboard
       },
       onStepStart: ({ storyboardId, step }) => {
-        workflowProgress.value = `分镜 #${storyboardId}：${step === 'image' ? '生图' : step === 'video' ? '生视频' : '配音'}…`
+        workflowProgress.value = `Storyboard #${storyboardId}: ${step === 'image' ? 'Generating image' : step === 'video' ? 'Generating video' : 'Dubbing'}…`
       },
       onStoryboardError: ({ storyboardId, error }) => {
-        ElMessage.error(`分镜 #${storyboardId} 失败：${error?.message || error}`)
+        ElMessage.error(`Storyboard #${storyboardId} failed: ${error?.message || error}`)
       },
     })
     await loadDrama(true)
     await loadForDrama(drama.value, filterEpisodeId.value)
     rebuildGraph()
     if (summary.failed.length) {
-      ElMessage.warning(`完成 ${summary.ok.length} 镜，失败 ${summary.failed.length} 镜`)
+      ElMessage.warning(`Completed ${summary.ok.length} shots, ${summary.failed.length} failed`)
     } else {
-      ElMessage.success(`工作流执行完成，共 ${summary.ok.length} 镜`)
+      ElMessage.success(`Workflow finished: ${summary.ok.length} shots in total`)
     }
   } catch (e) {
-    ElMessage.error(e?.message || '工作流执行失败')
+    ElMessage.error(e?.message || 'Workflow failed')
   } finally {
     workflowRunning.value = false
     workflowProgress.value = ''
@@ -1154,6 +1148,4 @@ onBeforeUnmount(() => {
 </style>
 
 <style>
-html.light .drama-canvas-page { background: var(--bg-page); }
-html.light .vue-flow-canvas { background: #eef2ff; }
 </style>

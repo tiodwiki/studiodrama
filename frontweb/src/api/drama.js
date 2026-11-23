@@ -22,7 +22,7 @@ export const dramaAPI = {
   saveCharacters(id, data) {
     return request.put(`/dramas/${id}/characters`, data)
   },
-  /** 保存梗概/故事摘要到项目（outline），body: { summary, title?, genre?, tags? } */
+  /** Save the synopsis/story summary to the project (outline), body: { summary, title?, genre?, tags? } */
   saveOutline(id, data) {
     return request.put(`/dramas/${id}/outline`, data)
   },
@@ -39,7 +39,7 @@ export const dramaAPI = {
     return request.get(`/episodes/${episodeId}/storyboards`)
   },
   generateStoryboard(episodeId, options) {
-    // 兼容旧调用方式: generateStoryboard(episodeId, model, style)
+    // Backwards-compatible with the old call signature: generateStoryboard(episodeId, model, style)
     let body = {};
     if (arguments.length > 2 || typeof options === 'string') {
        body.model = arguments[1];
