@@ -9,7 +9,7 @@ test('applies a receipt and ignores assistant prose', () => {
     graph: { nodes: [{ id: 'script_1', type: 'script' }], edges: [] },
   })
   assert.equal(next.nodes[0].id, 'script_1')
-  assert.equal(assistantTextChangesGraph('已经建好剧本节点'), false)
+  assert.equal(assistantTextChangesGraph('Script node created'), false)
 
   assert.equal(applyReceipt(doc, undefined), doc)
   assert.equal(applyReceipt(doc, { ok: false, graph: { nodes: [{ id: 'wiped' }], edges: [] } }), doc)
@@ -28,5 +28,5 @@ test('one canvas has a single confirm card', () => {
 test('reads the document from a command response and ignores chat text', () => {
   const doc = documentFromCommandResponse({ canvas: { document: { nodes: [{ id: 'n' }] } } })
   assert.equal(doc.nodes[0].id, 'n')
-  assert.equal(documentFromCommandResponse({ reply: '已经做好了' }), null)
+  assert.equal(documentFromCommandResponse({ reply: 'All done' }), null)
 })

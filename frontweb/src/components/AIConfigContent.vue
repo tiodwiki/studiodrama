@@ -386,30 +386,30 @@
                 <template #title><span class="ph-tag ph-tag-img">Image</span> OpenAI-compatible — default for most relays</template>
                 <div class="ph-body">
                   <b>Use cases:</b> OpenAI official, and relay/proxy services (ChatFire, SiliconFlow, etc.)<br>
-                  <b>Endpoint：</b><code>POST /v1/images/generations</code><br>
+                  <b>Endpoint:</b><code>POST /v1/images/generations</code><br>
                   <pre>{ "model": "dall-e-3", "prompt": "...", "n": 1, "size": "1024x1024" }</pre>
                 </div>
               </el-collapse-item>
               <el-collapse-item name="volcengine-img">
                 <template #title><span class="ph-tag ph-tag-img">Image</span> Volcano Engine — Doubao Seedream</template>
                 <div class="ph-body">
-                  <b>Endpoint：</b><code>POST /api/v3/images/generations</code><br>
-                  <b>Base URL：</b><code>https://ark.cn-beijing.volces.com/api/v3</code><br>
+                  <b>Endpoint:</b><code>POST /api/v3/images/generations</code><br>
+                  <b>Base URL:</b><code>https://ark.cn-beijing.volces.com/api/v3</code><br>
                   <pre>{ "model": "doubao-seedream-5-0-flash-260915", "prompt": "...", "size": "1024x1024" }</pre>
                 </div>
               </el-collapse-item>
               <el-collapse-item name="dashscope-img">
                 <template #title><span class="ph-tag ph-tag-img">Image</span> Tongyi Wanxiang DashScope</template>
                 <div class="ph-body">
-                  <b>Base URL：</b><code>https://dashscope.aliyuncs.com</code><br>
-                  <b>Endpoint：</b><code>POST /api/v1/services/aigc/text2image/image-synthesis</code>
+                  <b>Base URL:</b><code>https://dashscope.aliyuncs.com</code><br>
+                  <b>Endpoint:</b><code>POST /api/v1/services/aigc/text2image/image-synthesis</code>
                 </div>
               </el-collapse-item>
               <el-collapse-item name="gemini-img">
                 <template #title><span class="ph-tag ph-tag-img">Image</span> Google Gemini</template>
                 <div class="ph-body">
                   <b>Auth:</b> URL parameter <code>?key=API_KEY</code><br>
-                  <b>Endpoint：</b><code>POST /v1beta/models/{model}:generateContent</code>
+                  <b>Endpoint:</b><code>POST /v1beta/models/{model}:generateContent</code>
                 </div>
               </el-collapse-item>
             </el-collapse>
@@ -421,7 +421,7 @@
                 <div class="ph-body">
                   <b>Use cases:</b> practice and mass-produced dramas. All models below use omni multi-image (JSON <code>images</code>).<br>
                   <b>Vendor:</b> select "Budget Seedance2" to auto-fill the Base URL / protocol / models and check "Supports omni mode" by default.<br>
-                  <b>Base URL：</b><code>https://workbench.ohmybb.xyz/api/openai</code><br>
+                  <b>Base URL:</b><code>https://workbench.ohmybb.xyz/api/openai</code><br>
                   <b>API spec:</b> <code>sora</code> (use JSON <code>images</code> for multi-image references; do not switch to MiniMax H3 or it will return 401)<br>
                   <b>Default endpoint:</b> <code>POST /v1/videos</code>, query <code>GET /v1/videos/{taskId}</code>; the finished video must be downloaded with the key from <code>/v1/videos/{id}/content</code> (handled automatically by this app).<br>
                   <b>Models:</b> <code>mb-minimax-h3-f-fast-480p</code> (4–15s, up to 9 images), <code>doubao-seedance-2-0-mini-480p</code> (4–15s, up to 9 images), <code>wb-seedance-2-fast</code> (4–10s, up to 9 images), <code>seedance2.5-full-480p</code> / <code>mb-seedance2.5-480p</code> (4–30s, up to 30 images). Delisted models <code>wb-seedance-2.5</code> and <code>minimax-h3-1080p-15s</code> are automatically rerouted to a model that is still available.<br>
@@ -474,7 +474,7 @@ input_reference = (image file, optional)</pre>
                 <template #title><span class="ph-tag ph-tag-vid">Video</span> Volcano Engine — Doubao Seedance</template>
                 <div class="ph-body">
                   <b>Endpoint:</b> <code>POST …/contents/generations/tasks</code> (same as backend)<br>
-                  <b>Base URL：</b><code>https://ark.cn-beijing.volces.com/api/v3</code><br>
+                  <b>Base URL:</b><code>https://ark.cn-beijing.volces.com/api/v3</code><br>
                   <pre>{ "model": "doubao-seedance-2-0-fast-260128",
   "content": [{ "type": "text", "text": "..." }],
   "ratio": "9:16", "duration": 5,
@@ -484,13 +484,13 @@ input_reference = (image file, optional)</pre>
               <el-collapse-item name="volcengine-omni-vid">
                 <template #title><span class="ph-tag ph-tag-vid">Video</span> Volcano Jimeng Seedance Omni (multi-image reference)</template>
                 <div class="ph-body">
-                  <b>Applies to:</b> Ark Seedance 2.0 and other omni pipelines that support multiple reference images; use together with "Omni mode" storyboards and <code>@图片1</code>… prompts.<br>
+                  <b>Applies to:</b> Ark Seedance 2.0 and other omni pipelines that support multiple reference images; use together with "Omni mode" storyboards and <code>@Image1</code>… prompts.<br>
                   <b>Endpoint:</b> <code>POST {base}/contents/generations/tasks</code>, poll <code>GET {base}/contents/generations/tasks/{taskId}</code><br>
                   <b>Vendor:</b> still select "Volcano Engine" and choose this <b>API spec</b>; for the model, enter the console endpoint (e.g. <code>doubao-seedance-2-0-260128</code>, as shown in the console).<br>
                   <pre>{ "model": "doubao-seedance-2-0-260128",
   "task_type": "i2v",
   "content": [
-    { "type": "text", "text": "… @图片1 … @图片2 …" },
+    { "type": "text", "text": "… @Image1 … @Image2 …" },
     { "type": "image_url", "image_url": { "url": "https://..." } },
     { "type": "image_url", "image_url": { "url": "https://..." }, "role": "reference_image" }
   ],
@@ -501,8 +501,8 @@ input_reference = (image file, optional)</pre>
               <el-collapse-item name="dashscope-vid">
                 <template #title><span class="ph-tag ph-tag-vid">Video</span> Tongyi Wanxiang DashScope</template>
                 <div class="ph-body">
-                  <b>Base URL：</b><code>https://dashscope.aliyuncs.com</code><br>
-                  <b>Endpoint：</b><code>POST /api/v1/services/aigc/video-generation/video-synthesis</code><br>
+                  <b>Base URL:</b><code>https://dashscope.aliyuncs.com</code><br>
+                  <b>Endpoint:</b><code>POST /api/v1/services/aigc/video-generation/video-synthesis</code><br>
                   <pre>{ "model": "wan2.2-kf2v-flash",
   "input": { "prompt": "...", "img_url": "https://..." },
   "parameters": { "size": "1280*720", "duration": 5 } }</pre>
@@ -512,7 +512,7 @@ input_reference = (image file, optional)</pre>
                 <template #title><span class="ph-tag ph-tag-vid">Video</span> Google Gemini — Veo video</template>
                 <div class="ph-body">
                   <b>Auth:</b> URL parameter <code>?key=API_KEY</code><br>
-                  <b>Endpoint：</b><code>POST /v1beta/models/{model}:generateVideo</code>
+                  <b>Endpoint:</b><code>POST /v1beta/models/{model}:generateVideo</code>
                 </div>
               </el-collapse-item>
               <el-collapse-item name="vidu-vid">
@@ -646,7 +646,7 @@ input_reference = (image file, optional)</pre>
             <p class="field-tip">
               See the official JWT rules:
               <a href="https://klingai.com/document-api/apiReference/commonInfo" target="_blank" rel="noopener noreferrer">commonInfo</a>
-              （<a href="https://app.klingai.com/cn/dev/document-api/apiReference/commonInfo" target="_blank" rel="noopener noreferrer">Chinese version</a>）。
+              (<a href="https://app.klingai.com/cn/dev/document-api/apiReference/commonInfo" target="_blank" rel="noopener noreferrer">Chinese version</a>).
               The backend generates tokens with HS256 exactly as in the official example (<code>iss</code>=AccessKey, <code>exp</code>, <code>nbf</code>).
               If the API returns <code>1000 Authorization signature is invalid</code>: check that AccessKey/SecretKey are not swapped and have no extra spaces; and try checking "SecretKey is Base64" below;
               The Base URL region (<code>api-beijing.klingai.com</code> / <code>api-singapore.klingai.com</code>) must match the region the keys belong to.
@@ -669,7 +669,7 @@ input_reference = (image file, optional)</pre>
               <code>GET {base}/v1/videos/omni-video/{taskId}</code>; relays like FeiEr still use
               <code>/kling/v1/videos/omni-video</code> and
               <code>/kling/v1/images/omni-image/{taskId}</code>. See
-              <a href="https://klingai.com/document-api/apiReference/model/OmniVideo" target="_blank" rel="noopener noreferrer">OmniVideo</a>。
+              <a href="https://klingai.com/document-api/apiReference/model/OmniVideo" target="_blank" rel="noopener noreferrer">OmniVideo</a>.
             </p>
           </el-form-item>
         </template>
@@ -1870,7 +1870,7 @@ async function loadList() {
 function parseModelText(text) {
   if (!text || !String(text).trim()) return []
   return String(text)
-    .split(/[\n,，]/)
+    .split(/[\n,]/)
     .map((s) => s.trim())
     .filter(Boolean)
 }

@@ -639,7 +639,7 @@ function loadList() {
 function formatDate(val) {
   if (!val) return ''
   const d = new Date(val)
-  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 function formatStatus(status) {

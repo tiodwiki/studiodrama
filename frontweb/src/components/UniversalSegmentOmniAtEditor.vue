@@ -5,7 +5,7 @@
       class="omni-at-editor"
       contenteditable="true"
       spellcheck="false"
-      data-placeholder="Type @ to pick an asset; the editor shows @SceneName / @CharacterName, but saving and submission still use @图片N"
+      data-placeholder="Type @ to pick an asset; the editor shows @SceneName / @CharacterName, but saving and submission still use @ImageN"
       @input="onInput"
       @blur="onBlur"
       @keydown="onKeydown"
@@ -44,7 +44,7 @@
       </div>
     </teleport>
     <div class="omni-at-footer">
-      <el-tooltip content="Copy as @图片N format (same as video submission)" placement="top">
+      <el-tooltip content="Copy as @ImageN format (same as video submission)" placement="top">
         <el-button type="default" text size="small" class="omni-at-copy-btn" @click="onCopyCanonical">
           <el-icon><DocumentCopy /></el-icon>
           Copy prompt
@@ -96,11 +96,11 @@ function slotByIndex(index) {
 
 function canonicalAt(index) {
   const n = Number(index)
-  if (!Number.isFinite(n) || n < 1) return '@图片1'
-  return `@图片${n}`
+  if (!Number.isFinite(n) || n < 1) return '@Image1'
+  return `@Image${n}`
 }
 
-/** Display @token for the editor; maps one-to-one to the stored/submitted @图片N */
+/** Display @token for the editor; maps one-to-one to the stored/submitted @ImageN */
 function makeDisplayAtToken(index) {
   const n = Number(index)
   const slot = slotByIndex(n)
@@ -125,7 +125,7 @@ function applyPlainTextToEditor(el, text) {
     el.appendChild(document.createTextNode(''))
     return
   }
-  const re = /@图片(\d+)/g
+  const re = /@Image(\d+)/g
   let last = 0
   let m
   while ((m = re.exec(raw)) !== null) {
@@ -147,7 +147,7 @@ function applyPlainTextToEditor(el, text) {
   if (last < raw.length) el.appendChild(document.createTextNode(raw.slice(last)))
 }
 
-/** Canonical string: contains only @图片N; used for v-model / storage / video submission / copying */
+/** Canonical string: contains only @ImageN; used for v-model / storage / video submission / copying */
 function serializeEditor(el) {
   if (!el) return ''
   let out = ''
@@ -289,7 +289,7 @@ function maybeOpenAtMenu() {
   const off = getCaretCanonicalOffset(el)
   if (off < 1 || s[off - 1] !== '@') return
   const before = s.slice(0, off)
-  if (/@图片\d+$/.test(before)) return
+  if (/@Image\d+$/.test(before)) return
   if (before.endsWith('@@')) return
   insertAtOffset = off
   menuMode = 'insert'
@@ -382,13 +382,13 @@ function onPickSlot(index) {
     closeMenu()
     return
   }
-  const newS = s.slice(0, at - 1) + `@图片${index}` + s.slice(at)
+  const newS = s.slice(0, at - 1) + `@Image${index}` + s.slice(at)
   applyPlainTextToEditor(el, newS)
   const next = serializeEditor(el)
   skipNextModelWatch = true
   emit('update:modelValue', next)
   nextTick(() => {
-    const pos = at - 1 + (`@图片${index}`).length
+    const pos = at - 1 + (`@Image${index}`).length
     setCaretCanonicalOffset(el, pos)
     el.focus()
   })
@@ -445,7 +445,7 @@ async function onCopyCanonical() {
   const text = serializeEditor(el)
   try {
     await navigator.clipboard.writeText(text)
-    ElMessage.success('Copied (@图片N format, same as submission)')
+    ElMessage.success('Copied (@ImageN format, same as submission)')
   } catch (_) {
     try {
       const ta = document.createElement('textarea')
@@ -456,7 +456,7 @@ async function onCopyCanonical() {
       ta.select()
       document.execCommand('copy')
       document.body.removeChild(ta)
-      ElMessage.success('Copied (@图片N format)')
+      ElMessage.success('Copied (@ImageN format)')
     } catch (e2) {
       ElMessage.error(e2?.message || 'Copy failed')
     }

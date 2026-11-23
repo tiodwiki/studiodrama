@@ -106,7 +106,7 @@ export function useCanvasScript(deps) {
     const res = await dramaAPI.extractBackgrounds(episodeId, {
       model: undefined,
       style,
-      language: 'zh',
+      language: 'en',
     })
     await runExtractTask(res?.task_id, 'Extract scenes')
   }

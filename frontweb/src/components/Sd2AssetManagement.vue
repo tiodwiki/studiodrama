@@ -6,10 +6,10 @@
           Connects to the BytePlus ModelArk / Volcano Ark <strong>private asset library</strong> (the <code>Asset://</code> assets used by Seedance 2.0 and others).
           After configuring, click <strong>"Save to AI Config"</strong> below; the create page's "SD2 verification" will prefer "Jimeng 2 character verification", and fall back to the official asset library config saved here when that is not configured.
           Official flow:<a href="https://docs.byteplus.com/en/docs/ModelArk/2318270" target="_blank" rel="noopener">CreateAssetGroup</a>
-          → CreateAsset → List / Get / Update / Delete。
+          → CreateAsset → List / Get / Update / Delete.
           Endpoints with <code>?Action=</code> are <strong>control-plane OpenAPIs</strong> and must be signed with the console's
           <a href="https://console.volcengine.com/iam/keymanage" target="_blank" rel="noopener">access keys (AK/SK)</a>signature; the inference ARK API Key cannot be used as a Bearer token, or it will return Invalid Authorization (see
-          <a href="https://docs.byteplus.com/en/docs/ModelArk/1298459" target="_blank" rel="noopener">Authentication guide</a>）。
+          <a href="https://docs.byteplus.com/en/docs/ModelArk/1298459" target="_blank" rel="noopener">Authentication guide</a>).
           If the API responds but returns <strong>403</strong> containing <code>not authorized</code> / <code>ark:CreateAssetGroup</code>, the AK's IAM user is <strong>missing a policy</strong>: in the console, attach a policy with ModelArk private asset/asset-group management permissions to that user (see
           <a href="https://docs.byteplus.com/en/docs/ModelArk/1263493" target="_blank" rel="noopener">IAM access control</a>); do not rely only on a minimal "can run inference" permission.
         </span>

@@ -641,7 +641,7 @@ export function useCharacters(deps) {
       ElMessage.success('SD2 verification request submitted')
     } catch (e) {
       const msg = e?.message || ''
-      if (/已存在|已认证|already/i.test(msg)) {
+      if (/already/i.test(msg)) {
         try {
           await characterAPI.sd2CertifyRefresh(char.id)
           await loadDrama()

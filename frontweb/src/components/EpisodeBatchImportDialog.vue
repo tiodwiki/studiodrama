@@ -114,7 +114,7 @@ const importing = ref(false)
 const fileInputRef = ref(null)
 const fileName = ref('')
 const rawText = ref('')
-const chapterPattern = ref('^\\s*(第[0-9０-９零一二三四五六七八九十百千万]+[章回节][^\\n\\r]*)')
+const chapterPattern = ref('^\\s*((?:Episode|Chapter|Part|Section)\\s+\\d+[^\\n\\r]*)')
 const chaptersPerEpisode = ref(1)
 const previewChapters = ref([])
 const previewEpisodes = ref([])
@@ -135,7 +135,7 @@ function resetState() {
   importing.value = false
   fileName.value = ''
   rawText.value = ''
-  chapterPattern.value = '^\\s*(第[0-9０-９零一二三四五六七八九十百千万]+[章回节][^\\n\\r]*)'
+  chapterPattern.value = '^\\s*((?:Episode|Chapter|Part|Section)\\s+\\d+[^\\n\\r]*)'
   chaptersPerEpisode.value = 1
   previewChapters.value = []
   previewEpisodes.value = []

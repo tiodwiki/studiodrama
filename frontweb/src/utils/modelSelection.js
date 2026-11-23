@@ -3,7 +3,7 @@ export function parseModelList(models, defaultModel = '') {
     return models.map((m) => String(m).trim()).filter(Boolean)
   }
   if (typeof models === 'string') {
-    return models.split(/[\n,，]/).map((s) => s.trim()).filter(Boolean)
+    return models.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
   }
   return defaultModel ? [String(defaultModel).trim()].filter(Boolean) : []
 }

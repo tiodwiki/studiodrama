@@ -858,7 +858,7 @@ function assetImageUrl(item) {
 
 function formatDate(val) {
   if (!val) return ''
-  return new Date(val).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  return new Date(val).toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
 async function loadDrama() {
@@ -874,7 +874,7 @@ async function loadDrama() {
     infoForm.genre = d.genre || ''
     infoForm.style = d.style || ''
     if (infoForm.style === CUSTOM_STYLE_VALUE) {
-      infoForm.customStylePrompt = (d.metadata?.style_prompt_zh || d.metadata?.style_prompt_en || '').toString()
+      infoForm.customStylePrompt = (d.metadata?.style_prompt_en || '').toString()
     } else {
       infoForm.customStylePrompt = ''
     }

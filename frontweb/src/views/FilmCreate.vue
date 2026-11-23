@@ -371,7 +371,6 @@
             <el-option label="15s / segment" :value="15" />
           </el-select>
           <el-select v-model="scriptLanguage" placeholder="Storyboard language" clearable style="width: 105px">
-            <el-option label="Chinese" value="zh" />
             <el-option label="English" value="en" />
           </el-select>
           <StylePickerButton
@@ -809,13 +808,13 @@
             <el-input-number v-model="storyboardCount" :min="1" :max="200" :step="5" placeholder="Auto" class="sb-config-input" />
             <span class="sb-config-hint sb-config-hint--estimate" :title="scriptEstimateStoryboardTitle">Leave blank for AI to decide{{ scriptEstimateStoryboardHint }}</span>
           </label>
-          <span class="sb-config-divider">｜</span>
+          <span class="sb-config-divider">|</span>
           <label class="sb-config-item">
             <span class="sb-config-label">Total Video Length (s)</span>
             <el-input-number v-model="videoDuration" :min="10" :max="600" :step="5" placeholder="Auto" class="sb-config-input" />
             <span class="sb-config-hint sb-config-hint--estimate" :title="scriptEstimateVideoDurationTitle">Leave blank for AI to decide{{ scriptEstimateVideoDurationHint }}</span>
           </label>
-          <span class="sb-config-divider">｜</span>
+          <span class="sb-config-divider">|</span>
           <label class="sb-config-item">
             <span class="sb-config-label">Sequence Image Mode</span>
             <el-select v-model="gridMode" size="small" style="width:110px" :disabled="storyboardUseFirstLastFrame">
@@ -950,7 +949,7 @@
           <el-icon class="is-loading"><Loading /></el-icon>
           <span v-if="universalOmniPolishRunning">
             Polishing omni prompts: shot {{ universalOmniPolishProgress.current }} / {{ universalOmniPolishProgress.total }}
-            <template v-if="universalOmniPolishProgress.label">（{{ universalOmniPolishProgress.label }}）</template>
+            <template v-if="universalOmniPolishProgress.label">({{ universalOmniPolishProgress.label }})</template>
             …
           </span>
           <span v-else>Analyzing the script and breaking it into storyboards, please wait...</span>
@@ -994,7 +993,7 @@
             >
               {{ isSbUniversalMode(sb.id) ? 'Classic' : 'Omni Mode' }}
             </el-button>
-            <el-button size="small" plain class="sb-ctrl-btn" title="Add a storyboard before this shot" @click="onInsertStoryboardBefore(sb)">＋ Add</el-button>
+            <el-button size="small" plain class="sb-ctrl-btn" title="Add a storyboard before this shot" @click="onInsertStoryboardBefore(sb)">+ Add</el-button>
             <el-button
               class="sb-ctrl-delete"
               type="danger"
@@ -1190,7 +1189,7 @@
                     <el-tooltip placement="top" :show-after="280" :show-arrow="false" popper-class="sb-universal-tooltip-popper">
                       <template #content>
                         <div class="sb-universal-tooltip">
-                          Omni video pipeline (<strong>AI Config · Video</strong>: API spec <code>kling_omni</code> / <code>volcengine_omni</code>, or vendor "Budget Seedance2", or check "Confirm omni mode support"): this is the main prompt submitted; if this box has content, only this text is sent when generating video — the action/dialogue/narration in "Video prompt" below is not appended. Reference images are usually ordered: scene → characters (multiple) → items (<strong>excluding</strong> the classic storyboard's middle main image); use <strong>@图片1</strong>, <strong>@图片2</strong>… (<strong>add a half-width space after @图片N</strong>) to refer to reference images, don't use @name to refer to an image; when a scene image exists, <strong>@图片1</strong> means only the environment, characters start from <strong>@图片2</strong>. If the scene reference is a <strong>four-panel/multi-angle collage</strong>, borrow only its space and atmosphere, and state in the text <strong>one single complete shot, no split-screen panels</strong>, so the finished video doesn't mimic the collage layout. In the omni prompt dropdown, "Generate" decides the sub-shot count M from <strong>this shot's total length</strong>, this episode's script, shot order, and neighboring shots (line 2 "composed of the following M shots…"), lines 4+ are "Shot 1: T1s:"… with segment seconds summing to this shot's length; line 3 is still the environment/reference-image constraints; both "Generate" and "Polish" <strong>stream</strong> into this box; "Polish" builds on that. If this box is left empty, it falls back to using only "Video prompt".
+                          Omni video pipeline (<strong>AI Config · Video</strong>: API spec <code>kling_omni</code> / <code>volcengine_omni</code>, or vendor "Budget Seedance2", or check "Confirm omni mode support"): this is the main prompt submitted; if this box has content, only this text is sent when generating video — the action/dialogue/narration in "Video prompt" below is not appended. Reference images are usually ordered: scene → characters (multiple) → items (<strong>excluding</strong> the classic storyboard's middle main image); use <strong>@Image1</strong>, <strong>@Image2</strong>… (<strong>add a half-width space after @ImageN</strong>) to refer to reference images, don't use @name to refer to an image; when a scene image exists, <strong>@Image1</strong> means only the environment, characters start from <strong>@Image2</strong>. If the scene reference is a <strong>four-panel/multi-angle collage</strong>, borrow only its space and atmosphere, and state in the text <strong>one single complete shot, no split-screen panels</strong>, so the finished video doesn't mimic the collage layout. In the omni prompt dropdown, "Generate" decides the sub-shot count M from <strong>this shot's total length</strong>, this episode's script, shot order, and neighboring shots (line 2 "composed of the following M shots…"), lines 4+ are "Shot 1: T1s:"… with segment seconds summing to this shot's length; line 3 is still the environment/reference-image constraints; both "Generate" and "Polish" <strong>stream</strong> into this box; "Polish" builds on that. If this box is left empty, it falls back to using only "Video prompt".
                         </div>
                       </template>
                       <el-icon class="sb-universal-hint-icon" tabindex="0" role="img" aria-label="Segment notes">
@@ -1247,7 +1246,7 @@
                   type="textarea"
                   :rows="10"
                   :autosize="{ minRows: 10, maxRows: 22 }"
-                  placeholder="e.g. @图片1 is a night street, @图片2 rushes out of the restaurant and stops in a pool of light, looking down at a phone…"
+                  placeholder="e.g. @Image1 is a night street, @Image2 rushes out of the restaurant and stops in a pool of light, looking down at a phone…"
                   class="sb-universal-textarea"
                   @blur="() => onSaveUniversalSegmentField(sb)"
                 />
@@ -2390,11 +2389,11 @@
           <el-col :span="6">
             <el-form-item label="Shot Size">
               <el-select v-model="sbShotType[videoParamsTarget.id]" placeholder="Shot size" style="width:100%">
-                <el-option label="Extreme Wide Shot" value="大远景" />
-                <el-option label="Wide Shot" value="远景" />
-                <el-option label="Medium Shot" value="中景" />
-                <el-option label="Close-Up" value="近景" />
-                <el-option label="Extreme Close-Up" value="特写" />
+                <el-option label="Extreme Wide Shot" value="extreme wide shot" />
+                <el-option label="Wide Shot" value="wide shot" />
+                <el-option label="Medium Shot" value="medium shot" />
+                <el-option label="Close-Up" value="close-up" />
+                <el-option label="Extreme Close-Up" value="extreme close-up" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -2659,7 +2658,6 @@ import UniversalSegmentOmniAtEditor from '@/components/UniversalSegmentOmniAtEdi
 import {
   generationStyleOptions,
   getStylePromptEn,
-  getStylePromptZh,
   stylePromptMetadataForSave,
   backfillDramaStylePromptMetadataIfNeeded,
   CUSTOM_STYLE_VALUE,
@@ -2726,7 +2724,7 @@ const scriptTitle = ref('')
 const selectedEpisodeId = ref(null)
 /** Used after saving the script to restore the selected episode (ids change after backend re-insert, so match by episode_number) */
 const savedCurrentEpisodeNumber = ref(1)
-const scriptLanguage = ref('zh')
+const scriptLanguage = ref('en')
 const scriptStoryboardStyle = ref('')
 const scriptGenerating = ref(false)
 const isStoryGenRunning = computed(() => {
@@ -2750,7 +2748,7 @@ function _findStyleOption(val) {
 }
 
 /** English prompt passed to image/video AI (works best);
- *  falls back to prompt when promptEn is missing, then to the raw value;
+ *  falls back to the raw value when the style has no English prompt;
  *  for custom, returns the user's custom description so the literal "custom" is not written into the prompt */
 function getSelectedStylePrompt() {
   const val = (generationStyle.value || '').toString().trim()
@@ -2760,20 +2758,7 @@ function getSelectedStylePrompt() {
     return text || undefined
   }
   const opt = _findStyleOption(val)
-  if (opt) return opt.promptEn || opt.prompt || val
-  return val
-}
-
-/** Chinese style description (for UI display or splicing into Chinese scene prompts) */
-function getSelectedStylePromptZh() {
-  const val = (generationStyle.value || '').toString().trim()
-  if (!val) return undefined
-  if (val === CUSTOM_STYLE_VALUE) {
-    const text = (customStylePrompt.value || '').toString().trim()
-    return text || undefined
-  }
-  const opt = _findStyleOption(val)
-  if (opt) return opt.prompt || opt.promptEn || val
+  if (opt) return opt.style_prompt_en || val
   return val
 }
 
@@ -4121,7 +4106,7 @@ function buildLastFrameImagePrompt(sbId) {
   const parts = []
   const loc = (sbLocation.value[sbId] || '').toString().trim()
   const time = (sbTime.value[sbId] || '').toString().trim()
-  if (loc) parts.push(time ? loc + '，' + time : loc)
+  if (loc) parts.push(time ? loc + ', ' + time : loc)
   const shotType = (sbShotType.value[sbId] || '').toString().trim()
   if (shotType) parts.push(shotType)
   const angleH = sbAngleH.value[sbId] || ''
@@ -4137,10 +4122,10 @@ function buildLastFrameImagePrompt(sbId) {
   else if (action) parts.push(action)
   const atmosphere = (sbAtmosphere.value[sbId] || '').toString().trim()
   if (atmosphere) parts.push(atmosphere)
-  const style = getSelectedStylePromptZh() || getSelectedStylePrompt() || ''
+  const style = getSelectedStylePrompt() || ''
   if (style) parts.push(style)
   parts.push('Last-frame still, showing the final state and emotional afterglow after the action completes')
-  return parts.join('，')
+  return parts.join(', ')
 }
 
 /** Read generated professional frame prompts from the frame_prompts table */
@@ -4582,7 +4567,7 @@ async function loadDrama() {
     storyType.value = d.genre || ''
     generationStyle.value = d.style || ''
     if ((d.style || '') === CUSTOM_STYLE_VALUE) {
-      customStylePrompt.value = (d.metadata?.style_prompt_zh || d.metadata?.style_prompt_en || '').toString()
+      customStylePrompt.value = (d.metadata?.style_prompt_en || '').toString()
     } else {
       customStylePrompt.value = ''
     }
@@ -5874,9 +5859,9 @@ function buildUniversalSegmentFieldOverrides(sb) {
   }
 }
 
-/** Omni segment: convert @图片N to Grok placeholders <IMAGE_N> */
+/** Omni segment: convert @ImageN to Grok placeholders <IMAGE_N> */
 function universalSegmentAtImageToGrokTags(text) {
-  return (text || '').replace(/@图片(\d+)/g, '<IMAGE_$1>')
+  return (text || '').replace(/@Image(\d+)/g, '<IMAGE_$1>')
 }
 
 function onUniversalSegmentToGrokVideoTags(sb) {
@@ -5888,7 +5873,7 @@ function onUniversalSegmentToGrokVideoTags(sb) {
   }
   const next = universalSegmentAtImageToGrokTags(raw)
   if (next === raw) {
-    ElMessage.info('No @图片N markers found; no conversion needed')
+    ElMessage.info('No @ImageN markers found; no conversion needed')
     return
   }
   sbUniversalSegmentText.value = { ...sbUniversalSegmentText.value, [sb.id]: next }
@@ -6092,7 +6077,7 @@ function sbCanSubmitVideo(sb) {
   return false
 }
 
-/** Text submitted to the video API: in omni mode with a segment description, only that segment is submitted (video_prompt is not appended, so action/narration doesn't override @图片 arrangements) */
+/** Text submitted to the video API: in omni mode with a segment description, only that segment is submitted (video_prompt is not appended, so action/narration doesn't override @Image arrangements) */
 function buildSbVideoPromptForApi(sb, { preferClassicPrompt = false } = {}) {
   const vp = (sb.video_prompt || '').toString().trim()
   const seg = sbUniversalSegmentTrimmed(sb)
@@ -6235,9 +6220,9 @@ async function onOpenSbPromptDialog(sb) {
 
 function formatVideoPromptForEdit(text) {
   if (!text) return ''
-  // Break lines at "主体：" "运动：" and similar segments for readability
+  // Break lines at "Subject:" "Motion:" and similar segments for readability
   return text
-    .replace(/([。；])\s*(主体|运动|环境|运镜|美学|声音|时长)：/g, '$1\n$2：')
+    .replace(/([.;])\s*(Subject|Motion|Environment|Camera|Aesthetics|Sound|Duration):/g, '$1\n$2:')
     .replace(/^\s+|\s+$/g, '')
 }
 
@@ -6377,7 +6362,7 @@ function onVideoParamsDialogClosed() {
 function countDialogueLinesInSb(sb) {
   const raw = ((sbDialogue.value[sb.id] ?? sb.dialogue) || '').toString().trim()
   if (!raw) return 0
-  const matches = raw.match(/[\u4e00-\u9fa5A-Za-z0-9·]{1,16}[：:]/g)
+  const matches = raw.match(/[A-Za-z0-9'’.-]{1,16}:/g)
   return matches?.length || (raw ? 1 : 0)
 }
 
@@ -7227,7 +7212,7 @@ function onPipelineResume() {
 }
 
 function addPipelineError(step, message) {
-  const time = new Date().toLocaleTimeString('zh-CN')
+  const time = new Date().toLocaleTimeString('en-US')
   pipelineErrorLog.value = [...pipelineErrorLog.value, { time, step, message }]
 }
 
@@ -8124,7 +8109,7 @@ function applyRouteToStore() {
     savedCurrentEpisodeNumber.value = 1
     storyStyle.value = ''
     storyType.value = ''
-    scriptLanguage.value = 'zh'
+    scriptLanguage.value = 'en'
     scriptStoryboardStyle.value = ''
     generationStyle.value = ''
     customStylePrompt.value = ''

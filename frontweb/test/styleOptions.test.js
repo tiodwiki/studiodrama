@@ -6,45 +6,39 @@ import {
   findStyleOption,
   getStyleLabel,
   getStylePromptEn,
-  getStylePromptZh,
 } from '../src/constants/styleOptions.js'
 
-test('preset returns zh/en prompts', () => {
+test('preset returns the English style prompt only', () => {
   const m = stylePromptMetadataForSave('realistic')
-  assert.ok(m.style_prompt_zh.includes('写实'))
   assert.ok(m.style_prompt_en.includes('photorealistic'))
+  assert.deepEqual(Object.keys(m), ['style_prompt_en'])
 })
 
-test('empty style clears prompts', () => {
+test('empty style clears the prompt', () => {
   assert.deepEqual(stylePromptMetadataForSave(''), {
-    style_prompt_zh: '',
     style_prompt_en: '',
   })
 })
 
-test('custom with prompt writes same zh/en', () => {
-  const desc = '赛博朋克水墨，霓虹映在宣纸上'
+test('custom with prompt writes it as the English prompt', () => {
+  const desc = 'cyberpunk ink wash, neon reflected on rice paper'
   assert.deepEqual(stylePromptMetadataForSave(CUSTOM_STYLE_VALUE, desc), {
-    style_prompt_zh: desc,
     style_prompt_en: desc,
   })
 })
 
 test('custom without prompt does not write literal custom', () => {
   assert.deepEqual(stylePromptMetadataForSave(CUSTOM_STYLE_VALUE), {
-    style_prompt_zh: '',
     style_prompt_en: '',
   })
   assert.deepEqual(stylePromptMetadataForSave(CUSTOM_STYLE_VALUE, '  '), {
-    style_prompt_zh: '',
     style_prompt_en: '',
   })
 })
 
-test('unknown legacy string still mirrors zh/en', () => {
-  assert.deepEqual(stylePromptMetadataForSave('古风仙侠'), {
-    style_prompt_zh: '古风仙侠',
-    style_prompt_en: '古风仙侠',
+test('unknown legacy string still mirrors to the English prompt', () => {
+  assert.deepEqual(stylePromptMetadataForSave('ancient xianxia'), {
+    style_prompt_en: 'ancient xianxia',
   })
 })
 
@@ -59,7 +53,13 @@ test('findStyleOption does not treat custom as preset', () => {
   assert.equal(findStyleOption(CUSTOM_STYLE_VALUE), null)
 })
 
-test('getStylePrompt helpers do not return literal custom', () => {
+test('getStylePromptEn does not return literal custom', () => {
   assert.equal(getStylePromptEn(CUSTOM_STYLE_VALUE), undefined)
-  assert.equal(getStylePromptZh(CUSTOM_STYLE_VALUE), undefined)
+})
+
+test('style options carry a single English prompt', () => {
+  const opt = findStyleOption('realistic')
+  assert.ok(opt.style_prompt_en.includes('photorealistic'))
+  assert.equal(opt.prompt, undefined)
+  assert.equal(opt.promptEn, undefined)
 })

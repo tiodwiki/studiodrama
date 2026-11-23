@@ -241,7 +241,7 @@ function flattenModels(raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) return flattenModels(parsed)
     } catch (_) {}
-    return raw.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
+    return raw.split(/[,]/).map((item) => item.trim()).filter(Boolean)
   }
   return []
 }
@@ -261,7 +261,7 @@ function modelOptionsForType(type, configs) {
       seen.add(model)
       options.push({
         value: model,
-        label: `${model}（${cfg.name || cfg.service_type}）`,
+        label: `${model}(${cfg.name || cfg.service_type})`,
         isDefault: Boolean(cfg.is_default && (!preferred || preferred === model)),
       })
     }
@@ -269,7 +269,7 @@ function modelOptionsForType(type, configs) {
       seen.add(preferred)
       options.push({
         value: preferred,
-        label: `${preferred}（${cfg.name || cfg.service_type}）`,
+        label: `${preferred}(${cfg.name || cfg.service_type})`,
         isDefault: Boolean(cfg.is_default),
       })
     }
@@ -680,7 +680,7 @@ function applyPayload(payload, options = {}) {
 }
 
 function isStale(error) {
-  return String(error?.message || '').includes('画布已被更新') || String(error?.message || '').includes('Canvas has been updated')
+  return String(error?.message || '').includes('Canvas has been updated')
 }
 
 function latestDraggedPosition(id, savedNode) {
