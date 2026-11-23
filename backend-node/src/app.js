@@ -14,7 +14,7 @@ function createApp() {
   const { runMigrationsAndEnsure } = require('./db/migrate.js');
   runMigrationsAndEnsure(db);
 
-  // 厂商锁定模式：在迁移完成后同步 vendor_lock 配置
+  // Vendor-lock mode: sync the vendor_lock config after migrations finish
   const { applyVendorLock } = require('./services/aiConfigService');
   applyVendorLock(db, logger, config);
   const log = logger;
@@ -42,7 +42,7 @@ function createApp() {
     next();
   });
 
-  // 静态资源目录：统一转为绝对路径（打包 exe 下相对路径可能解析异常）
+  // Static assets directory: normalize to an absolute path (relative paths can resolve incorrectly in packaged builds)
   const storageRoot = config.storage?.local_path
     ? (path.isAbsolute(config.storage.local_path)
         ? config.storage.local_path
@@ -65,12 +65,12 @@ function createApp() {
 
   app.use('/api/v1', setupRouter(config, db, log));
 
-  // 前端静态资源（sxy：web/dist）；Electron 打包时可设 WEB_DIST_PATH
+  // Frontend static assets; set WEB_DIST_PATH to override the dist location
   const webDist = process.env.WEB_DIST_PATH || path.join(process.cwd(), '..', 'frontweb', 'dist');
   console.log('webDist', webDist);
   if (fs.existsSync(webDist)) {
     app.use('/assets', express.static(path.join(webDist, 'assets')));
-    // 服务 dist 根目录的静态文件（如 wx.jpg、favicon.ico 等）
+    // Serve static files from the dist root (e.g. wx.jpg, favicon.ico)
     app.use(express.static(webDist, { index: false }));
     app.get('/favicon.ico', (req, res) => {
       const fav = path.join(webDist, 'favicon.ico');
@@ -87,9 +87,9 @@ function createApp() {
     app.get('/', (req, res) => {
       res.send(
         '<!DOCTYPE html><html><head><meta charset="utf-8"><title>LocalMiniDrama</title></head><body>' +
-          '<h1>LocalMiniDrama API</h1><p>后端已启动。请先构建前端：</p>' +
+          '<h1>LocalMiniDrama API</h1><p>Backend is running. Build the frontend first:</p>' +
           '<pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build</pre>' +
-          '<p>然后将 <code>web/dist</code> 放到与 backend-node 同级的 <code>web/dist</code>，或访问 <a href="/health">/health</a> 检查接口。</p></body></html>'
+          '<p>Then place <code>web/dist</code> next to <code>backend-node</code> as <code>web/dist</code>, or visit <a href="/health">/health</a> to check the API.</p></body></html>'
       );
     });
   }
@@ -106,7 +106,7 @@ function createApp() {
     if (!res.headersSent) {
       const isFileTooLarge = err.code === 'LIMIT_FILE_SIZE' || (err.message && err.message.includes('File too large'));
       const status = isFileTooLarge ? 413 : 500;
-      const message = isFileTooLarge ? '图片大小不能超过 16MB，请压缩后重试' : (err.message || '服务器错误');
+      const message = isFileTooLarge ? 'Image size must not exceed 16MB, please compress it and try again' : (err.message || 'Server error');
       res.status(status).json({ success: false, error: { code: isFileTooLarge ? 'FILE_TOO_LARGE' : 'INTERNAL_ERROR', message }, timestamp: new Date().toISOString() });
     }
   });

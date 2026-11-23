@@ -4,10 +4,10 @@ const { promptForImage, promptForVideo, spokenText } = require('../src/services/
 
 const graph = {
   nodes: [
-    { id: 'style_2', type: 'style', data: { text: '水墨' } },
-    { id: 'style_1', type: 'style', data: { text: '夜戏' } },
-    { id: 'c', type: 'character', data: { name: '阿兰', prompt: '短发' } },
-    { id: 'b', type: 'storyboard', data: { prompt: '推门', duration: 5, dialogue: '谁' } },
+    { id: 'style_2', type: 'style', data: { text: 'Ink wash' } },
+    { id: 'style_1', type: 'style', data: { text: 'Night scene' } },
+    { id: 'c', type: 'character', data: { name: 'Alan', prompt: 'Short hair' } },
+    { id: 'b', type: 'storyboard', data: { prompt: 'Push the door open', duration: 5, dialogue: 'Who' } },
     { id: 'i', type: 'image', data: { prompt: '' } },
     { id: 'v', type: 'video', data: {} },
     { id: 'a', type: 'audio', data: { text: '' } },
@@ -25,25 +25,25 @@ const graph = {
 describe('free canvas prompts', () => {
   it('joins the storyboard, character, and styles sorted by id', () => {
     const text = promptForImage(graph, 'i');
-    assert.match(text, /推门/);
-    assert.match(text, /阿兰/);
-    assert.match(text, /短发/);
-    assert.ok(text.indexOf('夜戏') < text.indexOf('水墨'));
+    assert.match(text, /Push the door open/);
+    assert.match(text, /Alan/);
+    assert.match(text, /Short hair/);
+    assert.ok(text.indexOf('Night scene') < text.indexOf('Ink wash'));
     assert.equal(promptForVideo(graph, 'v').duration, 5);
-    assert.match(promptForVideo(graph, 'v').prompt, /夜戏/);
-    assert.equal(spokenText(graph, 'a'), '谁');
+    assert.match(promptForVideo(graph, 'v').prompt, /Night scene/);
+    assert.equal(spokenText(graph, 'a'), 'Who');
   });
 
   it('uses video prompt and upstream image path for i2v', () => {
     const withMedia = {
       nodes: [
-        { id: 'i', type: 'image', data: { prompt: '静帧', image_url: '/static/bird.png', local_path: 'free/bird.png' } },
-        { id: 'v', type: 'video', data: { prompt: '小鸟飞', duration: 8 } },
+        { id: 'i', type: 'image', data: { prompt: 'Still frame', image_url: '/static/bird.png', local_path: 'free/bird.png' } },
+        { id: 'v', type: 'video', data: { prompt: 'Bird flying', duration: 8 } },
       ],
       edges: [{ source: 'i', target: 'v', relation: 'media_input_for' }],
     };
     const built = promptForVideo(withMedia, 'v');
-    assert.match(built.prompt, /小鸟飞/);
+    assert.match(built.prompt, /Bird flying/);
     assert.equal(built.duration, 8);
     assert.equal(built.imagePath, 'free/bird.png');
     assert.deepEqual(built.imagePaths, ['free/bird.png']);
@@ -54,7 +54,7 @@ describe('free canvas prompts', () => {
       nodes: [
         { id: 'i1', type: 'image', data: { image_url: '/static/a.png', local_path: 'a.png' } },
         { id: 'u1', type: 'upload', data: { image_url: '/static/b.png', local_path: 'b.png' } },
-        { id: 'v', type: 'video', data: { prompt: '飞起来', duration: 5 } },
+        { id: 'v', type: 'video', data: { prompt: 'Fly up', duration: 5 } },
       ],
       edges: [
         { source: 'i1', target: 'v', relation: 'media_input_for' },

@@ -7,7 +7,7 @@ function list(db, log) {
       response.success(res, rows);
     } catch (err) {
       log.error('List scene model map failed', { error: err.message });
-      response.internalError(res, '获取场景模型映射失败');
+      response.internalError(res, 'Failed to fetch the scene model mapping');
     }
   };
 }
@@ -18,12 +18,12 @@ function get(db, log) {
     try {
       const row = db.prepare('SELECT * FROM ai_model_map WHERE key = ?').get(key);
       if (!row) {
-        return response.notFound(res, '场景模型映射不存在');
+        return response.notFound(res, 'Scene model mapping does not exist');
       }
       response.success(res, row);
     } catch (err) {
       log.error('Get scene model map failed', { error: err.message, key });
-      response.internalError(res, '获取场景模型映射失败');
+      response.internalError(res, 'Failed to fetch the scene model mapping');
     }
   };
 }
@@ -34,15 +34,15 @@ function create(db, log) {
     const { key, service_type = 'text', config_id, model_override, description } = body;
     
     if (!key) {
-      return response.badRequest(res, '缺少必填字段: key');
+      return response.badRequest(res, 'Missing required field: key');
     }
     
     const now = new Date().toISOString();
     try {
-      // 检查 key 是否已存在
+      // Check whether the key already exists
       const existing = db.prepare('SELECT id FROM ai_model_map WHERE key = ?').get(key);
       if (existing) {
-        return response.badRequest(res, '场景键已存在');
+        return response.badRequest(res, 'Scene key already exists');
       }
       
       const result = db.prepare(`
@@ -54,7 +54,7 @@ function create(db, log) {
       response.created(res, row);
     } catch (err) {
       log.error('Create scene model map failed', { error: err.message, key });
-      response.internalError(res, '创建场景模型映射失败');
+      response.internalError(res, 'Failed to create the scene model mapping');
     }
   };
 }
@@ -69,7 +69,7 @@ function update(db, log) {
     try {
       const existing = db.prepare('SELECT id FROM ai_model_map WHERE key = ?').get(key);
       if (!existing) {
-        return response.notFound(res, '场景模型映射不存在');
+        return response.notFound(res, 'Scene model mapping does not exist');
       }
       
       db.prepare(`
@@ -89,7 +89,7 @@ function update(db, log) {
       response.success(res, row);
     } catch (err) {
       log.error('Update scene model map failed', { error: err.message, key });
-      response.internalError(res, '更新场景模型映射失败');
+      response.internalError(res, 'Failed to update the scene model mapping');
     }
   };
 }
@@ -100,14 +100,14 @@ function remove(db, log) {
     try {
       const existing = db.prepare('SELECT id FROM ai_model_map WHERE key = ?').get(key);
       if (!existing) {
-        return response.notFound(res, '场景模型映射不存在');
+        return response.notFound(res, 'Scene model mapping does not exist');
       }
       
       db.prepare('DELETE FROM ai_model_map WHERE key = ?').run(key);
-      response.success(res, { message: '删除成功' });
+      response.success(res, { message: 'Deleted successfully' });
     } catch (err) {
       log.error('Delete scene model map failed', { error: err.message, key });
-      response.internalError(res, '删除场景模型映射失败');
+      response.internalError(res, 'Failed to delete the scene model mapping');
     }
   };
 }

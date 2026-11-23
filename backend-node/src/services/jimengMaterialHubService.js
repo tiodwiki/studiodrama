@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * 即梦2角色认证 — 业务侧「素材管理」HTTP API（与官方路径一致，如 /api/business/v1/assets）。
- * 网关 URL 与 Token 从 AI 配置（service_type = jimeng2_character_auth）读取；可选兼容旧版 config 中的 jimeng_material_hub / silvamux_hub。
- * 参考：https://83zi.com/sd2realperson.html
+ * Jimeng 2 character auth — business-side "asset management" HTTP API (paths match the official ones, e.g. /api/business/v1/assets).
+ * Gateway URL and token are read from AI Config (service_type = jimeng2_character_auth); optionally compatible with the legacy jimeng_material_hub / silvamux_hub keys in config.
+ * Reference: https://83zi.com/sd2realperson.html
  */
 
 function loadAiJimeng2AuthRow(db) {
@@ -25,34 +25,34 @@ function legacyYamlHubSection(cfg) {
   return cfg?.jimeng_material_hub || cfg?.silvamux_hub || {};
 }
 
-/** 与 routes/aiConfig.js listJimeng2MaterialAssets 一致：存库/环境变量里若含「Bearer 」前缀，hubJson 会再拼 Bearer，需先去重 */
+/** Matches routes/aiConfig.js listJimeng2MaterialAssets: if the stored/env value already has a "Bearer " prefix, hubJson would append Bearer again, so dedupe first */
 function normalizeMaterialHubToken(raw) {
   let s = String(raw || '').trim();
   if (/^bearer\s+/i.test(s)) s = s.replace(/^bearer\s+/i, '').trim();
-  // 兼容误填为 "token" / 'token' 的场景
+  // Handle values mistakenly entered as "token" / 'token'
   if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
     s = s.slice(1, -1).trim();
   }
-  // 去除不可见空白，避免网关把 header 判定为无效
+  // Strip invisible whitespace so the gateway does not reject the header as invalid
   s = s.replace(/[\r\n\t\u200b-\u200d\ufeff]/g, '').trim();
-  // 全角空格等
+  // full-width spaces, etc.
   s = s.replace(/\u00a0/g, ' ').trim();
   return s;
 }
 
-/** 日志/报错用：首尾片段，便于与 curl 测试密钥对照（不含完整密钥） */
+/** For logs/errors: first/last fragments, for comparing with a curl-tested key (never the full key) */
 function tokenFingerprint(tok) {
   const s = String(tok || '').trim();
   if (!s) return '';
-  if (s.length <= 12) return '(过短)';
+  if (s.length <= 12) return '(too short)';
   return `${s.slice(0, 7)}…${s.slice(-4)}`;
 }
 
 /**
- * 解析即梦2角色认证调用上下文（供素材注册 API 使用）
- * @param {object} cfg - 应用 config.yaml
- * @param {object|null} db - better-sqlite3（可选，用于读 AI 配置表）
- * @param {object|null} [log] - 可选 logger；传入时打一条不含密钥原文的鉴权诊断
+ * Parse the Jimeng 2 character auth call context (for the asset registration API)
+ * @param {object} cfg - app config.yaml
+ * @param {object|null} db - better-sqlite3 (optional, for reading the AI config table)
+ * @param {object|null} [log] - optional logger; when passed, log one auth diagnostic without the key itself
  * @returns {{ baseUrl: string, token: string, poll_max_ms?: number, poll_interval_ms?: number, hubAuthDiag?: object }}
  */
 function buildHubContext(cfg, db, log) {
@@ -128,11 +128,11 @@ function buildHubContext(cfg, db, log) {
     token_fingerprint: tokenFingerprint(tok),
     request_header_shape: 'Authorization: Bearer <token>',
     note:
-      '若 raw_had_leading_bearer_prefix 为 true，旧版会发出 Bearer Bearer…；现已规范化。环境变量 JIMENG2_CHARACTER_AUTH_TOKEN 优先于数据库 api_key。请求头仅发送 Authorization（勿重复 authorization，部分 model_ark 网关会判为无效 Token）。',
+      'If raw_had_leading_bearer_prefix is true, the old version sent "Bearer Bearer…"; now normalized. The JIMENG2_CHARACTER_AUTH_TOKEN env var takes priority over the database api_key. The request sends only the Authorization header (do not repeat authorization; some model_ark gateways reject it as an invalid token).',
   };
 
   if (log && typeof log.info === 'function') {
-    log.info('[JimengMaterialHub] buildHubContext 鉴权诊断（不含密钥原文）', {
+    log.info('[JimengMaterialHub] buildHubContext auth diagnostic (key itself not included)', {
       hub_gateway: baseUrl,
       token_present: !!tok,
       ...hubAuthDiag,
@@ -142,13 +142,13 @@ function buildHubContext(cfg, db, log) {
   return { baseUrl, token: tok, poll_max_ms, poll_interval_ms, hubAuthDiag, tokenFingerprint: tokenFingerprint(tok) };
 }
 
-/** model_ark 等网关在拉取图片失败时仍返回 HTTP 200 + { error: "..." }，无 id */
+/** Gateways such as model_ark still return HTTP 200 + { error: "..." } when an image fetch fails, with no id */
 function hubBusinessErrorMessage(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
   const err = json.error ?? json.Error;
   if (typeof err === 'string' && err.trim()) return err.trim();
   if (json.success === false) {
-    return String(json.message || json.msg || json.detail || '网关业务失败').slice(0, 2000);
+    return String(json.message || json.msg || json.detail || 'Gateway business failure').slice(0, 2000);
   }
   return null;
 }
@@ -172,7 +172,7 @@ function looksLikeAssetView(obj) {
   );
 }
 
-/** 兼容顶层 AssetView、{ data: {...} }、{ items: [one] } 等包裹格式 */
+/** Compatible with top-level AssetView, { data: {...} }, { items: [one] }, and other wrapper formats */
 function unwrapMaterialHubAssetView(payload, depth = 0) {
   if (depth > 5 || payload == null || typeof payload !== 'object') return null;
   if (looksLikeAssetView(payload)) {
@@ -210,7 +210,7 @@ async function hubJson(path, ctx, { method, body, log } = {}) {
     return {
       ok: false,
       error:
-        '未配置即梦2角色认证：请在「AI 配置」中添加类型为「即梦2角色认证」的一条配置，填写网关 URL 与 Token（或设置环境变量 JIMENG2_CHARACTER_AUTH_*；兼容旧 config / SILVAMUX_*）',
+        'Jimeng 2 character auth is not configured: in "AI Config", add a config of type "Jimeng 2 character auth" with the gateway URL and token (or set the JIMENG2_CHARACTER_AUTH_* env vars; legacy config / SILVAMUX_* keys are also accepted)',
     };
   }
   const url = `${base}/api/business/v1${path}`;
@@ -266,16 +266,16 @@ async function hubJson(path, ctx, { method, body, log } = {}) {
       };
       if (res.status === 401) {
         baseWarn.hint401 =
-          'invalid token 常见原因：密钥与网关不匹配；机器上 JIMENG2_CHARACTER_AUTH_TOKEN 等环境变量覆盖数据库配置；配置里写了「Bearer xxx」导致旧版双重 Bearer（请看 buildHubContext 日志 raw_had_leading_bearer_prefix）';
+          'Common causes of invalid token: the key does not match the gateway; JIMENG2_CHARACTER_AUTH_TOKEN or similar env vars on this machine override the database config; the config contains "Bearer xxx", which caused a double Bearer in the old version (see the buildHubContext log raw_had_leading_bearer_prefix)';
       }
-      log.warn('[JimengMaterialHub] HTTP 错误', baseWarn);
+      log.warn('[JimengMaterialHub] HTTP error', baseWarn);
     }
     return { ok: false, status: res.status, error: detailStr };
   }
   const bizErr = hubBusinessErrorMessage(json);
   if (bizErr) {
     if (log && typeof log.warn === 'function') {
-      log.warn('[JimengMaterialHub] HTTP 200 但业务失败（常见于图片 URL 无法被网关拉取）', {
+      log.warn('[JimengMaterialHub] HTTP 200 but business failure (often the image URL cannot be fetched by the gateway)', {
         path,
         method: method || 'GET',
         httpStatus: res.status,
@@ -302,7 +302,7 @@ async function createImageAsset(ctx, params, log) {
   const keys =
     r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? Object.keys(r.data).join(', ') : typeof r.data;
   if (log && typeof log.warn === 'function') {
-    log.warn('[JimengMaterialHub] POST 成功但无法解析素材 id', {
+    log.warn('[JimengMaterialHub] POST succeeded but the asset id could not be parsed', {
       response_keys: keys,
       response_preview: JSON.stringify(r.data).slice(0, 800),
     });
@@ -310,12 +310,12 @@ async function createImageAsset(ctx, params, log) {
   return {
     ok: false,
     status: r.status,
-    error: `素材库未返回素材 id（响应字段：${keys || '空'}）`,
+    error: `Asset library did not return an asset id (response fields: ${keys || 'none'})`,
   };
 }
 
 /**
- * 列出组织下素材（分页）
+ * List assets under the organization (paginated)
  * @see https://83zi.com/sd2realperson.html
  */
 async function listAssets(ctx, opts = {}, log) {
@@ -330,7 +330,7 @@ async function listAssets(ctx, opts = {}, log) {
 
 async function getAsset(ctx, assetId, log) {
   const id = encodeURIComponent(String(assetId || '').trim());
-  if (!id) return { ok: false, error: '缺少 asset id' };
+  if (!id) return { ok: false, error: 'Missing asset id' };
   const r = await hubJson(`/assets/${id}`, ctx, { method: 'GET', log });
   if (!r.ok) return r;
   const asset = unwrapMaterialHubAssetView(r.data);

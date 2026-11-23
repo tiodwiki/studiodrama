@@ -1,8 +1,8 @@
-// 分镜：create, update, delete；帧提示词 get/save
+// Storyboards: create, update, delete; frame prompt get/save
 
 /**
- * 将分镜勾选的角色（dramas.characters 表 id）同步到 storyboard_characters（角色库 id），
- * 便于帧提示词与图生参考图与 UI 一致；按角色名匹配本剧或全局角色库。
+ * Sync the characters checked on a storyboard (dramas.characters table ids) to storyboard_characters (character library ids),
+ * so frame prompts, image-generation reference images and the UI agree; match by character name against this drama's or the global character library.
  */
 function parseDramaCharacterIds(charactersValue) {
   if (charactersValue === undefined || charactersValue === null) return null;
@@ -90,7 +90,7 @@ function updateStoryboard(db, log, id, req) {
   const allowed = ['title', 'description', 'location', 'time', 'duration', 'dialogue', 'narration', 'action', 'result', 'atmosphere', 'image_prompt', 'polished_prompt', 'video_prompt', 'scene_id', 'characters', 'composed_image', 'image_url', 'local_path', 'main_panel_idx', 'video_url', 'audio_local_path', 'narration_audio_local_path', 'status', 'shot_type', 'angle', 'angle_h', 'angle_v', 'angle_s', 'movement', 'segment_index', 'segment_title', 'creation_mode', 'universal_segment_text', 'layout_description', 'first_frame_image_id', 'last_frame_image_id', 'last_frame_image_url', 'last_frame_local_path'];
   const updates = [];
   const params = [];
-  // 前端可能传 character_ids，与 characters 统一：存为 JSON 字符串
+  // The frontend may pass character_ids; unify with characters: store as a JSON string
   const charactersValue = req.character_ids !== undefined ? req.character_ids : req.characters;
   let parsedDramaCharIdsForSync = null;
   if (charactersValue !== undefined) {
@@ -112,8 +112,8 @@ function updateStoryboard(db, log, id, req) {
     params.push(new Date().toISOString(), id);
     db.prepare('UPDATE storyboards SET ' + updates.join(', ') + ', updated_at = ? WHERE id = ?').run(...params);
   }
-  // 角色勾选变更：只同步 storyboard_characters，不删除 frame_prompts。
-  // 用户手动保存的首/尾帧提示词应保留；图生时 framePromptSanitize 会按当前勾选剔除未出场角色名。
+  // When the checked characters change: only sync storyboard_characters, do not delete frame_prompts.
+  // First/last-frame prompts the user saved by hand must be kept; during image generation framePromptSanitize removes names of characters not currently checked.
   if (parsedDramaCharIdsForSync !== null) {
     try {
       syncStoryboardCharacterLinks(db, id, parsedDramaCharIdsForSync);
@@ -121,7 +121,7 @@ function updateStoryboard(db, log, id, req) {
       log.warn('syncStoryboardCharacterLinks failed', { id, message: e.message });
     }
   }
-  // 道具关联：写入 storyboard_props 表
+  // Prop links: write to the storyboard_props table
   if (req.prop_ids !== undefined) {
     const propIds = Array.isArray(req.prop_ids) ? req.prop_ids : [];
     db.prepare('DELETE FROM storyboard_props WHERE storyboard_id = ?').run(Number(id));
@@ -239,7 +239,7 @@ function saveFramePrompt(db, log, storyboardId, frameType, prompt, description, 
   return getFramePrompts(db, storyboardId);
 }
 
-/** 在指定分镜前插入一个空白分镜：先把同 episode 中 number >= target 的全部 +1，再创建新分镜 */
+/** Insert a blank storyboard before the given one: first bump every storyboard in the same episode with number >= target by +1, then create the new one */
 function insertBeforeStoryboard(db, log, targetId) {
   const target = db.prepare(
     'SELECT id, episode_id, storyboard_number, segment_index, segment_title FROM storyboards WHERE id = ? AND deleted_at IS NULL'

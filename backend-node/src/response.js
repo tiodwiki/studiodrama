@@ -1,4 +1,4 @@
-// 和 Go 端 pkg/response 保持一致，方便前端复用
+// Keep in line with the Go-side pkg/response so the frontend can reuse it
 function send(res, statusCode, body) {
   const payload = {
     ...body,
@@ -46,11 +46,11 @@ function forbidden(res, message) {
 }
 
 function internalError(res, message) {
-  error(res, 500, 'INTERNAL_ERROR', message || '服务器错误');
+  error(res, 500, 'INTERNAL_ERROR', message || 'Server error');
 }
 
 function serviceUnavailable(res, message) {
-  error(res, 503, 'SERVICE_UNAVAILABLE', message || '助手未就绪');
+  error(res, 503, 'SERVICE_UNAVAILABLE', message || 'Assistant is not ready');
 }
 
 module.exports = {

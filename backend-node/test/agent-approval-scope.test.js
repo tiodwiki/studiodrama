@@ -6,8 +6,8 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createAgentTestDb, seedTwoDramas } = require('./helpers/agentTestDb');
 
-// 本地假 OpenAI 兼容端点：按调用次序回放脚本，不需要真实 AI key。
-// 次序：删除分镜（挂起等审批）→ 恢复运行后再调一次需要集的工具 → 收尾文本。
+// Local fake OpenAI-compatible endpoint: replays the script in call order, no real AI key needed.
+// Order: delete storyboard (pending approval) -> call a needs-episode tool once more after resuming -> closing text.
 function startModelMock() {
   const modelCalls = [];
   const chunk = (delta, finish) => ({ id: 'c1', object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: finish }] });
@@ -17,8 +17,8 @@ function startModelMock() {
   );
   const script = [
     [toolCall('call-1', 'delete_item', { type: 'storyboard', id: 1 }), chunk({}, 'tool_calls')],
-    [toolCall('call-2', 'save_episode_script', { title: '第二集', script: 'RESTORED-SCRIPT' }), chunk({}, 'tool_calls')],
-    [chunk({ content: '处理完成' }, null), chunk({}, 'stop')],
+    [toolCall('call-2', 'save_episode_script', { title: 'Episode 2', script: 'RESTORED-SCRIPT' }), chunk({}, 'tool_calls')],
+    [chunk({ content: 'Done' }, null), chunk({}, 'stop')],
   ];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -56,14 +56,14 @@ describe('agent approval scope', () => {
       await mastra.streamChat({
         dramaId: 1,
         episodeId: 11,
-        message: '请删除分镜1',
+        message: 'Please delete storyboard 1',
         writeEvent: (event) => chatEvents.push(event),
       });
       const approval = chatEvents.find((event) => event.type === 'tool-call-approval');
-      assert.ok(approval, 'delete_item 应挂起等待审批');
+      assert.ok(approval, 'delete_item should be pending approval');
       assert.equal(approval.toolName, 'delete_item');
-      assert.ok(approval.runId, '审批事件应带 runId');
-      assert.ok(approval.toolCallId, '审批事件应带 toolCallId');
+      assert.ok(approval.runId, 'the approval event should carry runId');
+      assert.ok(approval.toolCallId, 'the approval event should carry toolCallId');
 
       const resumeEvents = [];
       await mastra.resumeApproval({
@@ -76,18 +76,18 @@ describe('agent approval scope', () => {
       });
 
       const deleted = db.prepare('SELECT deleted_at FROM storyboards WHERE id = 1').get();
-      assert.ok(deleted.deleted_at, '批准后 delete_item 应已执行');
+      assert.ok(deleted.deleted_at, 'delete_item should have run after approval');
 
-      // 恢复的运行里模型再调一次需要“当前集”的工具：作用域必须还在第 11 集
+      // In the resumed run the model calls a needs-current-episode tool once more: the scope must still be episode 11
       const probe = resumeEvents.find(
         (event) => event.type === 'tool-result' && event.toolName === 'save_episode_script'
       );
-      assert.ok(probe, '恢复的运行应执行 save_episode_script');
+      assert.ok(probe, 'the resumed run should execute save_episode_script');
       assert.equal(probe.ok, true);
       const episode11 = db.prepare('SELECT script_content FROM episodes WHERE id = 11').get();
       const episode12 = db.prepare('SELECT script_content FROM episodes WHERE id = 12').get();
       assert.equal(episode11.script_content, 'RESTORED-SCRIPT');
-      assert.equal(episode12.script_content, '甲二剧本');
+      assert.equal(episode12.script_content, 'Script A2');
       assert.equal(modelCalls.length, 3);
     } finally {
       server.close();

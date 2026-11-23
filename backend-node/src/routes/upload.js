@@ -5,7 +5,7 @@ const uploadService = require('../services/uploadService');
 const storageLayout = require('../services/storageLayout');
 
 const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-const maxSize = 16 * 1024 * 1024; // 16MB，单张图片上限
+const maxSize = 16 * 1024 * 1024; // 16MB, per-image limit
 const MAX_SIZE_MB = 16;
 
 const memoryStorage = multer.memoryStorage();
@@ -15,13 +15,13 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const ct = file.mimetype || 'application/octet-stream';
     if (!allowedTypes.includes(ct)) {
-      return cb(new Error('只支持图片格式 (jpg, png, gif, webp)'));
+      return cb(new Error('Only image formats are supported (jpg, png, gif, webp)'));
     }
     cb(null, true);
   },
 });
 
-// Seedance 2.0 音色参考音频上传（支持常见音频格式）
+// Seedance 2.0 voice reference audio upload (common audio formats supported)
 const allowedAudioTypes = [
   'audio/mpeg',
   'audio/mp3',
@@ -39,7 +39,7 @@ const audioUpload = multer({
   fileFilter: (req, file, cb) => {
     const ct = file.mimetype || 'application/octet-stream';
     if (!allowedAudioTypes.includes(ct)) {
-      return cb(new Error('只支持音频格式 (mp3, wav, m4a, ogg)'));
+      return cb(new Error('Only audio formats are supported (mp3, wav, m4a, ogg)'));
     }
     cb(null, true);
   },
@@ -51,7 +51,7 @@ function routes(cfg, log, db) {
     multerSingle: singleUpload,
     uploadImage: (req, res) => {
       if (!req.file || !req.file.buffer) {
-        return response.badRequest(res, '请选择文件');
+        return response.badRequest(res, 'Please select a file');
       }
       try {
         const rawStorage = cfg?.storage?.local_path || './data/storage';
@@ -89,7 +89,7 @@ function routes(cfg, log, db) {
         });
       } catch (err) {
         log.error('upload image', { error: err.message });
-        response.internalError(res, err.message || '上传失败');
+        response.internalError(res, err.message || 'Upload failed');
       }
     },
   };

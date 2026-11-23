@@ -43,7 +43,7 @@ function createAgentHandlers(db, log, runtime) {
   const api = runtime || defaultRuntime();
 
   async function chat(req, res) {
-    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, '助手未就绪');
+    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, 'Assistant is not ready');
     const { validateChatBody } = await import('../mastra/context.mjs');
     const parsed = validateChatBody(db, req.body || {});
     if (!parsed.ok) return response.badRequest(res, parsed.message);
@@ -59,23 +59,23 @@ function createAgentHandlers(db, log, runtime) {
         writeEvent(event) { writeSse(res, event); },
       });
     } catch (err) {
-      writeSse(res, { type: 'error', message: err.message || '对话失败' });
+      writeSse(res, { type: 'error', message: err.message || 'Chat failed' });
     }
     if (!res.writableEnded) res.end();
   }
 
   async function decide(req, res, approved) {
-    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, '助手未就绪');
+    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, 'Assistant is not ready');
     const body = req.body || {};
     const dramaId = Number(body.dramaId);
-    // 恢复运行要带上用户当前选中的集，否则批准后的那一轮工具调用会丢 episode 作用域
+    // Resume must carry the episode the user currently has selected, otherwise the tool calls in the round after approval lose the episode scope
     const { resolveChatEpisode } = await import('../mastra/context.mjs');
     const episode = resolveChatEpisode(db, dramaId, body.episodeId);
     if (!episode.ok) return response.badRequest(res, episode.message);
     const history = await api.getHistory(dramaId);
     const pending = history && Array.isArray(history.pendingApprovals) ? history.pendingApprovals : [];
     const owned = pending.some((item) => item.runId === body.runId && item.toolCallId === body.toolCallId);
-    if (!owned) return response.notFound(res, '找不到这次确认');
+    if (!owned) return response.notFound(res, 'Confirmation not found');
     beginSse(res);
     try {
       await api.resumeApproval({
@@ -87,13 +87,13 @@ function createAgentHandlers(db, log, runtime) {
         writeEvent(event) { writeSse(res, event); },
       });
     } catch (err) {
-      writeSse(res, { type: 'error', message: err.message || '确认失败' });
+      writeSse(res, { type: 'error', message: err.message || 'Confirmation failed' });
     }
     if (!res.writableEnded) res.end();
   }
 
   async function history(req, res) {
-    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, '助手未就绪');
+    if (!(await api.isAgentReady())) return response.serviceUnavailable(res, 'Assistant is not ready');
     const data = await api.getHistory(Number(req.query.dramaId));
     response.success(res, data);
   }

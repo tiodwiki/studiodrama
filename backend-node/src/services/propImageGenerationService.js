@@ -1,4 +1,4 @@
-// 与 Go PropService.GeneratePropImage + processPropImageGeneration 对齐：道具图片生成
+// Aligned with Go PropService.GeneratePropImage + processPropImageGeneration: prop image generation
 const path = require('path');
 const taskService = require('./taskService');
 const imageClient = require('./imageClient');
@@ -19,15 +19,15 @@ function appendPrompt(base, extra) {
 }
 
 async function processPropImageGeneration(db, log, taskId, propId, opts) {
-  taskService.updateTaskStatus(db, taskId, 'processing', 0, '正在生成图片...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 0, 'Generating the image...');
 
   const prop = propService.getById(db, propId);
   if (!prop) {
-    taskService.updateTaskError(db, taskId, '道具不存在');
+    taskService.updateTaskError(db, taskId, 'Prop does not exist');
     return;
   }
   if (!prop.prompt || !String(prop.prompt).trim()) {
-    taskService.updateTaskError(db, taskId, '道具没有图片提示词');
+    taskService.updateTaskError(db, taskId, 'Prop has no image prompt');
     return;
   }
 
@@ -47,7 +47,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
   if (!styleOverride) {
     style = appendPrompt(style, cfg?.style?.default_prop_style || '');
   }
-  // 优先用项目 aspect_ratio 推导尺寸；兜底 1920x1920（满足 ≥3,686,400 像素要求）
+  // Prefer deriving the size from the project aspect_ratio; fall back to 1920x1920 (meets the >= 3,686,400 pixel requirement)
   let imageSize = null;
   if (prop.drama_id) {
     try {
@@ -60,7 +60,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
   }
   if (!imageSize) imageSize = cfg?.style?.default_image_size || '1920x1920';
   const fullPrompt = appendPrompt(String(prop.prompt).trim(), style);
-  // 与角色/场景一致：使用前端「图片生成模型」选择的 model；未传时用 YAML default_image_provider 兜底
+  // Same as characters/scenes: use the model chosen by the frontend "image generation model"; when not passed, fall back to the YAML default_image_provider
   const model = (opts && opts.model) ? String(opts.model).trim() || null : null;
   const preferredProvider = !model && cfg?.ai?.default_image_provider ? cfg.ai.default_image_provider : null;
   const userNeg = imageClient.resolveAssetUserNegativeForApi(model, prop.negative_prompt);
@@ -76,7 +76,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
       user_negative_prompt: userNeg || undefined,
     });
   } catch (err) {
-    const errMsg = '图片生成请求失败: ' + (err.message || '未知错误');
+    const errMsg = 'Image generation request failed: ' + (err.message || 'Unknown error');
     log.error('Prop image API failed', { prop_id: propId, error: err.message });
     taskService.updateTaskError(db, taskId, errMsg);
     try {
@@ -93,7 +93,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
     return;
   }
   if (!result.image_url) {
-    const errMsg = '未返回图片地址';
+    const errMsg = 'No image URL returned';
     taskService.updateTaskError(db, taskId, errMsg);
     try {
       db.prepare('UPDATE props SET error_msg = ?, updated_at = ? WHERE id = ?').run(errMsg, new Date().toISOString(), propId);
@@ -101,7 +101,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
     return;
   }
 
-  taskService.updateTaskStatus(db, taskId, 'processing', 80, '正在保存图片...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 80, 'Saving the image...');
 
   let localPath = null;
   try {
@@ -120,7 +120,7 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
   } catch (_) {}
 
   const now = new Date().toISOString();
-  // 旧图追加到 extra_images，与上传逻辑保持一致
+  // Append old images to extra_images, consistent with the upload logic
   const oldProp = db.prepare('SELECT local_path, image_url, extra_images FROM props WHERE id = ?').get(propId);
   const oldPath = oldProp?.local_path || oldProp?.image_url || '';
   let extras = [];
@@ -150,9 +150,9 @@ async function processPropImageGeneration(db, log, taskId, propId, opts) {
 
 function generatePropImage(db, log, propId, opts) {
   const prop = propService.getById(db, propId);
-  if (!prop) throw new Error('道具不存在');
+  if (!prop) throw new Error('Prop does not exist');
   if (!prop.prompt || !String(prop.prompt).trim()) {
-    throw new Error('道具没有图片提示词');
+    throw new Error('Prop has no image prompt');
   }
 
   const task = taskService.createTask(db, log, 'prop_image_generation', String(propId));

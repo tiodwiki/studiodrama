@@ -1,5 +1,5 @@
 /**
- * 整集合并后的后处理：对白 TTS 轨、解说旁白轨+SRT、右下角文字水印（可组合）。
+ * Post-processing after a full-episode merge: dialogue TTS track, narration track + SRT, bottom-right text watermark (can be combined).
  */
 const fs = require('fs');
 const path = require('path');
@@ -210,7 +210,7 @@ async function runMergedEpisodePostProcess(db, log, opts) {
     : '';
 
   if (!mergedAbsPath || !fs.existsSync(mergedAbsPath) || !Array.isArray(scenes) || scenes.length === 0) {
-    return { ok: false, error: '无效合成参数' };
+    return { ok: false, error: 'Invalid merge parameters' };
   }
 
   const needAudio = wantDial || wantNarr;
@@ -220,7 +220,7 @@ async function runMergedEpisodePostProcess(db, log, opts) {
 
   const videoDur = ffprobeDurationSec(mergedAbsPath);
   if (videoDur == null) {
-    return { ok: false, error: '无法读取合成视频时长' };
+    return { ok: false, error: 'Cannot read the merged video duration' };
   }
 
   const tempRoot = path.join(require('os').tmpdir(), 'drama-merged-post', String(episodeId || 0), String(Date.now()));
@@ -261,17 +261,17 @@ async function runMergedEpisodePostProcess(db, log, opts) {
           const srcAbs = rel ? path.join(storageRoot, rel.replace(/\//g, path.sep)) : null;
           if (srcAbs && fs.existsSync(srcAbs)) {
             if (!fitAudioToSlot(srcAbs, slotSec, diaFit, log)) {
-              return { ok: false, error: `对白配音时长对齐失败 #${i}` };
+              return { ok: false, error: `Failed to align dialogue dubbing duration #${i}` };
             }
           } else if (!writeSilenceMp3(slotSec, diaFit, log)) {
-            return { ok: false, error: `对白静音片段失败 #${i}` };
+            return { ok: false, error: `Failed to create dialogue silence segment #${i}` };
           }
         }
 
         if (wantNarr) {
           if (!narrText) {
             if (!writeSilenceMp3(slotSec, narrFit, log)) {
-              return { ok: false, error: `旁白静音片段失败 #${i}` };
+              return { ok: false, error: `Failed to create narration silence segment #${i}` };
             }
           } else {
             const segRaw = path.join(tempRoot, `narr_raw_${i}.mp3`);
@@ -284,38 +284,38 @@ async function runMergedEpisodePostProcess(db, log, opts) {
               });
             } catch (e) {
               log.warn('merged post: narration TTS failed', { segment: i, error: e.message });
-              return { ok: false, error: `解说旁白 TTS 失败：${e.message}` };
+              return { ok: false, error: `Narration TTS failed: ${e.message}` };
             }
             const narrAbs = path.join(storageRoot, synth.local_path.replace(/\//g, path.sep));
             if (!fs.existsSync(narrAbs)) {
-              return { ok: false, error: `旁白 TTS 文件不存在` };
+              return { ok: false, error: `Narration TTS file does not exist` };
             }
             try {
               fs.copyFileSync(narrAbs, segRaw);
             } catch (_) {
-              return { ok: false, error: '复制旁白 TTS 失败' };
+              return { ok: false, error: 'Failed to copy the narration TTS' };
             }
             if (!fitAudioToSlot(segRaw, slotSec, narrFit, log)) {
-              return { ok: false, error: `旁白时长对齐失败 #${i}` };
+              return { ok: false, error: `Failed to align narration duration #${i}` };
             }
           }
         }
 
         if (wantDial && wantNarr) {
           if (!amixTwoTracks(diaFit, narrFit, slotSec, segOut, log)) {
-            return { ok: false, error: `对白与旁白混音失败 #${i}` };
+            return { ok: false, error: `Failed to mix dialogue and narration #${i}` };
           }
         } else if (wantDial) {
           try {
             fs.copyFileSync(diaFit, segOut);
           } catch (_) {
-            return { ok: false, error: `对白片段复制失败 #${i}` };
+            return { ok: false, error: `Failed to copy dialogue segment #${i}` };
           }
         } else if (wantNarr) {
           try {
             fs.copyFileSync(narrFit, segOut);
           } catch (_) {
-            return { ok: false, error: `旁白片段复制失败 #${i}` };
+            return { ok: false, error: `Failed to copy narration segment #${i}` };
           }
         }
 
@@ -324,12 +324,12 @@ async function runMergedEpisodePostProcess(db, log, opts) {
 
       const concatOut = path.join(tempRoot, 'full_mix.mp3');
       if (!concatMp3List(segmentFiles, concatOut, log)) {
-        return { ok: false, error: '音轨拼接失败' };
+        return { ok: false, error: 'Failed to join the audio tracks' };
       }
 
       alignedAudioPath = path.join(tempRoot, 'aligned_mix.mp3');
       if (!alignAudioToVideoDuration(concatOut, videoDur, alignedAudioPath, log)) {
-        return { ok: false, error: '音轨与视频总时长对齐失败' };
+        return { ok: false, error: 'Failed to align the audio tracks with the total video duration' };
       }
 
       if (wantNarr && srtLines.length > 0) {
@@ -368,7 +368,7 @@ async function runMergedEpisodePostProcess(db, log, opts) {
 
     if (needAudio) {
       if (!alignedAudioPath || !fs.existsSync(alignedAudioPath)) {
-        return { ok: false, error: '内部错误：缺少对齐音轨' };
+        return { ok: false, error: 'Internal error: missing aligned audio track' };
       }
       const args = ['-y', '-i', mergedAbsPath, '-i', alignedAudioPath];
       if (filterComplex) {
@@ -381,11 +381,11 @@ async function runMergedEpisodePostProcess(db, log, opts) {
         '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', outAbs
       );
       if (!runFfmpeg(args, log, 'mux_av')) {
-        return { ok: false, error: '烧录字幕/水印或混音失败（请确认 ffmpeg 含 libx264）' };
+        return { ok: false, error: 'Failed to burn in subtitles/watermark or mix audio (please make sure ffmpeg includes libx264)' };
       }
     } else {
       if (!filterComplex) {
-        return { ok: false, error: '内部错误：仅水印但无滤镜链' };
+        return { ok: false, error: 'Internal error: watermark only but no filter chain' };
       }
       const args = ['-y', '-i', mergedAbsPath, '-filter_complex', filterComplex, '-map', '[vout]'];
       if (ffprobeHasAudio(mergedAbsPath)) {
@@ -395,12 +395,12 @@ async function runMergedEpisodePostProcess(db, log, opts) {
       }
       args.push('-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-movflags', '+faststart', outAbs);
       if (!runFfmpeg(args, log, 'watermark_only')) {
-        return { ok: false, error: '水印烧录失败' };
+        return { ok: false, error: 'Failed to burn in the watermark' };
       }
     }
 
     if (!fs.existsSync(outAbs)) {
-      return { ok: false, error: '输出文件未生成' };
+      return { ok: false, error: 'Output file was not generated' };
     }
 
     const relFromRoot = path.relative(storageRoot, outAbs).replace(/\\/g, '/');

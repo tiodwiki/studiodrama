@@ -76,7 +76,7 @@ function markStaleOnCharacterMainImageDrift(db, log, prevRow, nextPatch) {
     now,
     Number(prevRow.id)
   );
-  log?.info?.('[SD2认证] 角色主图已变更，状态标记为 stale', {
+  log?.info?.('[SD2 auth] Character main image changed, status marked as stale', {
     character_id: prevRow.id,
   });
 }
@@ -135,7 +135,7 @@ function markStaleOnCharacterVoiceDrift(db, log, prevRow, nextPatch) {
     now,
     Number(prevRow.id)
   );
-  log?.info?.('[SD2认证] 角色语音参考已变更，状态标记为 stale', {
+  log?.info?.('[SD2 auth] Character voice reference changed, status marked as stale', {
     character_id: prevRow.id,
   });
 }

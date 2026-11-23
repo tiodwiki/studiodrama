@@ -1,4 +1,4 @@
-// 与 Go 路由一一对应的桩实现，保证前端可一键切换；后续可逐步替换为真实逻辑
+// Stub implementations matching the Go routes one-to-one, so the frontend can switch over in one step; they can be replaced with real logic gradually
 const response = require('../response');
 const taskService = require('../services/taskService');
 const episodeStoryboardService = require('../services/episodeStoryboardService');
@@ -24,11 +24,11 @@ module.exports = function stubRoutes(db, cfg, log) {
     characterLibraryList: (req, res) => stubSuccess(res, []),
     characterLibraryCreate: (req, res) => stubCreated(res, { id: 0, name: '', image_url: '', ...req.body }),
     characterLibraryGet: (req, res) => stubSuccess(res, { id: req.params.id, name: '', image_url: '' }),
-    characterLibraryDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    characterLibraryDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
 
     // characters
-    characterUpdate: (req, res) => response.success(res, { message: '保存成功' }),
-    characterDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    characterUpdate: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    characterDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     characterBatchGenerateImages: (req, res) => {
       const task = taskService.createTask(db, log, 'batch_character_image', '');
       setTimeout(() => taskService.updateTaskResult(db, task.id, {}), 100);
@@ -39,15 +39,15 @@ module.exports = function stubRoutes(db, cfg, log) {
       setTimeout(() => taskService.updateTaskResult(db, task.id, {}), 100);
       response.success(res, { task_id: task.id });
     },
-    characterUploadImage: (req, res) => response.success(res, { message: '上传成功' }),
-    characterPutImage: (req, res) => response.success(res, { message: '保存成功' }),
-    characterImageFromLibrary: (req, res) => response.success(res, { message: '应用成功' }),
-    characterAddToLibrary: (req, res) => response.success(res, { message: '已加入角色库' }),
+    characterUploadImage: (req, res) => response.success(res, { message: 'Uploaded successfully' }),
+    characterPutImage: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    characterImageFromLibrary: (req, res) => response.success(res, { message: 'Applied successfully' }),
+    characterAddToLibrary: (req, res) => response.success(res, { message: 'Added to the character library' }),
 
     // upload
     uploadImage: (req, res) => response.success(res, { url: '', path: '' }),
 
-    // episodes (部分在 drama 里已实现 finalize, download)
+    // episodes (finalize and download are already implemented in drama)
     episodeStoryboardsGenerate: (req, res) => {
       const taskId = episodeStoryboardService.generateStoryboard(
         db,
@@ -56,7 +56,7 @@ module.exports = function stubRoutes(db, cfg, log) {
         req.query.model,
         req.query.style
       );
-      response.success(res, { task_id: taskId, status: 'pending', message: '分镜头生成任务已创建，正在后台处理...' });
+      response.success(res, { task_id: taskId, status: 'pending', message: 'Storyboard generation task created, processing in the background...' });
     },
     episodeStoryboardsGet: (req, res) => {
       const list = episodeStoryboardService.getStoryboardsForEpisode(db, req.params.episode_id);
@@ -69,9 +69,9 @@ module.exports = function stubRoutes(db, cfg, log) {
     },
 
     // scenes
-    sceneUpdate: (req, res) => response.success(res, { message: '保存成功' }),
-    sceneUpdatePrompt: (req, res) => response.success(res, { message: '保存成功' }),
-    sceneDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    sceneUpdate: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    sceneUpdatePrompt: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    sceneDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     sceneGenerateImage: (req, res) => response.success(res, { task_id: '', image_url: '' }),
     sceneCreate: (req, res) => stubCreated(res, { id: 0, ...req.body }),
 
@@ -82,8 +82,8 @@ module.exports = function stubRoutes(db, cfg, log) {
       setTimeout(() => taskService.updateTaskResult(db, task.id, { id: 0, status: 'pending' }), 100);
       response.created(res, { id: 0, task_id: task.id, status: 'pending' });
     },
-    imageGet: (req, res) => response.notFound(res, '记录不存在'),
-    imageDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    imageGet: (req, res) => response.notFound(res, 'Record does not exist'),
+    imageDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     imageScene: (req, res) => response.success(res, []),
     imageUpload: (req, res) => response.created(res, { id: 0, image_url: '' }),
     imageEpisodeBackgrounds: (req, res) => response.success(res, []),
@@ -95,11 +95,11 @@ module.exports = function stubRoutes(db, cfg, log) {
           try { taskService.updateTaskResult(db, taskId, { backgrounds: [] }); } catch (_) {}
         }, 100);
         if (!res.headersSent) {
-          response.success(res, { task_id: taskId, status: 'pending', message: '场景提取任务已创建，正在后台处理...' });
+          response.success(res, { task_id: taskId, status: 'pending', message: 'Scene extraction task created, processing in the background...' });
         }
       } catch (err) {
         log.errorw('backgrounds/extract failed', { error: err.message });
-        if (!res.headersSent) response.internalError(res, err.message || '任务创建失败');
+        if (!res.headersSent) response.internalError(res, err.message || 'Failed to create the task');
       }
     },
     imageEpisodeBatch: (req, res) => response.success(res, []),
@@ -111,8 +111,8 @@ module.exports = function stubRoutes(db, cfg, log) {
       setTimeout(() => taskService.updateTaskResult(db, task.id, { id: 0, status: 'pending' }), 100);
       response.created(res, { id: 0, task_id: task.id, status: 'pending' });
     },
-    videoGet: (req, res) => response.notFound(res, '记录不存在'),
-    videoDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    videoGet: (req, res) => response.notFound(res, 'Record does not exist'),
+    videoDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     videoFromImage: (req, res) => {
       const task = taskService.createTask(db, log, 'video_generation', '');
       response.success(res, { task_id: task.id });
@@ -125,22 +125,22 @@ module.exports = function stubRoutes(db, cfg, log) {
       const task = taskService.createTask(db, log, 'video_merge', req.body?.episode_id || '');
       response.success(res, { merge_id: 0, task_id: task.id });
     },
-    videoMergeGet: (req, res) => response.notFound(res, '记录不存在'),
-    videoMergeDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    videoMergeGet: (req, res) => response.notFound(res, 'Record does not exist'),
+    videoMergeDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
 
     // assets
     assetList: (req, res) => response.success(res, []),
     assetCreate: (req, res) => stubCreated(res, { id: 0 }),
-    assetGet: (req, res) => response.notFound(res, '资源不存在'),
-    assetUpdate: (req, res) => response.success(res, { message: '保存成功' }),
-    assetDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    assetGet: (req, res) => response.notFound(res, 'Resource does not exist'),
+    assetUpdate: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    assetDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     assetImportImage: (req, res) => stubCreated(res, { id: 0 }),
     assetImportVideo: (req, res) => stubCreated(res, { id: 0 }),
 
-    // storyboards (episode generate 已在上方；create/update/delete/frame-prompt)
+    // storyboards (episode generate is above; create/update/delete/frame-prompt)
     storyboardCreate: (req, res) => stubCreated(res, { id: 0, ...req.body }),
-    storyboardUpdate: (req, res) => response.success(res, { message: '保存成功' }),
-    storyboardDelete: (req, res) => response.success(res, { message: '删除成功' }),
+    storyboardUpdate: (req, res) => response.success(res, { message: 'Saved successfully' }),
+    storyboardDelete: (req, res) => response.success(res, { message: 'Deleted successfully' }),
     storyboardFramePrompt: (req, res) => {
       const task = taskService.createTask(db, log, 'frame_prompt_generation', req.params.id);
       response.success(res, task.id);

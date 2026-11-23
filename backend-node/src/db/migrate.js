@@ -25,7 +25,7 @@ function runOne(database, sql, file, index) {
     if (err.code === 'SQLITE_ERROR' && (msg.includes('duplicate column') || msg.includes('already exists'))) {
       console.log('Skip (already exists):', file + (index >= 0 ? ' #' + (index + 1) : ''));
     } else if (err.code === 'SQLITE_ERROR' && msg.includes('no such table')) {
-      // ALTER TABLE 遇到表不存在时，记录警告并跳过（启动后 ensureAllColumns 会兜底建表补列）
+      // If ALTER TABLE hits a missing table, log a warning and skip it (ensureAllColumns backfills tables/columns after startup)
       console.warn('Skip migration (table not found, will be ensured later):', file, '-', err.message);
     } else {
       throw err;
@@ -56,10 +56,10 @@ function runMigrations(database) {
 }
 
 /**
- * 通用：确保某张表存在指定列，不存在则 ALTER TABLE ADD COLUMN。
- * @param {object} database - better-sqlite3 实例
- * @param {string} table - 表名
- * @param {Array<{name:string, type:string}>} columns - 要确保存在的列
+ * Generic: make sure a table has the given columns, adding them with ALTER TABLE ADD COLUMN when missing.
+ * @param {object} database - a better-sqlite3 instance
+ * @param {string} table - table name
+ * @param {Array<{name:string, type:string}>} columns - the columns to ensure exist
  */
 function ensureColumns(database, table, columns) {
   let existing;
@@ -89,12 +89,12 @@ function ensureColumns(database, table, columns) {
 }
 
 /**
- * 全量兜底补列：覆盖所有表的所有业务列。
- * 对于旧数据库（用更早版本的 init 脚本创建、缺少部分列），
- * 在每次启动时自动补齐，避免 "no such column" 运行时错误。
+ * Full backfill of missing columns: covers every business column of every table.
+ * For older databases (created with an earlier init script and missing some columns),
+ * columns are auto-filled on every startup to avoid "no such column" runtime errors.
  *
- * SQLite 不支持 ALTER TABLE ADD COLUMN ... NOT NULL（无默认值），
- * 所以原 schema 中 NOT NULL 的列在这里用 DEFAULT 兜底。
+ * SQLite does not support ALTER TABLE ADD COLUMN ... NOT NULL (without a default value),
+ * so columns that are NOT NULL in the original schema use a DEFAULT here as a fallback.
  */
 function ensureAllColumns(database) {
   // --- dramas ---
@@ -137,7 +137,7 @@ function ensureAllColumns(database) {
     { name: 'storyboard_number', type: 'INTEGER DEFAULT 0' },
     { name: 'title',             type: 'TEXT' },
     { name: 'description',       type: 'TEXT' },
-    { name: 'layout_description', type: 'TEXT' },   // 画面布局与人物站位（首尾帧模式空间合同）
+    { name: 'layout_description', type: 'TEXT' },   // Scene layout and character placement (spatial contract for first/last-frame mode)
     { name: 'location',          type: 'TEXT' },
     { name: 'time',              type: 'TEXT' },
     { name: 'duration',          type: 'REAL' },
@@ -157,22 +157,22 @@ function ensureAllColumns(database) {
     { name: 'video_url',         type: 'TEXT' },
     { name: 'composed_image',    type: 'TEXT' },
     { name: 'result',            type: 'TEXT' },
-    { name: 'emotion',           type: 'TEXT' },               // 当前情绪（兴奋/悲伤/紧张等）
-    { name: 'emotion_intensity', type: 'INTEGER' },            // 情绪强度 3/2/1/0/-1
+    { name: 'emotion',           type: 'TEXT' },               // Current emotion (excited/sad/nervous, etc.)
+    { name: 'emotion_intensity', type: 'INTEGER' },            // Emotion intensity 3/2/1/0/-1
     { name: 'error_msg',         type: 'TEXT' },
-    { name: 'segment_index',     type: 'INTEGER DEFAULT 0' },  // 剧情段落索引（0-based）
-    { name: 'segment_title',     type: 'TEXT' },               // 剧情段落名称
-    { name: 'angle_h',           type: 'TEXT' },               // 水平方向（front/left/back/right...）
-    { name: 'angle_v',           type: 'TEXT' },               // 俯仰角度（worm/low/eye_level/high）
-    { name: 'angle_s',           type: 'TEXT' },               // 景别（close_up/medium/wide）
-    { name: 'lighting_style',    type: 'TEXT' },               // 灯光风格（natural/side/dramatic/golden_hour 等）
-    { name: 'depth_of_field',    type: 'TEXT' },               // 景深（shallow/medium/deep/extreme_shallow）
-    { name: 'polished_prompt',        type: 'TEXT' },               // 文字AI润色后的图片生成提示词（可编辑，生图时优先使用）
-    { name: 'continuity_snapshot',   type: 'TEXT' },               // JSON: 连戏状态快照 {characters:{name:{position,clothing,expression,props}},lighting}
-    { name: 'audio_local_path',      type: 'TEXT' },               // 对白 TTS 本地路径
-    { name: 'narration_audio_local_path', type: 'TEXT' },         // 解说旁白 TTS 本地路径
+    { name: 'segment_index',     type: 'INTEGER DEFAULT 0' },  // Story beat index (0-based)
+    { name: 'segment_title',     type: 'TEXT' },               // Story beat name
+    { name: 'angle_h',           type: 'TEXT' },               // Horizontal direction (front/left/back/right...)
+    { name: 'angle_v',           type: 'TEXT' },               // Pitch angle (worm/low/eye_level/high)
+    { name: 'angle_s',           type: 'TEXT' },               // Shot size (close_up/medium/wide)
+    { name: 'lighting_style',    type: 'TEXT' },               // Lighting style (natural/side/dramatic/golden_hour, etc.)
+    { name: 'depth_of_field',    type: 'TEXT' },               // Depth of field (shallow/medium/deep/extreme_shallow)
+    { name: 'polished_prompt',        type: 'TEXT' },               // Image prompt polished by the text AI (editable; preferred when generating images)
+    { name: 'continuity_snapshot',   type: 'TEXT' },               // JSON: continuity snapshot {characters:{name:{position,clothing,expression,props}},lighting}
+    { name: 'audio_local_path',      type: 'TEXT' },               // Dialogue TTS local path
+    { name: 'narration_audio_local_path', type: 'TEXT' },         // Narration TTS local path
     { name: 'creation_mode',     type: 'TEXT DEFAULT \'classic\'' }, // classic | universal
-    { name: 'universal_segment_text', type: 'TEXT' },              // 全能模式片段描述（@ 引用等）
+    { name: 'universal_segment_text', type: 'TEXT' },              // Omni-mode segment description (@ references, etc.)
     { name: 'first_frame_image_id', type: 'INTEGER' },
     { name: 'last_frame_image_id',  type: 'INTEGER' },
     { name: 'last_frame_image_url', type: 'TEXT' },
@@ -197,15 +197,15 @@ function ensureAllColumns(database) {
     { name: 'voice_style',       type: 'TEXT' },
     { name: 'sort_order',        type: 'INTEGER DEFAULT 0' },
     { name: 'error_msg',         type: 'TEXT' },
-    { name: 'identity_anchors',  type: 'TEXT' },   // JSON: 6层视觉锚点（骨相/五官/辨识标记/色值/皮肤/发型）
-    { name: 'style_tokens',      type: 'TEXT' },   // 风格词 token 列表
-    { name: 'color_palette',     type: 'TEXT' },   // JSON: Hex 色值数组
-    { name: 'four_view_image_url', type: 'TEXT' }, // 四视图参考图 URL
-    { name: 'polished_prompt',   type: 'TEXT' },   // 文字AI润色后的完整图片生成提示词（可编辑，生图时直接使用）
-    { name: 'ref_image',         type: 'TEXT' },   // 用户上传的参考图（本地相对路径或 URL），独立于 AI 生成的主图
-    { name: 'stages',            type: 'TEXT' },   // JSON: 多阶段造型 [{episode_range:[1,3], appearance:"..."}]
-    { name: 'seedance2_asset', type: 'TEXT' },   // JSON: 即梦/Seedance2 素材库认证 hub_asset_id / asset_url 等
-    { name: 'seedance2_voice_asset', type: 'TEXT' }, // JSON: Seedance 2.0 音色参考音频（仅 SD2 模型有效）
+    { name: 'identity_anchors',  type: 'TEXT' },   // JSON: 6-layer visual anchors (bone structure / facial features / identity marks / colours / skin / hairstyle)
+    { name: 'style_tokens',      type: 'TEXT' },   // Style-word token list
+    { name: 'color_palette',     type: 'TEXT' },   // JSON: array of hex colour values
+    { name: 'four_view_image_url', type: 'TEXT' }, // Four-view reference image URL
+    { name: 'polished_prompt',   type: 'TEXT' },   // Full image prompt polished by the text AI (editable; used directly when generating images)
+    { name: 'ref_image',         type: 'TEXT' },   // User-uploaded reference image (local relative path or URL), separate from the AI-generated main image
+    { name: 'stages',            type: 'TEXT' },   // JSON: multi-stage looks [{episode_range:[1,3], appearance:"..."}]
+    { name: 'seedance2_asset', type: 'TEXT' },   // JSON: Jimeng / Seedance 2 asset library auth hub_asset_id / asset_url, etc.
+    { name: 'seedance2_voice_asset', type: 'TEXT' }, // JSON: Seedance 2.0 voice reference audio (only valid for SD2 models)
     { name: 'negative_prompt', type: 'TEXT' },
     { name: 'created_at',        type: 'TEXT' },
     { name: 'updated_at',        type: 'TEXT' },
@@ -219,12 +219,12 @@ function ensureAllColumns(database) {
     { name: 'location',         type: 'TEXT' },
     { name: 'time',             type: 'TEXT' },
     { name: 'prompt',           type: 'TEXT' },
-    { name: 'polished_prompt',  type: 'TEXT' },  // 文字AI润色后的完整四视图图片提示词，生图时直接使用
-    { name: 'polished_prompt_single', type: 'TEXT' }, // 文字AI润色后的完整单图提示词，单图生图时直接使用
+    { name: 'polished_prompt',  type: 'TEXT' },  // Full four-view image prompt polished by the text AI, used directly when generating images
+    { name: 'polished_prompt_single', type: 'TEXT' }, // Full single-image prompt polished by the text AI, used directly for single-image generation
     { name: 'image_url',        type: 'TEXT' },
     { name: 'local_path',       type: 'TEXT' },
     { name: 'extra_images',     type: 'TEXT' },
-    { name: 'ref_image',        type: 'TEXT' },  // 用户上传的参考图（本地相对路径或 URL）
+    { name: 'ref_image',        type: 'TEXT' },  // User-uploaded reference image (local relative path or URL)
     { name: 'negative_prompt',  type: 'TEXT' },
     { name: 'storyboard_count', type: 'INTEGER DEFAULT 0' },
     { name: 'error_msg',        type: 'TEXT' },
@@ -245,7 +245,7 @@ function ensureAllColumns(database) {
     { name: 'image_url',    type: 'TEXT' },
     { name: 'local_path',   type: 'TEXT' },
     { name: 'extra_images', type: 'TEXT' },
-    { name: 'ref_image',    type: 'TEXT' },  // 用户上传的参考图（本地相对路径或 URL）
+    { name: 'ref_image',    type: 'TEXT' },  // User-uploaded reference image (local relative path or URL)
     { name: 'negative_prompt', type: 'TEXT' },
     { name: 'error_msg',    type: 'TEXT' },
     { name: 'created_at',   type: 'TEXT' },
@@ -253,7 +253,7 @@ function ensureAllColumns(database) {
     { name: 'deleted_at',   type: 'TEXT' },
   ]);
 
-  // --- ai_service_configs ---（兜底建表：旧版 01_init.sql 可能未包含此表）
+  // --- ai_service_configs --- (fallback table creation: older 01_init.sql may not include this table)
   try {
     database.exec(`CREATE TABLE IF NOT EXISTS ai_service_configs (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -409,7 +409,7 @@ function ensureAllColumns(database) {
 
   // --- character_libraries ---
   ensureColumns(database, 'character_libraries', [
-    { name: 'drama_id',          type: 'INTEGER' },   // NULL = 全局素材库；有值 = 本剧专属
+    { name: 'drama_id',          type: 'INTEGER' },   // NULL = global asset library; set = exclusive to this drama
     { name: 'name',              type: 'TEXT NOT NULL DEFAULT \'\'' },
     { name: 'category',          type: 'TEXT' },
     { name: 'image_url',         type: 'TEXT' },
@@ -419,10 +419,10 @@ function ensureAllColumns(database) {
     { name: 'tags',              type: 'TEXT' },
     { name: 'source_type',       type: 'TEXT' },
     { name: 'source_id',         type: 'TEXT' },
-    { name: 'identity_anchors',  type: 'TEXT' },   // JSON: 6层视觉锚点（骨相/五官/辨识标记/色值/皮肤/发型）
-    { name: 'style_tokens',      type: 'TEXT' },   // 风格词 token 列表
-    { name: 'color_palette',     type: 'TEXT' },   // JSON: Hex 色值数组
-    { name: 'four_view_image_url', type: 'TEXT' }, // 四视图参考图 URL（分镜图生图参考用）
+    { name: 'identity_anchors',  type: 'TEXT' },   // JSON: 6-layer visual anchors (bone structure / facial features / identity marks / colours / skin / hairstyle)
+    { name: 'style_tokens',      type: 'TEXT' },   // Style-word token list
+    { name: 'color_palette',     type: 'TEXT' },   // JSON: array of hex colour values
+    { name: 'four_view_image_url', type: 'TEXT' }, // Four-view reference image URL (used as a reference for storyboard image generation)
     { name: 'created_at',        type: 'TEXT' },
     { name: 'updated_at',        type: 'TEXT' },
     { name: 'deleted_at',        type: 'TEXT' },
@@ -430,7 +430,7 @@ function ensureAllColumns(database) {
 
   // --- scene_libraries ---
   ensureColumns(database, 'scene_libraries', [
-    { name: 'drama_id',    type: 'INTEGER' },   // NULL = 全局素材库
+    { name: 'drama_id',    type: 'INTEGER' },   // NULL = global asset library
     { name: 'location',    type: 'TEXT NOT NULL DEFAULT \'\'' },
     { name: 'time',        type: 'TEXT' },
     { name: 'prompt',      type: 'TEXT' },
@@ -448,7 +448,7 @@ function ensureAllColumns(database) {
 
   // --- prop_libraries ---
   ensureColumns(database, 'prop_libraries', [
-    { name: 'drama_id',    type: 'INTEGER' },   // NULL = 全局素材库
+    { name: 'drama_id',    type: 'INTEGER' },   // NULL = global asset library
     { name: 'name',        type: 'TEXT NOT NULL DEFAULT \'\'' },
     { name: 'description', type: 'TEXT' },
     { name: 'prompt',      type: 'TEXT' },
@@ -478,7 +478,7 @@ function ensureAllColumns(database) {
     { name: 'created_at', type: 'TEXT NOT NULL DEFAULT \'\'' },
   ]);
 
-  // --- ai_model_map（业务场景→模型路由映射表） ---
+  // --- ai_model_map (business scenario -> model routing table) ---
   try {
     database.exec(`CREATE TABLE IF NOT EXISTS ai_model_map (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -501,7 +501,7 @@ function ensureAllColumns(database) {
     { name: 'updated_at',     type: 'TEXT NOT NULL DEFAULT \'\'' },
   ]);
 
-  // --- storyboard_characters（分镜与角色库的关联表） ---
+  // --- storyboard_characters (link table between storyboards and the character library) ---
   try {
     database.exec(`CREATE TABLE IF NOT EXISTS storyboard_characters (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -511,7 +511,7 @@ function ensureAllColumns(database) {
     )`);
   } catch (_) {}
 
-  // --- global_settings（全局键值设置表） ---
+  // --- global_settings (global key-value settings table) ---
   try {
     database.exec(`CREATE TABLE IF NOT EXISTS global_settings (
       key        TEXT PRIMARY KEY,
@@ -521,7 +521,7 @@ function ensureAllColumns(database) {
   } catch (_) {}
 }
 
-/** 对已打开的 database 执行迁移与兜底补列（供 app 启动时调用） */
+/** Run migrations and backfill missing columns on an open database (called on app startup) */
 function runMigrationsAndEnsure(database) {
   runMigrations(database);
   ensureAllColumns(database);

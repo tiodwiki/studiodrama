@@ -1,7 +1,7 @@
 /**
- * 本地图片/媒体按「工程目录」分层：projects/{id}_{日期}_{固化剧名}/…
- * - 公共素材、无 drama_id 的生成物 → library/{category}/…
- * - storage_folder_label 写入 dramas.metadata，避免用户改剧名后新文件落到另一目录导致分裂
+ * Local images/media are layered by "project directory": projects/{id}_{date}_{frozen drama title}/...
+ * - Public assets and generated items without a drama_id -> library/{category}/...
+ * - storage_folder_label is written to dramas.metadata so new files do not land in a different directory (and split the project) after the user renames the drama
  */
 
 const PROJECTS = 'projects';
@@ -25,8 +25,8 @@ function parseMetadata(raw) {
 }
 
 /**
- * 缺省时把 storage_folder_label 写入 dramas.metadata（只写一次）
- * @returns {object} 更新后的 drama 行字段（含 metadata 字符串）
+ * When missing, write storage_folder_label into dramas.metadata (only once)
+ * @returns {object} the updated drama row fields (including the metadata string)
  */
 function ensureDramaStorageFolderLabel(db, dramaRow) {
   if (!dramaRow || !dramaRow.id) return dramaRow;
@@ -54,7 +54,7 @@ function datePrefixFromCreatedAt(iso) {
 }
 
 /**
- * 由剧集行构造稳定相对目录（不含 category）
+ * Build a stable relative directory from a drama row (without the category)
  */
 function buildProjectRelativeDir(dramaRow) {
   const id = String(Number(dramaRow.id) || 0).padStart(4, '0');
@@ -68,7 +68,7 @@ function buildProjectRelativeDir(dramaRow) {
 /**
  * @param {import('better-sqlite3').Database} db
  * @param {number|null|undefined} dramaId
- * @returns {string} 相对 storage 根的前缀：projects/… 或 library
+ * @returns {string} the prefix relative to the storage root: projects/... or library
  */
 function getProjectStorageSubdir(db, dramaId) {
   const id = Number(dramaId);

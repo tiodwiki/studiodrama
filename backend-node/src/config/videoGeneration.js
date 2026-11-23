@@ -1,5 +1,5 @@
 /**
- * 与 videoService 异步轮询一致：config.yaml 中 video.generation_timeout_minutes，缺省或非法时为 30。
+ * Matches the async polling in videoService: video.generation_timeout_minutes from config.yaml, defaulting to 30 when missing or invalid.
  */
 function resolveVideoGenerationTimeoutMinutes(cfg) {
   if (!cfg) return 30;

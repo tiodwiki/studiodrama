@@ -72,7 +72,7 @@ function deleteById(db, log, id) {
   return result.changes > 0;
 }
 
-/** 获取 storage 根目录（绝对路径） */
+/** Get the storage root directory (absolute path) */
 function getStorageRoot() {
   const loadConfig = require('../config').loadConfig;
   const cfg = loadConfig();
@@ -80,11 +80,11 @@ function getStorageRoot() {
   return path.isAbsolute(p) ? p : path.join(process.cwd(), p);
 }
 
-/** 将 video_url 解析为本地文件路径，或下载到 temp 返回路径 */
+/** Resolve a video_url to a local file path, or download it to temp and return the path */
 async function resolveVideoToLocalPath(videoUrl, baseUrl, storageRoot, tempDir, index, log) {
   if (!videoUrl || typeof videoUrl !== 'string') return null;
   const u = videoUrl.trim();
-  // 1) URL 以 baseUrl 开头（如 http://localhost:5679/static）-> 对应 storageRoot 下相对路径
+  // 1) URL starts with baseUrl (e.g. http://localhost:5679/static) -> relative path under storageRoot
   if (baseUrl && (u.startsWith(baseUrl) || u.startsWith(baseUrl.replace(/\/$/, '')))) {
     const base = baseUrl.replace(/\/$/, '');
     const rel = u.startsWith(base + '/') ? u.slice(base.length + 1) : u.slice(base.length).replace(/^\//, '');
@@ -96,12 +96,12 @@ async function resolveVideoToLocalPath(videoUrl, baseUrl, storageRoot, tempDir, 
       }
     }
   }
-  // 2) 已是本地绝对路径且存在
+  // 2) Already a local absolute path that exists
   if (path.isAbsolute(u) && fs.existsSync(u)) {
     log.info('Video merge: using absolute path', { index, path: u });
     return u;
   }
-  // 3) 相对路径（相对 storageRoot）
+  // 3) Relative path (relative to storageRoot)
   if (!u.startsWith('http://') && !u.startsWith('https://')) {
     const localPath = path.join(storageRoot, u.replace(/^\//, '').replace(/\//g, path.sep));
     if (fs.existsSync(localPath)) {
@@ -109,7 +109,7 @@ async function resolveVideoToLocalPath(videoUrl, baseUrl, storageRoot, tempDir, 
       return localPath;
     }
   }
-  // 4) 远程 URL：下载到 temp
+  // 4) Remote URL: download to temp
   const ext = u.includes('.mp4') ? '.mp4' : u.includes('.webm') ? '.webm' : '.mp4';
   const destPath = path.join(tempDir, `dl_${Date.now()}_${index}${ext}`);
   try {
@@ -126,10 +126,10 @@ async function resolveVideoToLocalPath(videoUrl, baseUrl, storageRoot, tempDir, 
 }
 
 /**
- * ffmpeg concat 参数构造：
- * - 默认 `-c copy` 流拷贝：快且无损，但要求各片段编码参数一致；
- * - transcode：重编码兜底。AI 分镜片段常出现编码/分辨率/采样率不一致，
- *   流拷贝 concat 会直接失败，整集退化成只有首段（issue #21 / #14）。
+ * ffmpeg concat parameter construction:
+ * - Default `-c copy` stream copy: fast and lossless, but requires all clips to share encoding parameters;
+ * - transcode: re-encode fallback. AI storyboard clips often differ in codec / resolution / sample rate,
+ *   so stream-copy concat fails outright and the whole episode degrades to just the first clip (issue #21 / #14).
  */
 function buildConcatArgs(listFile, outputPath, transcode = false) {
   if (!transcode) {
@@ -165,7 +165,7 @@ function runFfmpegConcatOnce(listFile, outputPath, transcode, log) {
   return true;
 }
 
-/** 使用 ffmpeg concat 合并多个视频文件：先流拷贝，失败再重编码兜底 */
+/** Merge several video files with ffmpeg concat: stream copy first, re-encode on failure */
 function runFfmpegConcat(localPaths, outputPath, log) {
   const listFile = path.join(path.dirname(outputPath), `concat_list_${Date.now()}.txt`);
   try {
@@ -185,7 +185,7 @@ function runFfmpegConcat(localPaths, outputPath, log) {
 }
 
 /**
- * 异步处理视频合成：优先使用 ffmpeg 真正合并多段视频；失败或无 ffmpeg 时用首段作为 merged_url。
+ * Async video merge: prefer a real ffmpeg merge of the clips; on failure or without ffmpeg, use the first clip as merged_url.
  */
 async function processVideoMerge(db, log, mergeId, baseUrl) {
   const r = db.prepare('SELECT * FROM video_merges WHERE id = ? AND deleted_at IS NULL').get(mergeId);
@@ -202,15 +202,15 @@ async function processVideoMerge(db, log, mergeId, baseUrl) {
   db.prepare('UPDATE video_merges SET status = ? WHERE id = ?').run('processing', mergeId);
   const taskService = require('./taskService');
   if (scenes.length === 0) {
-    db.prepare('UPDATE video_merges SET status = ?, error_msg = ? WHERE id = ?').run('failed', '无有效视频片段', mergeId);
-    if (taskId) taskService.updateTaskError(db, taskId, '无有效视频片段');
+    db.prepare('UPDATE video_merges SET status = ?, error_msg = ? WHERE id = ?').run('failed', 'No valid video clips', mergeId);
+    if (taskId) taskService.updateTaskError(db, taskId, 'No valid video clips');
     return;
   }
   const first = scenes[0];
   const mergedUrlFallback = first && first.video_url ? first.video_url : null;
   if (!mergedUrlFallback) {
-    db.prepare('UPDATE video_merges SET status = ?, error_msg = ? WHERE id = ?').run('failed', '首段无视频地址', mergeId);
-    if (taskId) taskService.updateTaskError(db, taskId, '首段无视频地址');
+    db.prepare('UPDATE video_merges SET status = ?, error_msg = ? WHERE id = ?').run('failed', 'The first clip has no video URL', mergeId);
+    if (taskId) taskService.updateTaskError(db, taskId, 'The first clip has no video URL');
     return;
   }
 

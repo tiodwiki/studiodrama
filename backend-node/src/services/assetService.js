@@ -47,7 +47,7 @@ function create(db, log, req) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     req.drama_id ?? null,
-    req.name || '未命名',
+    req.name || 'Untitled',
     req.type || 'image',
     req.category ?? null,
     req.url || '',
@@ -93,7 +93,7 @@ function importFromImage(db, log, imageGenId) {
   if (!img) return null;
   return create(db, log, {
     drama_id: img.drama_id,
-    name: `图片 ${imageGenId}`,
+    name: `Image ${imageGenId}`,
     type: 'image',
     url: img.image_url || '',
     local_path: img.local_path,
@@ -106,7 +106,7 @@ function importFromVideo(db, log, videoGenId) {
   if (!vid) return null;
   return create(db, log, {
     drama_id: vid.drama_id,
-    name: `视频 ${videoGenId}`,
+    name: `Video ${videoGenId}`,
     type: 'video',
     url: vid.video_url || '',
     local_path: vid.local_path,

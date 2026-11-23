@@ -73,15 +73,15 @@ function tool(id, description, inputSchema, execute, extra) {
 function buildTools() {
   const empty = z.object({});
   return {
-    get_current_project: tool('get_current_project', '读取当前短剧、分集、角色、场景和分镜', empty, async (_input, ctx) => {
+    get_current_project: tool('get_current_project', 'Read the current short drama, episodes, characters, scenes and storyboards', empty, async (_input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGetCurrentProject(appDb, scope.dramaId, scope.episodeId);
     }),
-    generate_story: tool('generate_story', '为当前短剧生成剧本', empty, async (_input, ctx) => {
+    generate_story: tool('generate_story', 'Generate the script for the current short drama', empty, async (_input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGenerateStory(appDb, appLog, scope.dramaId, generationDeps());
     }),
-    save_episode_script: tool('save_episode_script', '保存当前集的剧本', z.object({
+    save_episode_script: tool('save_episode_script', 'Save the script of the current episode', z.object({
       title: z.string().optional(),
       script: z.string(),
     }), async (input, ctx) => {
@@ -91,11 +91,11 @@ function buildTools() {
         scriptContent: input.script,
       });
     }),
-    generate_characters: tool('generate_characters', '为当前集生成角色', empty, async (_input, ctx) => {
+    generate_characters: tool('generate_characters', 'Generate characters for the current episode', empty, async (_input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGenerateCharacters(appDb, appConfig, appLog, scope.dramaId, scope.episodeId, generationDeps());
     }),
-    update_character: tool('update_character', '新建或修改当前剧的角色', z.object({
+    update_character: tool('update_character', 'Create or update a character in the current drama', z.object({
       id: z.number().optional(),
       name: z.string().optional(),
       role: z.string().optional(),
@@ -106,11 +106,11 @@ function buildTools() {
       const scope = readScope(ctx);
       return tools.executeUpdateCharacter(appDb, appLog, scope.dramaId, scope.episodeId, input);
     }),
-    generate_scenes: tool('generate_scenes', '从当前集剧本提取场景', empty, async (_input, ctx) => {
+    generate_scenes: tool('generate_scenes', 'Extract scenes from the current episode script', empty, async (_input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGenerateScenes(appDb, appConfig, appLog, scope.dramaId, scope.episodeId, generationDeps());
     }),
-    update_scene: tool('update_scene', '新建或修改当前剧的场景', z.object({
+    update_scene: tool('update_scene', 'Create or update a scene in the current drama', z.object({
       id: z.number().optional(),
       location: z.string().optional(),
       time: z.string().optional(),
@@ -119,13 +119,13 @@ function buildTools() {
       const scope = readScope(ctx);
       return tools.executeUpdateScene(appDb, appLog, scope.dramaId, scope.episodeId, input);
     }),
-    generate_storyboards: tool('generate_storyboards', '为当前集生成分镜', z.object({
+    generate_storyboards: tool('generate_storyboards', 'Generate storyboards for the current episode', z.object({
       storyboardCount: z.number().optional(),
     }), async (input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGenerateStoryboards(appDb, appLog, scope.dramaId, scope.episodeId, input, generationDeps());
     }),
-    update_storyboard: tool('update_storyboard', '修改当前剧的一条分镜', z.object({
+    update_storyboard: tool('update_storyboard', 'Update one storyboard in the current drama', z.object({
       id: z.number(),
       dialogue: z.string().optional(),
       action: z.string().optional(),
@@ -135,7 +135,7 @@ function buildTools() {
       const scope = readScope(ctx);
       return tools.executeUpdateStoryboard(appDb, appLog, scope.dramaId, input);
     }),
-    generate_image: tool('generate_image', '为角色、场景或分镜出图', z.object({
+    generate_image: tool('generate_image', 'Generate an image for a character, scene or storyboard', z.object({
       type: z.enum(['character', 'scene', 'storyboard']),
       id: z.number(),
       view: z.enum(['single', 'four']).optional(),
@@ -144,13 +144,13 @@ function buildTools() {
       const scope = readScope(ctx);
       return tools.executeGenerateImage(appDb, appLog, appConfig, scope.dramaId, input, generationDeps());
     }),
-    get_task: tool('get_task', '查询当前剧的一个生成任务', z.object({
+    get_task: tool('get_task', 'Look up a generation task in the current drama', z.object({
       taskId: z.string(),
     }), async (input, ctx) => {
       const scope = readScope(ctx);
       return tools.executeGetTask(appDb, scope.dramaId, input);
     }),
-    delete_item: tool('delete_item', '删除当前剧的角色、场景或分镜，必须等用户允许', z.object({
+    delete_item: tool('delete_item', 'Delete a character, scene or storyboard in the current drama; must wait for the user to allow it', z.object({
       type: z.enum(['character', 'scene', 'storyboard']),
       id: z.number(),
     }), async (input, ctx) => {
@@ -215,8 +215,8 @@ export async function initAgent({ db, log, config, dataDir }) {
     const userSkillsDir = path.join(dir, 'skills');
     agent = new Agent({
       id: 'drama-assistant',
-      name: '短剧助手',
-      instructions: '你是本地短剧助手。只操作当前打开的短剧。删除必须调用 delete_item 并等待用户允许。没有出视频、导入导出、道具、新建或删除整部剧的工具。',
+      name: 'Short drama assistant',
+      instructions: 'You are the local short-drama assistant. Only operate on the currently open short drama. Deleting must call delete_item and wait for the user to allow it. There are no tools for producing videos, import/export, props, or creating or deleting a whole drama.',
       model: () => {
         const resolved = resolveTextModel(appDb);
         if (!resolved.ok) throw new Error(resolved.error);
@@ -241,12 +241,12 @@ export async function initAgent({ db, log, config, dataDir }) {
     ready = false;
     agent = undefined;
     memory = undefined;
-    warn('助手初始化失败', err);
+    warn('Assistant failed to initialize', err);
   }
 }
 
 export async function streamChat({ dramaId, episodeId, message, writeEvent }) {
-  if (!ready) throw new Error('助手未就绪');
+  if (!ready) throw new Error('Assistant is not ready');
   const requestContext = new RequestContext();
   requestContext.set('dramaId', Number(dramaId));
   requestContext.set('episodeId', episodeId == null ? null : Number(episodeId));
@@ -255,15 +255,15 @@ export async function streamChat({ dramaId, episodeId, message, writeEvent }) {
 }
 
 export async function resumeApproval({ dramaId, episodeId, runId, toolCallId, approved, writeEvent }) {
-  if (!ready) throw new Error('助手未就绪');
+  if (!ready) throw new Error('Assistant is not ready');
   const requestContext = new RequestContext();
   requestContext.set('dramaId', Number(dramaId));
-  // 恢复的运行沿用用户当前的集；不传时保持 null（工具会提示“请指定哪一集”）
+  // A resumed run keeps using the user's current episode; when none is passed it stays null (the tool will prompt "Please specify which episode")
   requestContext.set('episodeId', episodeId == null ? null : Number(episodeId));
   const options = { runId, toolCallId, ...threadOptions(dramaId, requestContext) };
   const output = approved
     ? await agent.approveToolCall(options)
-    : await agent.declineToolCall({ ...options, reason: '用户拒绝了这次删除' });
+    : await agent.declineToolCall({ ...options, reason: 'The user declined this deletion' });
   await emitStream(output, dramaId, writeEvent);
 }
 
@@ -278,7 +278,7 @@ export async function getHistory(dramaId) {
         messages.push({ role: message.role || '', text: messageText(message) });
       }
     } catch (_) {
-      /* 新线程还没有记录 */
+      /* The new thread has no records yet */
     }
   }
   if (agent) {
@@ -300,7 +300,7 @@ export async function getHistory(dramaId) {
         }
       }
     } catch (_) {
-      /* 还没有待确认的操作 */
+      /* No pending actions to confirm yet */
     }
   }
   return { messages, pendingApprovals };

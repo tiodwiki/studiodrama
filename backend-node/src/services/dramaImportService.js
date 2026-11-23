@@ -1,4 +1,4 @@
-// 项目导入服务：解析 ZIP，还原剧集数据和媒体文件
+// Project import service: parse a ZIP and restore episode data and media files
 const fs = require('fs');
 const path = require('path');
 const AdmZip = require('adm-zip');
@@ -15,7 +15,7 @@ function ensureDir(dir) {
 }
 
 /**
- * 解析 ZIP Buffer，返回 project.json 内容和媒体文件 Map
+ * Parse a ZIP Buffer and return the project.json content and a Map of media files
  * @returns {{ data: object, files: Map<string,Buffer> }}
  */
 function parseZip(zipBuffer) {
@@ -23,26 +23,26 @@ function parseZip(zipBuffer) {
   try {
     zip = new AdmZip(zipBuffer);
   } catch (e) {
-    throw new Error('ZIP 文件损坏，无法解析');
+    throw new Error('ZIP file is corrupt and cannot be parsed');
   }
 
   const projectEntry = zip.getEntry('project.json');
   if (!projectEntry) {
-    throw new Error('ZIP 格式不正确：缺少 project.json');
+    throw new Error('Invalid ZIP format: project.json is missing');
   }
 
   let data;
   try {
     data = JSON.parse(projectEntry.getData().toString('utf8'));
   } catch (e) {
-    throw new Error('project.json 格式错误，无法解析 JSON');
+    throw new Error('project.json has a format error and its JSON cannot be parsed');
   }
 
   if (!data.drama || !data.drama.title) {
-    throw new Error('project.json 格式不正确：缺少 drama.title 字段');
+    throw new Error('Invalid project.json format: the drama.title field is missing');
   }
 
-  // 读取所有媒体文件到 Map
+  // Read all media files into a Map
   const files = new Map();
   for (const entry of zip.getEntries()) {
     if (!entry.isDirectory && entry.entryName !== 'project.json') {
@@ -54,19 +54,19 @@ function parseZip(zipBuffer) {
 }
 
 /**
- * 生成不重名的剧集标题
+ * Generate a non-duplicate drama title
  */
 function resolveTitle(db, baseTitle) {
   const existing = db.prepare('SELECT title FROM dramas WHERE deleted_at IS NULL').all().map(r => r.title);
   if (!existing.includes(baseTitle)) return baseTitle;
   let i = 1;
-  while (existing.includes(`${baseTitle} 导入${i}`)) i++;
-  return `${baseTitle} 导入${i}`;
+  while (existing.includes(`${baseTitle} (import ${i})`)) i++;
+  return `${baseTitle} (import ${i})`;
 }
 
 /**
- * 保存媒体文件到 storage，返回相对路径
- * @param {string} projectDir 如 projects/0001_20250324_剧名，与工程内其它媒体一致
+ * Save a media file to storage and return its relative path
+ * @param {string} projectDir e.g. projects/0001_20250324_drama-name, consistent with other media in the project
  */
 function saveMediaFile(storagePath, projectDir, category, files, zipPath, prefix) {
   if (!zipPath) return null;
@@ -82,12 +82,12 @@ function saveMediaFile(storagePath, projectDir, category, files, zipPath, prefix
 }
 
 /**
- * 批量保存 extra_image_files 数组，返回本地路径 JSON 字符串
+ * Save the extra_image_files array in bulk and return a JSON string of local paths
  */
 const IMPORT_FIRST_FRAME_TYPES = ['storyboard_first', 'first', 'first_frame'];
 const IMPORT_LAST_FRAME_TYPES = ['storyboard_last', 'last', 'tail', 'last_frame'];
 
-/** 老版 ZIP 或未写入 frame_prompts 时，从已导入的首尾帧图生记录回填提示词 */
+/** For old ZIPs or when frame_prompts were not written, backfill prompts from the imported first/last frame image records */
 function restoreFramePromptsFromImageGens(db, sbId, now, log) {
   const insFp = db.prepare(
     'INSERT INTO frame_prompts (storyboard_id, frame_type, prompt, description, layout, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -103,7 +103,7 @@ function restoreFramePromptsFromImageGens(db, sbId, now, log) {
     ).get(sbId, ...types);
     if (ig?.prompt?.trim()) {
       insFp.run(sbId, frameType, ig.prompt.trim(), null, null, now, now);
-      try { log?.info?.('[导入] 从分镜图历史恢复帧提示词', { storyboard_id: sbId, frame_type: frameType }); } catch (_) {}
+      try { log?.info?.('[Import] Restored frame prompts from storyboard image history', { storyboard_id: sbId, frame_type: frameType }); } catch (_) {}
     }
   }
 }
@@ -119,7 +119,7 @@ function saveExtraImages(storagePath, projectDir, category, files, zipPaths, pre
 }
 
 /**
- * 导入 ZIP，创建剧集并还原所有数据
+ * Import a ZIP, create the drama, and restore all data
  * @param {Buffer} zipBuffer
  * @returns {{ drama_id: number, title: string }}
  */
@@ -128,7 +128,7 @@ function importDrama(db, cfg, log, zipBuffer) {
   const { data, files } = parseZip(zipBuffer);
 
   const d = data.drama;
-  const title = resolveTitle(db, d.title || '导入项目');
+  const title = resolveTitle(db, d.title || 'Imported project');
   const now = new Date().toISOString();
 
   let metadata = d.metadata || {};
@@ -142,7 +142,7 @@ function importDrama(db, cfg, log, zipBuffer) {
   metadata.storage_folder_label = storageLayout.sanitizeFolderLabel(title);
   const metaStr = JSON.stringify(metadata);
 
-  // 用事务包裹全部写入：任何步骤失败时整体回滚，避免部分导入
+  // Wrap all writes in a transaction: if any step fails, everything rolls back, avoiding partial imports
   let result;
   const runImport = db.transaction(() => {
     result = _doImport(db, storagePath, files, data, d, title, metaStr, now, log);
@@ -153,7 +153,7 @@ function importDrama(db, cfg, log, zipBuffer) {
 
 function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
 
-  // ---- 创建 drama ----
+  // ---- Create the drama ----
   const dramaInfo = db.prepare(
     `INSERT INTO dramas (title, description, genre, style, status, tags, metadata, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -176,8 +176,8 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
     metadata: metaStr,
   });
 
-  // ---- 导入角色 ----
-  const charNewIds = []; // 按导出顺序保存新角色 id，用于恢复分镜 character_indices
+  // ---- Import characters ----
+  const charNewIds = []; // Save new character ids in export order, for restoring storyboard character_indices
   for (let i = 0; i < (data.characters || []).length; i++) {
     const c = data.characters[i];
     if (!c.name) { charNewIds.push(null); continue; }
@@ -190,17 +190,17 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
     charNewIds.push(info.lastInsertRowid);
   }
 
-  // ---- 导入剧集（先建好所有集，再关联角色/场景/道具） ----
-  const episodeIdList = []; // 按顺序保存新集 id
+  // ---- Import episodes (create all episodes first, then link characters/scenes/props) ----
+  const episodeIdList = []; // Save new episode ids in order
   for (const ep of (data.episodes || [])) {
     const epInfo = db.prepare(
       `INSERT INTO episodes (drama_id, episode_number, title, description, script_content, duration, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(dramaId, ep.episode_number || 1, ep.title || `第${ep.episode_number || 1}集`, ep.description || null, ep.script_content || null, ep.duration || 0, now, now);
+    ).run(dramaId, ep.episode_number || 1, ep.title || `Episode ${ep.episode_number || 1}`, ep.description || null, ep.script_content || null, ep.duration || 0, now, now);
     episodeIdList.push(epInfo.lastInsertRowid);
   }
 
-  // ---- 关联角色到所有集（episode_characters） ----
+  // ---- Link characters to all episodes (episode_characters) ----
   if (charNewIds.length > 0 && episodeIdList.length > 0) {
     const insEC = db.prepare('INSERT OR IGNORE INTO episode_characters (episode_id, character_id) VALUES (?, ?)');
     for (const charId of charNewIds) {
@@ -211,14 +211,14 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
     }
   }
 
-  // ---- 导入场景（带 episode_id，按 location+time 去重：同名场景只创建一条记录）----
-  const sceneNewIds = []; // 按导出顺序保存新场景 id（含去重后的映射），用于恢复分镜 scene_index
-  const sceneDedupeMap = new Map(); // key: "location|time" → 已创建的 scene id
+  // ---- Import scenes (with episode_id; dedupe by location+time: same-named scenes create only one record) ----
+  const sceneNewIds = []; // Save new scene ids in export order (with the dedup mapping), for restoring storyboard scene_index
+  const sceneDedupeMap = new Map(); // key: "location|time" -> created scene id
   for (let i = 0; i < (data.scenes || []).length; i++) {
     const s = data.scenes[i];
     const dedupeKey = `${(s.location || '').trim()}|${(s.time || '').trim()}`;
     if (sceneDedupeMap.has(dedupeKey)) {
-      // 同 location+time 已存在，直接复用，不重复插入
+      // Same location+time already exists; reuse it, do not insert again
       sceneNewIds.push(sceneDedupeMap.get(dedupeKey));
       continue;
     }
@@ -236,8 +236,8 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
     sceneDedupeMap.set(dedupeKey, info.lastInsertRowid);
   }
 
-  // ---- 导入道具（带 episode_id） ----
-  const propNewIds = []; // 按导出顺序保存新道具 id，用于恢复 storyboard_props
+  // ---- Import props (with episode_id) ----
+  const propNewIds = []; // Save new prop ids in export order, for restoring storyboard_props
   for (const p of (data.props || [])) {
     if (!p.name) { propNewIds.push(null); continue; }
     const epIdx = p.episode_index;
@@ -253,7 +253,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
     propNewIds.push(pInfo.lastInsertRowid);
   }
 
-  // ---- 导入分镜 ----
+  // ---- Import storyboards ----
   for (let epIdx = 0; epIdx < (data.episodes || []).length; epIdx++) {
     const ep = data.episodes[epIdx];
     const episodeId = episodeIdList[epIdx];
@@ -263,26 +263,26 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
       const sbAudioPath = saveMediaFile(storagePath, projectDir, 'audio', files, sb.audio_file, 'sb_audio_imp');
       const sbNarrationAudioPath = saveMediaFile(storagePath, projectDir, 'audio', files, sb.narration_audio_file, 'sb_narr_audio_imp');
 
-      // 还原 characters：从导出时记录的下标映射回新 ID
+      // Restore characters: map the export-time indices back to new IDs
       const charIndices = Array.isArray(sb.character_indices) ? sb.character_indices : [];
       const sbCharIds = charIndices
         .map(idx => charNewIds[idx])
         .filter(id => id != null);
       const charactersJson = JSON.stringify(sbCharIds);
 
-      // 还原 scene_id：从导出时记录的下标映射回新 ID
+      // Restore scene_id: map the export-time index back to the new ID
       const sbSceneId = (sb.scene_index != null && sceneNewIds[sb.scene_index])
         ? sceneNewIds[sb.scene_index]
         : null;
 
-      // 还原 prop_ids：从导出时记录的下标映射回新 ID
+      // Restore prop_ids: map the export-time indices back to new IDs
       const propIndices = Array.isArray(sb.prop_indices) ? sb.prop_indices : [];
       const sbPropNewIds = propIndices
         .map(idx => propNewIds[idx])
         .filter(id => id != null);
 
-      // 先插入分镜（首尾帧绑定ID、layout 稍后更新；image_url/local_path 由绑定逻辑设置）
-      // 使用并行数组维护列名与值，确保列数与传参数量永远一致，避免“44 values for 43 columns”类错误
+      // Insert the storyboard first (first/last frame binding IDs and layout are updated later; image_url/local_path are set by the binding logic)
+      // Use parallel arrays for column names and values so the column count always matches the parameter count, avoiding "44 values for 43 columns"-style errors
       const sbCols = [
         'episode_id', 'scene_id', 'storyboard_number', 'title', 'description', 'location', 'time',
         'dialogue', 'narration', 'action', 'atmosphere', 'result', 'shot_type', 'angle', 'angle_h', 'angle_v', 'angle_s',
@@ -325,12 +325,12 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
         sb.creation_mode === 'universal' ? 'universal' : 'classic',
         sb.universal_segment_text || null,
         sb.layout_description || null,
-        null, // first_frame_image_id 后设
-        null, // last_frame_image_id 后设
+        null, // first_frame_image_id set later
+        null, // last_frame_image_id set later
         sb.last_frame_image_url || null,
         sb.last_frame_local_path || null,
-        null, // image_url 由首帧绑定设置
-        null, // local_path 由首帧绑定设置
+        null, // image_url set by the first-frame binding
+        null, // local_path set by the first-frame binding
         charactersJson,
         sbAudioPath || null,
         sbNarrationAudioPath || null,
@@ -338,7 +338,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
         now
       ];
       if (sbCols.length !== sbVals.length) {
-        throw new Error(`storyboards 导入列数不匹配: cols=${sbCols.length}, vals=${sbVals.length}`);
+        throw new Error(`storyboards import column count mismatch: cols=${sbCols.length}, vals=${sbVals.length}`);
       }
       const sbInfo = db.prepare(
         `INSERT INTO storyboards (${sbCols.join(', ')})
@@ -346,22 +346,22 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
       ).run(...sbVals);
       const sbId = sbInfo.lastInsertRowid;
 
-      // 还原 storyboard_props（分镜与道具的关联）
+      // Restore storyboard_props (storyboard–prop links)
       if (sbPropNewIds.length > 0) {
         const insSP = db.prepare('INSERT OR IGNORE INTO storyboard_props (storyboard_id, prop_id) VALUES (?, ?)');
         for (const pid of sbPropNewIds) insSP.run(sbId, pid);
       }
 
-      // 还原帧提示词（首尾帧/关键帧专用提示词 + layout 合同，必须恢复）
+      // Restore frame prompts (first/last/key frame prompts + layout contract; must be restored)
       if (Array.isArray(sb.frame_prompts) && sb.frame_prompts.length > 0) {
         const insFp = db.prepare('INSERT INTO frame_prompts (storyboard_id, frame_type, prompt, description, layout, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
         for (const fp of sb.frame_prompts) {
           insFp.run(sbId, fp.frame_type || 'first', fp.prompt || '', fp.description || null, fp.layout || null, fp.created_at || now, fp.updated_at || now);
         }
-        try { require('../logger').info?.('[导入] 已恢复帧提示词', { storyboard_id: sbId, count: sb.frame_prompts.length }); } catch (_) {}
+        try { require('../logger').info?.('[Import] Frame prompts restored', { storyboard_id: sbId, count: sb.frame_prompts.length }); } catch (_) {}
       }
 
-      // 导入分镜图片完整历史（新版 v1.4+ 的 image_generations 数组；老版回退单张）
+      // Import the full storyboard image history (the v1.4+ image_generations array; old versions fall back to a single image)
       const genOldToNew = new Map(); // original_id -> {newId, localPath}
       if (Array.isArray(sb.image_generations) && sb.image_generations.length > 0) {
         for (const gen of sb.image_generations) {
@@ -394,7 +394,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
           }
         }
       } else {
-        // 老版兼容：仅单张 image_file（导入后只有这一个历史图，首尾帧绑定丢失是旧行为）
+        // Old-version compatibility: only a single image_file (after import there is only this one history image; losing the first/last frame binding is the old behavior)
         const sbImagePath = saveMediaFile(storagePath, projectDir, 'images', files, sb.image_file, 'sb_imp');
         if (sbImagePath) {
           db.prepare(
@@ -404,7 +404,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
         }
       }
 
-      // 导入视频（仍保持单条最新，视频首尾帧 URL 由生成时绑定）
+      // Import videos (still keep only the latest one; video first/last frame URLs are bound at generation time)
       if (sb.video_file) {
         const videoLocalPath = saveMediaFile(storagePath, projectDir, 'videos', files, sb.video_file, 'vid_imp');
         if (videoLocalPath) {
@@ -415,7 +415,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
         }
       }
 
-      // 绑定首尾帧到 storyboards（关键：恢复 first_frame_image_id + image_url/local_path，以及 last_*）
+      // Bind first/last frames to storyboards (key step: restore first_frame_image_id + image_url/local_path, and last_*)
       const now2 = new Date().toISOString();
       const firstOld = sb.first_frame_image_original_id ?? sb.first_frame_image_id;
       const lastOld = sb.last_frame_image_original_id ?? sb.last_frame_image_id;
@@ -436,7 +436,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
       }
       if ((sb.image_generations && sb.image_generations.length) || boundFirst || boundLast) {
         try {
-          require('../logger').info?.('[导入] 分镜图片历史+首尾帧绑定完成', {
+          require('../logger').info?.('[Import] Storyboard image history + first/last frame binding complete', {
             storyboard_id: sbId,
             gens_restored: genOldToNew.size,
             first_bound: boundFirst,
@@ -447,7 +447,7 @@ function _doImport(db, storagePath, files, data, d, title, metaStr, now, log) {
         } catch (_) {}
       }
 
-      // 兼容老工程：ZIP 无 frame_prompts 时，用已导入的首/尾帧图生 prompt 回填
+      // Compatibility with old projects: when the ZIP has no frame_prompts, backfill from the imported first/last frame image prompts
       restoreFramePromptsFromImageGens(db, sbId, now2, log);
     }
   }

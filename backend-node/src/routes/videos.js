@@ -26,7 +26,7 @@ function routes(db, log) {
     get: (req, res) => {
       try {
         const item = videoService.getById(db, req.params.id);
-        if (!item) return response.notFound(res, '记录不存在');
+        if (!item) return response.notFound(res, 'Record does not exist');
         response.success(res, item);
       } catch (err) {
         log.error('videos get', { error: err.message });
@@ -36,14 +36,14 @@ function routes(db, log) {
     delete: (req, res) => {
       try {
         const ok = videoService.deleteById(db, log, req.params.id);
-        if (!ok) return response.notFound(res, '记录不存在');
-        response.success(res, { message: '删除成功' });
+        if (!ok) return response.notFound(res, 'Record does not exist');
+        response.success(res, { message: 'Deleted successfully' });
       } catch (err) {
         log.error('videos delete', { error: err.message });
         response.internalError(res, err.message);
       }
     },
-    /** 失败后复用 provider_task_id 继续轮询上游，避免浪费已提交任务 */
+    /** After a failure, reuse provider_task_id to keep polling upstream instead of wasting a submitted task */
     resumePoll: (req, res) => {
       try {
         const result = videoService.resumeFailedVideoPoll(db, log, req.params.id);

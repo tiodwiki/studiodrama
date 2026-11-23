@@ -1,2 +1,2 @@
--- 角色多阶段造型支持（不同集不同外貌）
+-- Multi-stage character appearance support (different looks per episode)
 ALTER TABLE characters ADD COLUMN stages TEXT;

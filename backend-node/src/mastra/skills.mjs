@@ -8,9 +8,9 @@ function acceptSkill(dir, log, validate) {
     const markdown = fs.readFileSync(skillFile, 'utf8');
     const result = validate(markdown);
     if (result && result.valid) return path.resolve(dir);
-    log.warn(`跳过不合法的 skill：${dir}`);
+    log.warn(`Skipping invalid skill: ${dir}`);
   } catch (err) {
-    log.warn(`跳过不合法的 skill：${dir} (${err.message})`);
+    log.warn(`Skipping invalid skill: ${dir} (${err.message})`);
   }
   return null;
 }

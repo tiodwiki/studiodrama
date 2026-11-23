@@ -69,7 +69,7 @@ function isLastFrameType(frameType) {
   return LAST_FRAME_TYPES.has(String(frameType).toLowerCase());
 }
 
-/** 创建记录时：仅尾帧写入 use_first_frame_layout_lock；默认 1（注入首帧站位参考） */
+/** When creating a record: only the last frame writes use_first_frame_layout_lock; default 1 (inject the first-frame placement reference) */
 function resolveUseFirstFrameLayoutLock(req, frameType) {
   if (!isLastFrameType(frameType)) return null;
   const v = req?.use_first_frame_layout_lock;
@@ -78,7 +78,7 @@ function resolveUseFirstFrameLayoutLock(req, frameType) {
   return 1;
 }
 
-/** 处理任务时：尾帧且未显式关闭则启用首帧站位锁 */
+/** When processing a task: the last frame enables the first-frame placement lock unless explicitly disabled */
 function rowUseFirstFrameLayoutLock(row) {
   if (!row || !isLastFrameType(row.frame_type)) return false;
   const v = row.use_first_frame_layout_lock;
@@ -87,40 +87,40 @@ function rowUseFirstFrameLayoutLock(row) {
 }
 
 /**
- * 将四宫格整图拆成 4 张子图，保存到本地，并在 image_generations 表中分别建立记录。
- * @param {string} absLocalPath  图片的绝对路径（sharp 读取用）
- * @param {string} storagePath   存储根目录的绝对路径（用于计算写入 DB 的相对路径）
- * @param {string} imageUrl_     原图的远端 URL（用于推导子图 URL）
- * frame_type 分别为 quad_panel_0~3，对应左上/右上/左下/右下。
+ * Split a four-panel whole image into 4 sub-images, save them locally, and create separate records in the image_generations table.
+ * @param {string} absLocalPath  the absolute path of the image (for sharp to read)
+ * @param {string} storagePath   the absolute path of the storage root (for computing the relative path written to the DB)
+ * @param {string} imageUrl_     the remote URL of the original image (for deriving sub-image URLs)
+ * frame_type is quad_panel_0~3, corresponding to top-left / top-right / bottom-left / bottom-right.
  */
 async function splitQuadGridToImages(db, log, originalRow, absLocalPath, storagePath, imageUrl_) {
   if (!absLocalPath) {
-    log.warn('[四宫格拆分] 缺少本地文件路径，跳过拆分', { id: originalRow.id });
+    log.warn('[Four-panel split] Missing local file path, skipping split', { id: originalRow.id });
     return;
   }
   let sharp;
   try {
     sharp = require('sharp');
   } catch (e) {
-    log.warn('[四宫格拆分] sharp 未安装，跳过拆分', { error: e.message });
+    log.warn('[Four-panel split] sharp is not installed, skipping split', { error: e.message });
     return;
   }
   try {
-    // Windows：避免 libvips 直接 open 含中文路径；读入 Buffer，写出用 fs.writeFileSync
+    // Windows: avoid libvips opening paths containing Chinese directly; read into a Buffer, and write out with fs.writeFileSync
     const inputBuf = fs.readFileSync(absLocalPath);
     const meta = await sharp(inputBuf).metadata();
     const w = meta.width;
     const h = meta.height;
     const hw = Math.floor(w / 2);
     const hh = Math.floor(h / 2);
-    // 4 象限：左上(0)、右上(1)、左下(2)、右下(3)
+    // 4 quadrants: top-left (0), top-right (1), bottom-left (2), bottom-right (3)
     const quadrants = [
       { left: 0,  top: 0,  width: hw,     height: hh,     idx: 0 },
       { left: hw, top: 0,  width: w - hw, height: hh,     idx: 1 },
       { left: 0,  top: hh, width: hw,     height: h - hh, idx: 2 },
       { left: hw, top: hh, width: w - hw, height: h - hh, idx: 3 },
     ];
-    const labels = ['左上', '右上', '左下', '右下'];
+    const labels = ['Top-left', 'Top-right', 'Bottom-left', 'Bottom-right'];
     const absDir = path.dirname(absLocalPath);
     const ext = path.extname(absLocalPath) || '.jpg';
     const base = path.basename(absLocalPath, ext);
@@ -128,11 +128,11 @@ async function splitQuadGridToImages(db, log, originalRow, absLocalPath, storage
     for (const q of quadrants) {
       try {
         const panelFilename = `${base}_panel${q.idx}${ext}`;
-        // 绝对路径（文件写入）
+        // Absolute path (for file writing)
         const absPanelPath = path.join(absDir, panelFilename);
-        // 相对路径（存 DB，与原图同格式：images/ig_xxx_panel0.jpg）
+        // Relative path (stored in the DB, same format as the original image: images/ig_xxx_panel0.jpg)
         const relPanelPath = path.relative(storagePath, absPanelPath).replace(/\\/g, '/');
-        // 用 sharp 裁剪并添加文字标签 SVG 角标
+        // Crop with sharp and add a text-label SVG corner badge
         const labelSvg = `<svg width="${q.width}" height="${q.height}">
   <rect x="4" y="4" width="42" height="24" rx="4" fill="rgba(0,0,0,0.55)"/>
   <text x="25" y="21" font-size="14" fill="white" font-family="sans-serif" text-anchor="middle">${labels[q.idx]}</text>
@@ -143,11 +143,11 @@ async function splitQuadGridToImages(db, log, originalRow, absLocalPath, storage
           .jpeg({ quality: 92 })
           .toBuffer();
         fs.writeFileSync(absPanelPath, panelBuf);
-        // 推导远端 URL（与原图同目录，只替换文件名）
+        // Derive the remote URL (same directory as the original image, only the filename is replaced)
         const panelImageUrl = imageUrl_
           ? imageUrl_.replace(/[^/\\]+$/, panelFilename)
           : null;
-        // 插入 image_generation 记录（status=completed，直接可用）
+        // Insert an image_generation record (status=completed, directly usable)
         db.prepare(
           `INSERT INTO image_generations (storyboard_id, drama_id, scene_id, character_id, provider, prompt, model, frame_type, image_url, local_path, status, created_at, updated_at, completed_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`
@@ -164,31 +164,31 @@ async function splitQuadGridToImages(db, log, originalRow, absLocalPath, storage
           relPanelPath,
           now, now, now
         );
-        log.info(`[四宫格拆分] 面板 ${q.idx}(${labels[q.idx]}) 已保存`, { rel_path: relPanelPath });
+        log.info(`[Four-panel split] Panel ${q.idx}(${labels[q.idx]}) saved`, { rel_path: relPanelPath });
       } catch (panelErr) {
-        log.warn(`[四宫格拆分] 面板 ${q.idx} 失败`, { error: panelErr.message });
+        log.warn(`[Four-panel split] Panel ${q.idx} failed`, { error: panelErr.message });
       }
     }
-    log.info('[四宫格拆分] 完成', { original_id: originalRow.id, storyboard_id: originalRow.storyboard_id });
+    log.info('[Four-panel split] Done', { original_id: originalRow.id, storyboard_id: originalRow.storyboard_id });
   } catch (err) {
-    log.warn('[四宫格拆分] 整体失败', { error: err.message });
+    log.warn('[Four-panel split] Overall failure', { error: err.message });
   }
 }
 
 /**
- * 四宫格模式：用 AI 生成 4 个帧提示词，拼成四宫格格式的单张图片提示词
- * 让 AI 图片生成模型直接输出一张 2×2 四格序列图
+ * Four-panel mode: use AI to generate 4 frame prompts, combined into a single four-panel-format image prompt
+ * Let the AI image model output a single 2×2 four-panel sequence image directly
  */
 async function buildQuadGridPrompt(db, log, cfg, storyboardId, model) {
-  // 在函数内部 require，避免循环依赖
+  // require inside the function to avoid circular dependencies
   const framePromptService = require('./framePromptService');
   const sb = framePromptService.loadStoryboard(db, storyboardId);
   if (!sb) return null;
   const scene = framePromptService.loadScene(db, sb.scene_id);
   const characterNames = framePromptService.loadStoryboardCharacterNames(db, storyboardId);
 
-  // 四个面板使用差异明显的相机角度，方便用户挑选最佳构图
-  const QUAD_PANEL_ANGLES = ['平视', '仰拍', '俯拍', '侧面'];
+  // The four panels use clearly different camera angles so users can pick the best composition
+  const QUAD_PANEL_ANGLES = ['eye level', 'low angle', 'high angle', 'side'];
   const QUAD_PANEL_ANGLE_LABELS_EN = [
     'eye-level shot',
     'low-angle upward shot',
@@ -197,7 +197,7 @@ async function buildQuadGridPrompt(db, log, cfg, storyboardId, model) {
   ];
   const [sbFirst, sbKey1, sbKey2, sbLast] = QUAD_PANEL_ANGLES.map((a) => ({ ...sb, angle: a }));
 
-  log.info('[四宫格] 开始生成4帧提示词（四种相机角度）', {
+  log.info('[Four-panel] Generating 4 frame prompts (four camera angles)', {
     storyboard_id: storyboardId,
     angles: QUAD_PANEL_ANGLES,
   });
@@ -207,16 +207,16 @@ async function buildQuadGridPrompt(db, log, cfg, storyboardId, model) {
     framePromptService.generateSingleFrameExported(db, log, cfg, sbKey2, scene, characterNames, model || undefined, 'key'),
     framePromptService.generateSingleFrameExported(db, log, cfg, sbLast, scene, characterNames, model || undefined, 'last'),
   ]);
-  log.info('[四宫格] 4帧提示词生成完成', { storyboard_id: storyboardId });
-  log.info('[四宫格] first.prompt:\n' + first.prompt);
-  log.info('[四宫格] key1.prompt:\n' + key1.prompt);
-  log.info('[四宫格] key2.prompt:\n' + key2.prompt);
-  log.info('[四宫格] last.prompt:\n' + last.prompt);
+  log.info('[Four-panel] 4 frame prompts generated', { storyboard_id: storyboardId });
+  log.info('[Four-panel] first.prompt:\n' + first.prompt);
+  log.info('[Four-panel] key1.prompt:\n' + key1.prompt);
+  log.info('[Four-panel] key2.prompt:\n' + key2.prompt);
+  log.info('[Four-panel] last.prompt:\n' + last.prompt);
 
   const rawStyle = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
   const styleZhGrid = (cfg?.style?.default_style_zh || '').toString().trim();
   const styleHeadGrid = [
-    styleZhGrid ? `【画风·最高优先级】${styleZhGrid}` : '',
+    styleZhGrid ? `[Art style — top priority] ${styleZhGrid}` : '',
     rawStyle && rawStyle !== styleZhGrid ? `MANDATORY ART STYLE: ${rawStyle}.` : rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '',
   ].filter(Boolean).join('\n');
   const styleNote = !styleHeadGrid && rawStyle ? `. Art style: ${rawStyle}` : '';
@@ -234,13 +234,13 @@ BOTTOM ROW (left to right):
 
 CRITICAL LAYOUT RULES: The image MUST be divided into 4 equal quadrants in a 2x2 grid. Do NOT arrange panels in a single strip. Do NOT add any black or dark borders/frames around the panels. Each panel is self-contained with consistent character appearance and art style. The camera angle MUST visually differ between panels as specified above.`;
   const quadPrompt = (styleHeadGrid ? `${styleHeadGrid}\n\n` : '') + quadCore;
-  log.info('[四宫格] FINAL IMAGE PROMPT (发送给图片AI):\n' + quadPrompt);
+  log.info('[Four-panel] FINAL IMAGE PROMPT (sent to the image AI):\n' + quadPrompt);
   return quadPrompt;
 }
 
 /**
- * 九宫格模式：用 AI 生成 9 个帧提示词，拼成 3×3 格序列图提示词
- * 9 个面板各用一种不同相机角度，覆盖常见电影视角，供用户挑选最佳构图
+ * Nine-panel mode: use AI to generate 9 frame prompts, combined into a 3×3 grid sequence image prompt
+ * Each of the 9 panels uses a different camera angle, covering common cinematic perspectives for users to pick the best composition
  */
 async function buildNineGridPrompt(db, log, cfg, storyboardId, model) {
   const framePromptService = require('./framePromptService');
@@ -249,8 +249,8 @@ async function buildNineGridPrompt(db, log, cfg, storyboardId, model) {
   const scene = framePromptService.loadScene(db, sb.scene_id);
   const characterNames = framePromptService.loadStoryboardCharacterNames(db, storyboardId);
 
-  // 9 种差异明显的相机角度
-  const NINE_PANEL_ANGLES = ['平视', '仰拍', '俯拍', '侧面左', '侧面右', '背面', '极端仰拍', '极端俯拍', '斜侧45度'];
+  // 9 clearly different camera angles
+  const NINE_PANEL_ANGLES = ['eye level', 'low angle', 'high angle', 'side left', 'side right', 'back', 'extreme low angle', 'extreme high angle', 'diagonal 45 degrees'];
   const NINE_PANEL_ANGLE_LABELS_EN = [
     'eye-level shot',
     'low-angle upward shot',
@@ -262,23 +262,23 @@ async function buildNineGridPrompt(db, log, cfg, storyboardId, model) {
     'extreme high angle (aerial top-down view)',
     'diagonal 45-degree angle shot',
   ];
-  // 时间线分布：首帧 × 1、关键帧 × 7、尾帧 × 1
+  // Timeline distribution: first frame × 1, key frames × 7, last frame × 1
   const frameKinds = ['first', 'key', 'key', 'key', 'key', 'key', 'key', 'key', 'last'];
   const sbVariants = NINE_PANEL_ANGLES.map((a) => ({ ...sb, angle: a }));
 
-  log.info('[九宫格] 开始生成9帧提示词（九种相机角度）', { storyboard_id: storyboardId, angles: NINE_PANEL_ANGLES });
+  log.info('[Nine-panel] Generating 9 frame prompts (nine camera angles)', { storyboard_id: storyboardId, angles: NINE_PANEL_ANGLES });
   const frames = await Promise.all(
     sbVariants.map((sbv, i) =>
       framePromptService.generateSingleFrameExported(db, log, cfg, sbv, scene, characterNames, model || undefined, frameKinds[i])
     )
   );
-  log.info('[九宫格] 9帧提示词生成完成', { storyboard_id: storyboardId });
-  frames.forEach((f, i) => log.info(`[九宫格] panel${i}.prompt:\n` + f.prompt));
+  log.info('[Nine-panel] 9 frame prompts generated', { storyboard_id: storyboardId });
+  frames.forEach((f, i) => log.info(`[Nine-panel] panel${i}.prompt:\n` + f.prompt));
 
   const rawStyle = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
   const styleZhGrid = (cfg?.style?.default_style_zh || '').toString().trim();
   const styleHeadGrid = [
-    styleZhGrid ? `【画风·最高优先级】${styleZhGrid}` : '',
+    styleZhGrid ? `[Art style — top priority] ${styleZhGrid}` : '',
     rawStyle && rawStyle !== styleZhGrid ? `MANDATORY ART STYLE: ${rawStyle}.` : rawStyle ? `MANDATORY ART STYLE: ${rawStyle}.` : '',
   ].filter(Boolean).join('\n');
   const styleNote = !styleHeadGrid && rawStyle ? `. Art style: ${rawStyle}` : '';
@@ -303,27 +303,27 @@ ${rowBlocks}
 
 CRITICAL LAYOUT RULES: The image MUST be divided into 9 equal cells in a 3×3 grid. Do NOT arrange panels in a single strip. Do NOT add any borders or frames. Each panel is self-contained with consistent character appearance and art style. The camera angle MUST visually differ between panels as specified above.`;
   const ninePrompt = (styleHeadGrid ? `${styleHeadGrid}\n\n` : '') + nineCore;
-  log.info('[九宫格] FINAL IMAGE PROMPT (发送给图片AI):\n' + ninePrompt);
+  log.info('[Nine-panel] FINAL IMAGE PROMPT (sent to the image AI):\n' + ninePrompt);
   return ninePrompt;
 }
 
 /**
- * 九宫格拆分：将一张 3×3 合成图拆成 9 张独立图，写入 image_generations
- * frame_type 分别为 nine_panel_0~8，对应 3×3 从左上到右下排列。
+ * Nine-panel split: split a 3×3 composite image into 9 separate images, written to image_generations
+ * frame_type is nine_panel_0~8, corresponding to the 3×3 grid ordered from top-left to bottom-right.
  */
 async function splitNineGridToImages(db, log, originalRow, absLocalPath, storagePath, imageUrl_) {
   if (!absLocalPath) {
-    log.warn('[九宫格拆分] 缺少本地文件路径，跳过拆分', { id: originalRow.id });
+    log.warn('[Nine-panel split] Missing local file path, skipping split', { id: originalRow.id });
     return;
   }
   let sharp;
   try {
     sharp = require('sharp');
   } catch (e) {
-    log.warn('[九宫格拆分] sharp 未安装，跳过拆分', { error: e.message });
+    log.warn('[Nine-panel split] sharp is not installed, skipping split', { error: e.message });
     return;
   }
-  const labels = ['左上', '中上', '右上', '左中', '中间', '右中', '左下', '中下', '右下'];
+  const labels = ['Top-left', 'Top-center', 'Top-right', 'Middle-left', 'Center', 'Middle-right', 'Bottom-left', 'Bottom-center', 'Bottom-right'];
   try {
     const inputBuf = fs.readFileSync(absLocalPath);
     const meta = await sharp(inputBuf).metadata();
@@ -331,7 +331,7 @@ async function splitNineGridToImages(db, log, originalRow, absLocalPath, storage
     const h = meta.height;
     const cw = Math.floor(w / 3);
     const ch = Math.floor(h / 3);
-    // 9 格：行×列，处理余数保证无缝覆盖
+    // 9 cells: rows × columns, handling remainders for seamless coverage
     const cells = [];
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 3; col++) {
@@ -377,24 +377,24 @@ async function splitNineGridToImages(db, log, originalRow, absLocalPath, storage
           relPanelPath,
           now, now, now
         );
-        log.info(`[九宫格拆分] 面板 ${c.idx}(${labels[c.idx]}) 已保存`, { rel_path: relPanelPath });
+        log.info(`[Nine-panel split] Panel ${c.idx}(${labels[c.idx]}) saved`, { rel_path: relPanelPath });
       } catch (panelErr) {
-        log.warn(`[九宫格拆分] 面板 ${c.idx} 失败`, { error: panelErr.message });
+        log.warn(`[Nine-panel split] Panel ${c.idx} failed`, { error: panelErr.message });
       }
     }
-    log.info('[九宫格拆分] 完成', { original_id: originalRow.id, storyboard_id: originalRow.storyboard_id });
+    log.info('[Nine-panel split] Done', { original_id: originalRow.id, storyboard_id: originalRow.storyboard_id });
   } catch (err) {
-    log.warn('[九宫格拆分] 整体失败', { error: err.message });
+    log.warn('[Nine-panel split] Overall failure', { error: err.message });
   }
 }
 
 /**
- * 将 aspect_ratio（如 "9:16"）转换为图片生成 size 字符串（如 "720*1280"）
- * DashScope/Wan 用 W*H 格式，OpenAI 用 WxH 格式；统一返回 W*H，callDashScopeImageApi 内部会调 dashScopeSize 做最终校验
+ * Convert aspect_ratio (e.g. "9:16") into an image-generation size string (e.g. "720*1280")
+ * DashScope/Wan use the W*H format, OpenAI uses WxH; uniformly return W*H, and callDashScopeImageApi internally calls dashScopeSize for final validation
  */
 function aspectRatioToSize(aspectRatio) {
-  // 统一用 WxH（小写 x）格式：DashScope 的 dashScopeSize() 会把 x 转成 * 并自动缩放
-  // 各尺寸均 >= 3,686,400 像素，满足 ChatFire/OpenAI 兼容接口的最低像素要求
+  // Uniformly use the WxH (lowercase x) format: DashScope's dashScopeSize() converts x to * and scales automatically
+  // All sizes are >= 3,686,400 pixels, meeting the minimum pixel requirement of ChatFire/OpenAI-compatible endpoints
   const map = {
     '16:9':  '2560x1440',
     '9:16':  '1440x2560',
@@ -406,7 +406,7 @@ function aspectRatioToSize(aspectRatio) {
   return map[aspectRatio] || null;
 }
 
-/** 解析 image_generations.size / aspectRatioToSize 结果，如 2560x1440 */
+/** Parse image_generations.size / aspectRatioToSize results, e.g. 2560x1440 */
 function parseTargetPixelsFromSizeString(sizeStr) {
   if (!sizeStr || typeof sizeStr !== 'string') return null;
   const m = String(sizeStr).trim().toLowerCase().replace(/\s/g, '').match(/^(\d+)[x*](\d+)$/);
@@ -418,8 +418,8 @@ function parseTargetPixelsFromSizeString(sizeStr) {
 }
 
 /**
- * 将已落盘的生成图缩放到与 Step3 目标尺寸一致（contain + 黑底留边，不裁切主体），避免模型实际输出像素漂移导致分镜/视频参考不一致。
- * Windows：经路径打开含中文/非 ASCII 目录时 libvips 常失败，改由 Node 读入 Buffer 再交给 sharp。
+ * Scale a generated image already saved to disk to match the Step3 target size (contain + black padding, no cropping of the subject), to avoid the model's actual output pixels drifting and making storyboard/video references inconsistent.
+ * Windows: libvips often fails when opening paths with Chinese/non-ASCII directories, so Node reads the file into a Buffer and hands it to sharp instead.
  */
 async function normalizeLocalImageToTargetSize(absPath, sizeStr, log, meta) {
   const dim = parseTargetPixelsFromSizeString(sizeStr);
@@ -428,14 +428,14 @@ async function normalizeLocalImageToTargetSize(absPath, sizeStr, log, meta) {
   try {
     sharpLib = require('sharp');
   } catch (_) {
-    log.warn('[图生] sharp 不可用，跳过尺寸对齐', meta || {});
+    log.warn('[Image gen] sharp unavailable, skipping size alignment', meta || {});
     return;
   }
   try {
     const inputBuf = fs.readFileSync(absPath);
     const metaIn = await sharpLib(inputBuf).metadata();
     if (metaIn.width === dim.w && metaIn.height === dim.h) {
-      log.info('[图生] 输出尺寸已与目标一致', { ...meta, size: `${dim.w}x${dim.h}` });
+      log.info('[Image gen] Output size already matches the target', { ...meta, size: `${dim.w}x${dim.h}` });
       return;
     }
     const ext = path.extname(absPath).toLowerCase();
@@ -454,18 +454,18 @@ async function normalizeLocalImageToTargetSize(absPath, sizeStr, log, meta) {
       buf = await pipeline.jpeg({ quality: 92 }).toBuffer();
     }
     fs.writeFileSync(absPath, buf);
-    log.info('[图生] 已对齐输出尺寸', {
+    log.info('[Image gen] Output size aligned', {
       ...meta,
       target: `${dim.w}x${dim.h}`,
       before: `${metaIn.width}x${metaIn.height}`,
     });
   } catch (e) {
-    log.warn('[图生] 尺寸对齐失败（保留原图）', { ...meta, error: e.message });
+    log.warn('[Image gen] Size alignment failed (keeping the original image)', { ...meta, error: e.message });
   }
 }
 
 /**
- * Gemini/部分中转返回的像素与请求的 size 不一致时，二次 letterbox（容差内跳过）；在 normalizeLocalImageToTargetSize 之后调用。
+ * When Gemini/some relays return pixels that differ from the requested size, apply a second letterbox (skip within tolerance); called after normalizeLocalImageToTargetSize.
  */
 async function normalizeSavedImageToTargetPixels(absPath, sizeStr, log, ctx) {
   const dim = parseTargetPixelsFromSizeString(sizeStr);
@@ -486,10 +486,10 @@ async function normalizeSavedImageToTargetPixels(absPath, sizeStr, log, ctx) {
     const ratioClose = Math.abs(outR - targetR) / Math.max(targetR, outR, 0.01) <= 0.02;
     const pixelClose = Math.abs(ow - tw) / tw <= 0.06 && Math.abs(oh - th) / th <= 0.06;
     if (ratioClose && pixelClose) {
-      log.info('[图生] 输出像素已匹配目标（跳过校正）', { ...ctx, px: `${ow}x${oh}`, target: `${tw}x${th}` });
+      log.info('[Image gen] Output pixels already match the target (skipping correction)', { ...ctx, px: `${ow}x${oh}`, target: `${tw}x${th}` });
       return;
     }
-    log.info('[图生] 输出像素与目标不一致，letterbox 校正', {
+    log.info('[Image gen] Output pixels differ from the target, letterbox correction', {
       ...ctx,
       before: `${ow}x${oh}`,
       target: `${tw}x${th}`,
@@ -509,9 +509,9 @@ async function normalizeSavedImageToTargetPixels(absPath, sizeStr, log, ctx) {
     }
     fs.unlinkSync(absPath);
     fs.renameSync(tmp, absPath);
-    log.info('[图生] letterbox 校正完成', { ...ctx });
+    log.info('[Image gen] letterbox correction done', { ...ctx });
   } catch (e) {
-    log.warn('[图生] 输出尺寸校正失败（保留原图）', { ...ctx, error: e.message });
+    log.warn('[Image gen] Output size correction failed (keeping the original image)', { ...ctx, error: e.message });
     try {
       if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
     } catch (_) {}
@@ -540,14 +540,14 @@ function create(db, log, req) {
       ? JSON.stringify(req.reference_images.slice(0, 10))
       : null;
   if (req.reference_images && Array.isArray(req.reference_images)) {
-    log.info('reference_images 完整路径（请求入参）', {
+    log.info('reference_images full paths (request input)', {
       image_gen_create: true,
       count: req.reference_images.length,
       reference_images: req.reference_images,
     });
   }
   const mergedPrompt = mergePromptWithStyle(req.prompt || '', req.style);
-  // 优先使用请求中直接传入的 size；其次将 aspect_ratio 转成 size；未提供则存 NULL 留给 processImageGeneration 从 drama 元数据读取
+  // Prefer the size passed directly in the request; otherwise convert aspect_ratio to a size; when neither is provided, store NULL and let processImageGeneration read it from the drama metadata
   let reqSize = req.size || null;
   if (!reqSize && req.aspect_ratio) {
     reqSize = aspectRatioToSize(req.aspect_ratio) || null;
@@ -581,7 +581,7 @@ function create(db, log, req) {
 }
 
 /**
- * 异步处理图片生成：与 Go ProcessImageGeneration 对齐，调用图生 API 并更新记录与任务
+ * Asynchronously process image generation: aligned with Go ProcessImageGeneration, call the image-gen API and update the record and task
  */
 function notifyFreeCanvasImage(db, generationId, patch) {
   try {
@@ -599,15 +599,15 @@ async function processImageGeneration(db, log, imageGenId) {
 
   const row = db.prepare('SELECT * FROM image_generations WHERE id = ? AND deleted_at IS NULL').get(Number(imageGenId));
   if (!row) {
-    log.error('[图生] 记录不存在', { id: imageGenId });
+    log.error('[Image gen] Record does not exist', { id: imageGenId });
     return;
   }
   if (row.status !== 'pending') {
-    log.info('[图生] 已被处理，跳过', { id: imageGenId, status: row.status });
+    log.info('[Image gen] Already processed, skipping', { id: imageGenId, status: row.status });
     return;
   }
 
-  log.info('[图生] ▶ 开始', {
+  log.info('[Image gen] ▶ Started', {
     id: imageGenId,
     storyboard_id: row.storyboard_id,
     scene_id: row.scene_id,
@@ -621,13 +621,13 @@ async function processImageGeneration(db, log, imageGenId) {
     db.prepare('UPDATE image_generations SET status = ?, updated_at = ? WHERE id = ?').run('processing', now, imageGenId);
     const imageServiceType = row.storyboard_id ? 'storyboard_image' : 'image';
 
-    // ── 四宫格模式：先生成4帧提示词，再拼装组合提示词 ──────────────────
+    // ── Four-panel mode: generate 4 frame prompts first, then assemble the combined prompt ──────────────────
     if (row.frame_type === 'quad_grid' && row.storyboard_id) {
       try {
         const loadConfig = require('../config').loadConfig;
         const cfg = loadConfig();
 
-        // 先检查同一分镜是否已有已完成的四宫格提示词缓存
+        // First check whether a completed four-panel prompt cache already exists for this storyboard
         const cachedRow = db.prepare(
           `SELECT prompt FROM image_generations
             WHERE storyboard_id = ? AND frame_type = 'quad_grid'
@@ -637,19 +637,19 @@ async function processImageGeneration(db, log, imageGenId) {
             ORDER BY created_at DESC LIMIT 1`
         ).get(Number(row.storyboard_id), imageGenId);
 
-        // 只复用包含多角度标记的新版缓存提示词，旧版单一角度缓存自动作废
+        // Only reuse new-version cached prompts that contain multi-angle markers; old single-angle caches are automatically invalidated
         const QUAD_CACHE_MARKER = 'eye-level shot';
         let quadPrompt = null;
         if (cachedRow?.prompt && cachedRow.prompt.includes(QUAD_CACHE_MARKER)) {
           quadPrompt = cachedRow.prompt;
-          log.info('[图生] 使用缓存的四宫格提示词（跳过 AI 生成）', { id: imageGenId, prompt_len: quadPrompt.length });
+          log.info('[Image gen] Using the cached four-panel prompt (skipping AI generation)', { id: imageGenId, prompt_len: quadPrompt.length });
         } else {
           if (cachedRow?.prompt) {
-            log.info('[图生] 旧版单一角度缓存已作废，重新生成多角度提示词', { id: imageGenId });
+            log.info('[Image gen] Old single-angle cache invalidated, regenerating a multi-angle prompt', { id: imageGenId });
           }
           quadPrompt = await buildQuadGridPrompt(db, log, cfg, row.storyboard_id, row.model);
           if (quadPrompt) {
-            log.info('[图生] 四宫格提示词已生成（新）', { id: imageGenId, prompt_len: quadPrompt.length });
+            log.info('[Image gen] Four-panel prompt generated (new)', { id: imageGenId, prompt_len: quadPrompt.length });
           }
         }
 
@@ -659,11 +659,11 @@ async function processImageGeneration(db, log, imageGenId) {
           row.prompt = quadPrompt;
         }
       } catch (quadErr) {
-        log.warn('[图生] 四宫格提示词生成失败，使用原始提示词', { id: imageGenId, error: quadErr.message });
+        log.warn('[Image gen] Four-panel prompt generation failed, using the original prompt', { id: imageGenId, error: quadErr.message });
       }
     }
 
-    // ── 九宫格模式：先生成9帧提示词，再拼装组合提示词 ──────────────────
+    // ── Nine-panel mode: generate 9 frame prompts first, then assemble the combined prompt ──────────────────
     if (row.frame_type === 'nine_grid' && row.storyboard_id) {
       try {
         const loadConfig = require('../config').loadConfig;
@@ -682,14 +682,14 @@ async function processImageGeneration(db, log, imageGenId) {
         let ninePrompt = null;
         if (cachedRow?.prompt && cachedRow.prompt.includes(NINE_CACHE_MARKER)) {
           ninePrompt = cachedRow.prompt;
-          log.info('[图生] 使用缓存的九宫格提示词（跳过 AI 生成）', { id: imageGenId, prompt_len: ninePrompt.length });
+          log.info('[Image gen] Using the cached nine-panel prompt (skipping AI generation)', { id: imageGenId, prompt_len: ninePrompt.length });
         } else {
           if (cachedRow?.prompt) {
-            log.info('[图生] 旧版九宫格缓存已作废，重新生成多角度提示词', { id: imageGenId });
+            log.info('[Image gen] Old nine-panel cache invalidated, regenerating a multi-angle prompt', { id: imageGenId });
           }
           ninePrompt = await buildNineGridPrompt(db, log, cfg, row.storyboard_id, row.model);
           if (ninePrompt) {
-            log.info('[图生] 九宫格提示词已生成（新）', { id: imageGenId, prompt_len: ninePrompt.length });
+            log.info('[Image gen] Nine-panel prompt generated (new)', { id: imageGenId, prompt_len: ninePrompt.length });
           }
         }
 
@@ -699,22 +699,22 @@ async function processImageGeneration(db, log, imageGenId) {
           row.prompt = ninePrompt;
         }
       } catch (nineErr) {
-        log.warn('[图生] 九宫格提示词生成失败，使用原始提示词', { id: imageGenId, error: nineErr.message });
+        log.warn('[Image gen] Nine-panel prompt generation failed, using the original prompt', { id: imageGenId, error: nineErr.message });
       }
     }
 
-    // ── Step 1: 获取 AI 配置 ──────────────────────────────────────────
+    // ── Step 1: Get the AI config ──────────────────────────────────────────
     const config = imageClient.getDefaultImageConfig(db, row.model, null, imageServiceType);
     if (!config) {
-      log.error('[图生] ✗ 未找到图片 AI 配置', { id: imageGenId, imageServiceType, elapsed: elapsed() });
+      log.error('[Image gen] ✗ No image AI config found', { id: imageGenId, imageServiceType, elapsed: elapsed() });
       db.prepare('UPDATE image_generations SET status = ?, error_msg = ?, updated_at = ? WHERE id = ?').run(
-        'failed', '未配置图片模型', new Date().toISOString(), imageGenId
+        'failed', 'No image model configured', new Date().toISOString(), imageGenId
       );
-      notifyFreeCanvasImage(db, imageGenId, { error: '未配置图片模型' });
-      if (row.task_id) taskService.updateTaskError(db, row.task_id, '未配置图片模型');
+      notifyFreeCanvasImage(db, imageGenId, { error: 'No image model configured' });
+      if (row.task_id) taskService.updateTaskError(db, row.task_id, 'No image model configured');
       return;
     }
-    log.info('[图生] Step1 AI配置', {
+    log.info('[Image gen] Step1 AI config', {
       id: imageGenId,
       provider: config.provider,
       model: config.model,
@@ -723,7 +723,7 @@ async function processImageGeneration(db, log, imageGenId) {
     });
 
     const refLimits = imageClient.getStoryboardReferenceLimits(config, row.model);
-    log.info('[图生] Step2 参考图上限', {
+    log.info('[Image gen] Step2 reference image limit', {
       id: imageGenId,
       total: refLimits.total,
       max_characters: refLimits.maxCharacters,
@@ -731,12 +731,12 @@ async function processImageGeneration(db, log, imageGenId) {
       elapsed: elapsed(),
     });
 
-    // ── Step 2: 解析参考图 ───────────────────────────────────────────
+    // ── Step 2: Parse reference images ───────────────────────────────────────────
     let reference_image_urls = null;
     let reference_source = null;
-    // 参考图映射说明：告诉图片AI每张参考图对应哪个角色/场景，防止模型模仿宫格布局
+    // Reference image mapping note: tell the image AI which character/scene each reference image corresponds to, so the model does not copy the grid layout
     let reference_context_note = null;
-    /** 分镜 characters 列已显式配置时，不再用 Step2.3「台词是否出现人名」过滤参考图（以勾选为准） */
+    /** When the storyboard characters column is explicitly configured, no longer use Step2.3's "does the dialogue mention the person" filter on reference images (the checkboxes decide) */
     let skipStep23PromptCharFilter = false;
     if (row.reference_images) {
       try {
@@ -748,7 +748,7 @@ async function processImageGeneration(db, log, imageGenId) {
       } catch (_) {}
     }
 
-    // ── 首尾帧专用：尾帧图生可选注入首帧作为“人物站位+构图锁”参考图（默认开启，可由 use_first_frame_layout_lock=0 关闭）──
+    // ── First/last frame only: last-frame image generation can optionally inject the first frame as a "character placement + composition lock" reference image (on by default, disable with use_first_frame_layout_lock=0)──
     if (row.storyboard_id) {
       const isLastFrame = isLastFrameType(row.frame_type);
       const useFirstLayoutLock = rowUseFirstFrameLayoutLock(row);
@@ -762,41 +762,41 @@ async function processImageGeneration(db, log, imageGenId) {
 
           let firstRef = null;
           if (sbFirst) {
-            // 优先用显式绑定的 first_frame 图片
+            // Prefer the explicitly bound first_frame image
             if (sbFirst.first_frame_image_id) {
               const ig = db.prepare('SELECT local_path, image_url FROM image_generations WHERE id = ?').get(Number(sbFirst.first_frame_image_id));
               if (ig) firstRef = ig.local_path || ig.image_url;
             }
-            if (!firstRef) firstRef = sbFirst.local_path || sbFirst.image_url; // 兼容旧主图即首帧
+            if (!firstRef) firstRef = sbFirst.local_path || sbFirst.image_url; // Compatible with old data where the main image is the first frame
           }
 
           if (firstRef) {
-            const layoutLabel = 'Image LAYOUT_LOCK: 首帧构图与人物站位参考（CRITICAL: 必须保持与此图完全一致的左右站位、人物相对位置、相机取景、整体布局，仅演化姿态/表情/结果元素，严禁交换位置或重构画面）';
+            const layoutLabel = 'Image LAYOUT_LOCK: first-frame composition and character placement reference (CRITICAL: keep the exact same left/right placement, relative character positions, camera framing, and overall layout as this image; only evolve pose/expression/result elements, never swap positions or rebuild the composition)';
             if (!reference_image_urls || reference_image_urls.length === 0) {
               reference_image_urls = [firstRef];
               reference_context_note = layoutLabel;
               reference_source = 'auto-first-frame-for-last (layout lock)';
             } else {
-              // 已存在参考时，优先插入到最前面（最高权重）
+              // When references already exist, insert at the very front first (highest weight)
               reference_image_urls = [firstRef, ...reference_image_urls].slice(0, refLimits.total);
               reference_context_note = (reference_context_note ? reference_context_note + '\n' : '') + layoutLabel;
               reference_source = (reference_source || 'mixed') + '+first-frame-layout-lock';
             }
-            log.info('[图生] 尾帧自动注入首帧作为站位锁参考', {
+            log.info('[Image gen] Last frame auto-injected the first frame as a placement-lock reference', {
               id: imageGenId,
               first_ref: String(firstRef).slice(0, 80),
               total_refs: reference_image_urls.length
             });
           } else {
-            log.warn('[图生] 尾帧生成但未找到可用的首帧参考图，无法强制站位锁', { id: imageGenId, storyboard_id: row.storyboard_id });
+            log.warn('[Image gen] Last frame generated but no usable first-frame reference image found; cannot enforce the placement lock', { id: imageGenId, storyboard_id: row.storyboard_id });
           }
         } catch (e) {
-          log.warn('[图生] 尾帧首帧参考注入失败（继续）', { id: imageGenId, error: e.message });
+          log.warn('[Image gen] Last-frame first-frame reference injection failed (continuing)', { id: imageGenId, error: e.message });
         }
       }
     }
 
-    // 尾帧可能已注入首帧站位锁参考，仍需合并当前勾选的角色/场景/道具参考图
+    // The last frame may already have the first-frame placement-lock reference injected; still merge the currently checked character/scene/prop reference images
     if (row.storyboard_id) {
       const sb = db.prepare('SELECT scene_id, characters, angle_s, shot_type FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(row.storyboard_id);
       if (sb) {
@@ -806,8 +806,8 @@ async function processImageGeneration(db, log, imageGenId) {
           const scene = db.prepare('SELECT image_url, local_path, location FROM scenes WHERE id = ? AND deleted_at IS NULL').get(sb.scene_id);
           if (scene) {
             const locationName = scene.location || 'scene';
-            // 优先使用 scenes 表当前主图（image_url / local_path），只有当前字段为空才降级使用历史 quad_panel_0 面板
-            // 这样“重新生成场景图”后，分镜图生成能立即取到最新图片
+            // Prefer the scenes table's current main image (image_url / local_path); only fall back to the historical quad_panel_0 panel when the current field is empty
+            // This way, after "regenerating the scene image", storyboard image generation immediately picks up the latest image
             let sceneRef = scene.local_path || scene.image_url;
             let isPanel = false;
             if (!sceneRef) {
@@ -827,7 +827,7 @@ async function processImageGeneration(db, log, imageGenId) {
             }
           }
         }
-        /** 分镜 characters 列：null=未配置走兼容逻辑；数组=显式勾选（含空数组=不要任何角色参考） */
+        /** Storyboard characters column: null = unconfigured, use compatibility logic; array = explicitly checked (including an empty array = no character references) */
         let explicitDramaCharIds = null;
         let charListParsed = null;
         if (sb.characters != null && String(sb.characters).trim() !== '') {
@@ -850,7 +850,7 @@ async function processImageGeneration(db, log, imageGenId) {
             const cid = typeof item === 'object' && item != null ? item.id : item;
             const c = db.prepare('SELECT image_url, local_path, name FROM characters WHERE id = ? AND deleted_at IS NULL').get(Number(cid));
             if (!c) continue;
-            // 优先使用 characters 表当前主图（image_url / local_path），只有当前字段为空才降级使用历史 quad_panel_1 面板
+            // Prefer the characters table's current main image (image_url / local_path); only fall back to the historical quad_panel_1 panel when the current field is empty
             let charRef = c.local_path || c.image_url;
             let isPanel = false;
             if (!charRef) {
@@ -870,7 +870,7 @@ async function processImageGeneration(db, log, imageGenId) {
             }
           }
         }
-        // ── 分镜关联道具（storyboard_props）→ 参考图（前端「物品」与 DB 一致，此前未参与 Step2）──
+        // ── Storyboard-linked props (storyboard_props) → reference images (frontend "items" match the DB; they did not take part in Step2 before)──
         try {
           const propLinks = db.prepare('SELECT prop_id FROM storyboard_props WHERE storyboard_id = ?').all(row.storyboard_id);
           for (const link of propLinks) {
@@ -892,8 +892,8 @@ async function processImageGeneration(db, log, imageGenId) {
             }
           }
         } catch (_) {}
-        // ── 补充：从 storyboard_characters 关联表查 character_libraries 的四视图 URL ──
-        // 若分镜已显式配置 characters JSON，则只保留「当前勾选角色同名」的库条目，避免 UI 已去掉的人仍被当作参考图
+        // ── Supplement: look up the four-view URLs of character_libraries from the storyboard_characters link table ──
+        // If the storyboard has explicitly configured characters JSON, only keep library entries with the same name as a currently checked character, so people removed in the UI are not still used as reference images
         const allowedLibNamesLower = new Set();
         if (explicitDramaCharIds !== null && explicitDramaCharIds.length > 0) {
           for (const cid of explicitDramaCharIds) {
@@ -916,8 +916,8 @@ async function processImageGeneration(db, log, imageGenId) {
               if (!ln || !allowedLibNamesLower.has(ln)) continue;
             }
             if (coveredNames.has(lib.name)) continue;
-            // 优先使用角色库当前主图（four_view_image_url → image_url → local_path），只有当前字段为空才降级使用历史 quad_panel_1 面板
-            // 这样“重新生成角色四视图/主图”后，分镜图生成能立即取到最新图片
+            // Prefer the character library's current main image (four_view_image_url → image_url → local_path); only fall back to the historical quad_panel_1 panel when the current field is empty
+            // This way, after "regenerating the character four-view/main image", storyboard image generation immediately picks up the latest image
             let libRef = lib.four_view_image_url || lib.local_path || lib.image_url;
             let isPanel = false;
             let isFourView = !!lib.four_view_image_url;
@@ -941,11 +941,11 @@ async function processImageGeneration(db, log, imageGenId) {
           }
         } catch (_) {}
 
-        // ── Step 2.1: 文本补扫 — 检测 prompt/action/dialogue 中提及但未关联的角色 ────────────────
-        // 若用户已在分镜上显式勾选角色名单（含空数组），则不再根据台词把已去掉的角色塞回参考图。
+        // ── Step 2.1: Text sweep — detect characters mentioned in prompt/action/dialogue but not linked ────────────────
+        // If the user has explicitly checked a character list on the storyboard (including an empty array), do not add removed characters back to the reference images based on dialogue.
         if (row.drama_id && refs.length < refLimits.total) {
           if (explicitDramaCharIds !== null && explicitDramaCharIds.length === 0) {
-            // 显式清空：跳过文本补扫
+            // Explicitly emptied: skip the text sweep
           } else try {
             let sbScanText = '';
             try {
@@ -956,7 +956,7 @@ async function processImageGeneration(db, log, imageGenId) {
             } catch (_) {}
             const scanText = [row.prompt || '', row.description || '', sbScanText].join(' ').toLowerCase();
 
-            // 从已有标签中提取已覆盖的角色名（避免重复）
+            // Extract already-covered character names from the existing labels (to avoid duplicates)
             const coveredCharNames = new Set(
               refLabels.map((l) => { const m = l.match(/for\s+"([^"]+)"/i); return m ? m[1].toLowerCase() : null; }).filter(Boolean)
             );
@@ -974,7 +974,7 @@ async function processImageGeneration(db, log, imageGenId) {
               const dCharRow = db.prepare(
                 'SELECT image_url, local_path FROM characters WHERE id = ? AND deleted_at IS NULL'
               ).get(Number(dChar.id));
-              // 优先使用 characters 表当前主图（image_url / local_path），只有当前字段为空才降级使用历史 quad_panel_1 面板
+              // Prefer the characters table's current main image (image_url / local_path); only fall back to the historical quad_panel_1 panel when the current field is empty
               let charRef = dCharRow?.local_path || dCharRow?.image_url;
               let isPanel = false;
               if (!charRef) {
@@ -992,8 +992,8 @@ async function processImageGeneration(db, log, imageGenId) {
                 refs.push(charRef);
                 refLabels.push(`Image ${refs.length}: character appearance reference for "${dChar.name}"${isPanel ? ' (front full-body view from history panel)' : ' (character image)'}`);
                 coveredCharNames.add(dChar.name.toLowerCase());
-                log.info('[图生] Step2.1 文本补扫到未关联角色，已添加参考图', { id: imageGenId, name: dChar.name });
-                // 同步回写到 storyboards.characters，避免下次重复扫描
+                log.info('[Image gen] Step2.1 text sweep found an unlinked character, reference image added', { id: imageGenId, name: dChar.name });
+                // Write back to storyboards.characters synchronously to avoid rescanning next time
                 try {
                   const sbCharRow = db.prepare('SELECT characters FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(Number(row.storyboard_id));
                   let charList = [];
@@ -1002,13 +1002,13 @@ async function processImageGeneration(db, log, imageGenId) {
                     charList.push({ id: dChar.id, name: dChar.name });
                     db.prepare('UPDATE storyboards SET characters = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
                       .run(JSON.stringify(charList), new Date().toISOString(), Number(row.storyboard_id));
-                    log.info('[图生] Step2.1 已将角色写入 storyboards.characters', { id: imageGenId, name: dChar.name });
+                    log.info('[Image gen] Step2.1 wrote the character to storyboards.characters', { id: imageGenId, name: dChar.name });
                   }
                 } catch (_) {}
               }
             }
           } catch (scanErr) {
-            log.warn('[图生] Step2.1 文本补扫异常，跳过', { id: imageGenId, error: scanErr.message });
+            log.warn('[Image gen] Step2.1 text sweep error, skipping', { id: imageGenId, error: scanErr.message });
           }
         }
 
@@ -1018,7 +1018,7 @@ async function processImageGeneration(db, log, imageGenId) {
         if (refs.length > 0) {
           if (!reference_image_urls || reference_image_urls.length === 0) {
             reference_image_urls = refs;
-            reference_source = 'storyboard 自动解析';
+            reference_source = 'storyboard auto-parse';
             if (refLabels.length > 0) {
               reference_context_note = refLabels.slice(0, refs.length).join('\n');
             }
@@ -1038,7 +1038,7 @@ async function processImageGeneration(db, log, imageGenId) {
               .map((lbl, idx) => lbl.replace(/^Image\s+\d+/i, `Image ${idx + 1}`))
               .join('\n');
             reference_source = (reference_source || 'mixed') + '+storyboard-refs';
-            log.info('[图生] 已与既有参考图（如首帧站位锁）合并分镜角色/场景参考', {
+            log.info('[Image gen] Merged storyboard character/scene references with existing reference images (e.g. first-frame placement lock)', {
               id: imageGenId,
               total_refs: reference_image_urls.length,
             });
@@ -1046,17 +1046,17 @@ async function processImageGeneration(db, log, imageGenId) {
         }
       }
     }
-    log.info('[图生] Step2 参考图', {
+    log.info('[Image gen] Step2 reference images', {
       id: imageGenId,
-      source: reference_source || '无',
+      source: reference_source || 'None',
       count: reference_image_urls ? reference_image_urls.length : 0,
       paths: (reference_image_urls || []).map(s => String(s).slice(0, 80)),
       elapsed: elapsed(),
     });
 
-    // ── Step 2.3: 参考图智能过滤（仅单帧分镜 + 多张参考图时生效）────────────────────────────
-    // 策略：从 reference_context_note 中提取角色名，判断是否在当前镜头的提示词里被提及。
-    // 场景参考图始终保留；未被提及的角色参考图跳过，减少无关图片对模型的干扰。
+    // ── Step 2.3: Smart reference image filtering (only applies to single-frame storyboards with multiple reference images)────────────────────────────
+    // Strategy: extract character names from reference_context_note and check whether they are mentioned in the current shot's prompt.
+    // Scene reference images are always kept; unmentioned character reference images are skipped to reduce interference from irrelevant images.
     if (
       row.storyboard_id &&
       row.frame_type !== 'quad_grid' &&
@@ -1066,7 +1066,7 @@ async function processImageGeneration(db, log, imageGenId) {
       reference_context_note
     ) {
       try {
-        // 同时检查分镜的 action / dialogue / result 字段，避免角色通过台词/动作出场却被误过滤
+        // Also check the storyboard's action / dialogue / result fields, so characters who appear via dialogue/action are not wrongly filtered out
         let sbTextForFilter = '';
         try {
           const sbForFilter = db.prepare(
@@ -1087,12 +1087,12 @@ async function processImageGeneration(db, log, imageGenId) {
           const label = labels[fi] || '';
           const isCharRef = /character appearance reference/i.test(label);
           if (!isCharRef) {
-            // 场景/其它参考图 → 始终保留
+            // Scene/other reference images → always keep
             filteredRefs.push(reference_image_urls[fi]);
             filteredLabels.push(label);
             continue;
           }
-          // 提取角色名（格式：character appearance reference for "姓名"）
+          // Extract the character name (format: character appearance reference for "name")
           const nameMatch = label.match(/for\s+"([^"]+)"/i);
           const charName = nameMatch ? nameMatch[1].trim() : '';
           const nameInPrompt = charName && promptText.includes(charName.toLowerCase());
@@ -1100,19 +1100,19 @@ async function processImageGeneration(db, log, imageGenId) {
             filteredRefs.push(reference_image_urls[fi]);
             filteredLabels.push(label);
           } else {
-            log.info('[图生] Step2.3 过滤不相关角色参考图', { id: imageGenId, name: charName });
+            log.info('[Image gen] Step2.3 filtered out an unrelated character reference image', { id: imageGenId, name: charName });
           }
         }
 
-        // 若过滤后至少有 1 张，则更新；否则保留全部（避免误杀）
+        // If at least 1 remains after filtering, update; otherwise keep all (to avoid false positives)
         const refCountBeforeStep23 = reference_image_urls.length;
         if (filteredRefs.length > 0 && filteredRefs.length < refCountBeforeStep23) {
           reference_image_urls = filteredRefs;
-          // 重新编号 Image N: 标签
+          // Renumber the Image N: labels
           reference_context_note = filteredLabels
             .map((lbl, idx) => lbl.replace(/^Image\s+\d+/i, `Image ${idx + 1}`))
             .join('\n');
-          log.info('[图生] Step2.3 参考图过滤完成', {
+          log.info('[Image gen] Step2.3 reference image filtering done', {
             id: imageGenId,
             before: refCountBeforeStep23,
             after: filteredRefs.length,
@@ -1120,22 +1120,22 @@ async function processImageGeneration(db, log, imageGenId) {
           });
         }
       } catch (filterErr) {
-        log.warn('[图生] Step2.3 参考图过滤异常，使用全部参考图', { id: imageGenId, error: filterErr.message });
+        log.warn('[Image gen] Step2.3 reference image filtering error, using all reference images', { id: imageGenId, error: filterErr.message });
       }
     }
 
-    // ── Step 2.5: 单张分镜图 + 有参考图时，记录参考图映射（由 callGeminiImageApi 处理 parts 结构）───
-    // Gemini 正确做法：文字说明→参考图→生成指令（交替结构），在 imageClient 中组装
-    // 这里只记录日志，不再污染主 prompt 文本
+    // ── Step 2.5: For a single storyboard image with reference images, record the reference image mapping (callGeminiImageApi handles the parts structure)───
+    // The correct Gemini approach: text description → reference image → generation instruction (alternating structure), assembled in imageClient
+    // Only log here; do not pollute the main prompt text
     if (row.storyboard_id && row.frame_type !== 'quad_grid' && row.frame_type !== 'nine_grid' && reference_image_urls && reference_image_urls.length > 0) {
-      log.info('[图生] Step2.5 参考图就绪，上传前将按体积/分辨率优化', {
+      log.info('[Image gen] Step2.5 reference images ready, will be optimized by size/resolution before upload', {
         id: imageGenId,
         ref_count: reference_image_urls.length,
-        context_note: reference_context_note || '(无标签)',
+        context_note: reference_context_note || '(no labels)',
       });
     }
 
-    // ── Step 3: 计算尺寸 ────────────────────────────────────────────
+    // ── Step 3: Compute size ────────────────────────────────────────────
     const loadConfig = require('../config').loadConfig;
     const { mergeCfgStyleWithDrama } = require('../utils/dramaStyleMerge');
     let cfg = loadConfig();
@@ -1164,16 +1164,16 @@ async function processImageGeneration(db, log, imageGenId) {
       const cfgRatio = cfg?.style?.default_image_ratio;
       if (cfgRatio) imageSize = aspectRatioToSize(cfgRatio);
     }
-    log.info('[图生] Step3 尺寸', { id: imageGenId, size: imageSize, elapsed: elapsed() });
+    log.info('[Image gen] Step3 size', { id: imageGenId, size: imageSize, elapsed: elapsed() });
 
-    // ── Step 3.5: 分镜 prompt 文本AI二次优化（单帧分镜；优先用 image_polish 模型，无则 fallback 默认文本模型）──
+    // ── Step 3.5: Second text-AI optimization of the storyboard prompt (single-frame storyboard; prefer the image_polish model, otherwise fall back to the default text model)──
     let finalPrompt = row.prompt;
     const isSingleStoryboard = row.storyboard_id && row.frame_type !== 'quad_grid' && row.frame_type !== 'nine_grid';
     if (isSingleStoryboard && row.prompt) {
       try {
-        // 若分镜已有 polished_prompt（手动编辑或上次优化结果），直接使用，不再重复调 AI
-        // 但**首帧/尾帧/关键帧专用提示词优先**：这些是用户通过“生成首/尾帧提示词”+“生成图片”流程明确批准的干净 prompt，
-        // 不能被通用的 storyboards.polished_prompt（可能来自旧的整体润色，含错误服装描述）覆盖。
+        // If the storyboard already has a polished_prompt (manually edited or from the last optimization), use it directly without calling the AI again
+        // But **first/last/key-frame-specific prompts take priority**: these are clean prompts the user explicitly approved via the "Generate first/last frame prompt" + "Generate image" flow,
+        // and must not be overwritten by the generic storyboards.polished_prompt (which may come from an older overall polish and contain wrong clothing descriptions).
         let alreadyPolished = false;
         const isFrameSpecial = row.frame_type && ['first', 'last', 'key', 'storyboard_first', 'storyboard_last'].includes(String(row.frame_type));
         if (row.storyboard_id && !isFrameSpecial) {
@@ -1183,24 +1183,24 @@ async function processImageGeneration(db, log, imageGenId) {
           if (sbPolished?.polished_prompt?.trim().length > 10) {
             finalPrompt = sbPolished.polished_prompt.trim();
             alreadyPolished = true;
-            log.info('[图生] Step3.5 已有 polished_prompt，跳过重复优化', { id: imageGenId, len: finalPrompt.length, elapsed: elapsed() });
+            log.info('[Image gen] Step3.5 polished_prompt already exists, skipping repeated optimization', { id: imageGenId, len: finalPrompt.length, elapsed: elapsed() });
           }
         } else if (isFrameSpecial) {
-          log.info('[图生] Step3.5 首/尾/关键帧专用提示词优先，忽略 storyboards.polished_prompt', { id: imageGenId, frame_type: row.frame_type, elapsed: elapsed() });
+          log.info('[Image gen] Step3.5 first/last/key-frame-specific prompt takes priority, ignoring storyboards.polished_prompt', { id: imageGenId, frame_type: row.frame_type, elapsed: elapsed() });
         }
         const skipAIPolishForFrame = isFrameSpecial;
 
-        // 只要系统中有任意可用的文本模型配置，均执行优化（image_polish 专用映射为可选增强）
+        // Optimize whenever any usable text model config exists in the system (the image_polish-specific mapping is an optional enhancement)
         const anyTextConfig = !alreadyPolished && !skipAIPolishForFrame && db.prepare(
           "SELECT id FROM ai_service_configs WHERE service_type = 'text' AND deleted_at IS NULL LIMIT 1"
         ).get();
         if (anyTextConfig) {
-          log.info('[图生] Step3.5 文本AI优化 prompt 开始', { id: imageGenId, elapsed: elapsed() });
+          log.info('[Image gen] Step3.5 text-AI prompt optimization started', { id: imageGenId, elapsed: elapsed() });
           const rawSt = (cfg?.style?.default_style_en || cfg?.style?.default_style || '').toString().trim();
           const styleZh = (cfg?.style?.default_style_zh || '').toString().trim();
           const style = rawSt || styleZh || 'cinematic movie still, anamorphic lens, film grain, dramatic lighting, shallow depth of field, professional cinematography';
           const styleBlockLines = [];
-          if (styleZh) styleBlockLines.push(`【画风·最高优先级】${styleZh}`);
+          if (styleZh) styleBlockLines.push(`[Art style — top priority] ${styleZh}`);
           if (rawSt && rawSt !== styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${rawSt}.`);
           else if (rawSt && !styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${rawSt}.`);
           else if (!styleZh && !rawSt) styleBlockLines.push(`MANDATORY ART STYLE: ${style}.`);
@@ -1208,7 +1208,7 @@ async function processImageGeneration(db, log, imageGenId) {
             .map((l) => l.replace(/^Image \d+: [^"]*"([^"]+)".*/, '$1'))
             .filter(Boolean).join(', ');
 
-          // 获取分镜详细字段（action / dialogue / result / atmosphere / shot_type）
+          // Get the storyboard's detail fields (action / dialogue / result / atmosphere / shot_type)
           let sbDetail = null;
           try {
             sbDetail = db.prepare(
@@ -1216,10 +1216,10 @@ async function processImageGeneration(db, log, imageGenId) {
             ).get(Number(row.storyboard_id));
           } catch (_) {}
 
-          // 查询前后镜头，用于连续性控制
+          // Query the neighbouring shots for continuity control
           let prevDesc = '(first shot)';
           let nextDesc = '(last shot)';
-          let prevContinuityState = null; // 上一镜头的连戏状态快照
+          let prevContinuityState = null; // Previous shot's continuity state snapshot
           if (sbDetail?.episode_id != null && sbDetail?.storyboard_number != null) {
             try {
               const prevShot = db.prepare(
@@ -1268,13 +1268,13 @@ async function processImageGeneration(db, log, imageGenId) {
             db.prepare('UPDATE image_generations SET prompt = ?, updated_at = ? WHERE id = ?').run(
               finalPrompt, nowIso, imageGenId
             );
-            // 回写到 storyboards.polished_prompt（原始 image_prompt 保持不变，供对比查看）
+            // Write back to storyboards.polished_prompt (the original image_prompt stays unchanged, for comparison)
             try {
               db.prepare('UPDATE storyboards SET polished_prompt = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(
                 finalPrompt, nowIso, Number(row.storyboard_id)
               );
             } catch (_) {}
-            log.info('[图生] Step3.5 prompt 优化完成', {
+            log.info('[Image gen] Step3.5 prompt optimization done', {
               id: imageGenId,
               original_len: row.prompt.length,
               polished_len: finalPrompt.length,
@@ -1285,7 +1285,7 @@ async function processImageGeneration(db, log, imageGenId) {
               elapsed: elapsed(),
             });
 
-            // 异步提取本镜头连戏状态快照，存入 continuity_snapshot（不阻塞图生主流程）
+            // Asynchronously extract this shot's continuity state snapshot and store it in continuity_snapshot (without blocking the main image-gen flow)
             if (row.storyboard_id) {
               const sbIdForCont = Number(row.storyboard_id);
               const snapshotPrompt = promptI18n.getContinuitySnapshotPrompt();
@@ -1296,28 +1296,28 @@ async function processImageGeneration(db, log, imageGenId) {
                 temperature: 0.1,
               }).then((snapshotJson) => {
                 if (!snapshotJson?.trim()) return;
-                // 清理可能的 markdown 代码块包裹
+                // Strip any possible markdown code-block wrapping
                 const cleaned = snapshotJson.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
                 try {
-                  JSON.parse(cleaned); // 验证合法 JSON
+                  JSON.parse(cleaned); // Validate as legal JSON
                   db.prepare('UPDATE storyboards SET continuity_snapshot = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(
                     cleaned, new Date().toISOString(), sbIdForCont
                   );
-                  log.info('[图生] Step3.5 连戏快照已保存', { id: imageGenId, storyboard_id: sbIdForCont });
+                  log.info('[Image gen] Step3.5 continuity snapshot saved', { id: imageGenId, storyboard_id: sbIdForCont });
                 } catch (_) {
-                  log.warn('[图生] Step3.5 连戏快照 JSON 解析失败，跳过', { id: imageGenId, preview: cleaned.slice(0, 100) });
+                  log.warn('[Image gen] Step3.5 continuity snapshot JSON parse failed, skipping', { id: imageGenId, preview: cleaned.slice(0, 100) });
                 }
               }).catch(() => {});
             }
           }
         }
       } catch (polishErr) {
-        log.warn('[图生] Step3.5 prompt 优化失败，使用原始 prompt', { id: imageGenId, error: polishErr.message });
+        log.warn('[Image gen] Step3.5 prompt optimization failed, using the original prompt', { id: imageGenId, error: polishErr.message });
       }
     }
 
-    // ── Step 3.8: 单帧分镜注入防分割指令 ──────────────────────────────
-    // 当有多张参考图时，部分模型（如 Doubao）会生成左右分栏/对比布局，加入负面约束抑制该行为
+    // ── Step 3.8: Inject anti-split instructions for single-frame storyboards ──────────────────────────────
+    // With multiple reference images, some models (e.g. Doubao) generate left-right split/comparison layouts; add a negative constraint to suppress that
     if (isSingleStoryboard && reference_image_urls && reference_image_urls.length > 1) {
       const antiSplitSuffix = ', single continuous scene, no split panels, no side-by-side layout, no collage';
       if (!finalPrompt.includes('no split')) {
@@ -1325,21 +1325,21 @@ async function processImageGeneration(db, log, imageGenId) {
       }
     }
 
-    // ── Step 3.9: 尾帧站位锁强制文本指令（与视觉参考图双保险）────────────────
-    // 无论是否成功注入参考图，都给尾帧 prompt 追加强约束，防止模型脑补新布局
+    // ── Step 3.9: Last-frame placement-lock text instruction (belt and braces with the visual reference image)────────────────
+    // Whether or not the reference image was injected successfully, add a strong constraint to the last-frame prompt to stop the model from inventing a new layout
     const isLastFrameForLock = isLastFrameType(row.frame_type) && rowUseFirstFrameLayoutLock(row);
     if (isLastFrameForLock && row.storyboard_id) {
-      const layoutLockSuffix = '。【人物站位最高铁律】必须与本分镜的首帧图片保持100%一致的构图、人物左右站位（左/中/右位置、相对距离、朝向）、相机取景和空间布局，仅允许按result描述改变角色姿态、表情、细微动作和环境结果元素，严禁任何人物位置互换或画面重新构图。违反此规则视为生成失败。';
-      if (!finalPrompt.includes('人物站位最高铁律') && !finalPrompt.includes('CHARACTER POSITION LOCK')) {
+      const layoutLockSuffix = '. [CHARACTER POSITION TOP RULE] Keep the composition, character left/right placement (left/center/right positions, relative distances, facing), camera framing, and spatial layout 100% consistent with this storyboard\'s first-frame image; only change character pose, expression, subtle actions, and environmental result elements as described in result; never swap any character positions or rebuild the composition. Violating this rule counts as a generation failure.';
+      if (!finalPrompt.includes('CHARACTER POSITION TOP RULE') && !finalPrompt.includes('CHARACTER POSITION LOCK')) {
         finalPrompt = finalPrompt.trimEnd() + layoutLockSuffix;
       }
     }
 
-    // ── Step 4: 调用图生 API ─────────────────────────────────────────
-    log.info('[图生] Step4 调用图生 API →', { id: imageGenId, elapsed: elapsed() });
+    // ── Step 4: Call the image-gen API ─────────────────────────────────────────
+    log.info('[Image gen] Step4 calling the image-gen API →', { id: imageGenId, elapsed: elapsed() });
     const tApi = Date.now();
-    // 单张分镜图时，把参考图标签（reference_context_note）传给 Gemini，
-    // 在 callGeminiImageApi 里解析为 per-image 标签，交替插入 parts 结构
+    // For a single storyboard image, pass the reference image labels (reference_context_note) to Gemini,
+    // where callGeminiImageApi parses them into per-image labels and interleaves them into the parts structure
     const apiSystemPrompt = (isSingleStoryboard && reference_context_note) ? reference_context_note : undefined;
 
     const isFrameIdentityLock =
@@ -1363,11 +1363,11 @@ async function processImageGeneration(db, log, imageGenId) {
           finalPrompt = sanitized;
         }
       } catch (sanitizeErr) {
-        log.warn('[图生] 首尾帧 prompt 清洗跳过', { id: imageGenId, error: sanitizeErr.message });
+        log.warn('[Image gen] First/last frame prompt sanitization skipped', { id: imageGenId, error: sanitizeErr.message });
       }
     }
     if (isFrameIdentityLock) {
-      log.info('[图生] 首尾帧/关键帧：启用身份锁定负面提示词', {
+      log.info('[Image gen] First/last/key frame: enabling identity-lock negative prompt', {
         id: imageGenId,
         frame_type: row.frame_type,
         elapsed: elapsed(),
@@ -1390,7 +1390,7 @@ async function processImageGeneration(db, log, imageGenId) {
       negative_prompt: row.negative_prompt || undefined,
       frame_identity_lock: isFrameIdentityLock,
     });
-    log.info('[图生] Step4 图生 API 返回', { id: imageGenId, api_ms: Date.now() - tApi, has_error: !!result.error, elapsed: elapsed() });
+    log.info('[Image gen] Step4 image-gen API returned', { id: imageGenId, api_ms: Date.now() - tApi, has_error: !!result.error, elapsed: elapsed() });
 
     const now2 = new Date().toISOString();
     if (result.error) {
@@ -1399,7 +1399,7 @@ async function processImageGeneration(db, log, imageGenId) {
       );
       if (row.task_id) taskService.updateTaskError(db, row.task_id, result.error);
       notifyFreeCanvasImage(db, imageGenId, { error: result.error });
-      log.error('[图生] ✗ API返回错误', { id: imageGenId, error: result.error, total_elapsed: elapsed() });
+      log.error('[Image gen] ✗ API returned an error', { id: imageGenId, error: result.error, total_elapsed: elapsed() });
       if (row.scene_id != null) {
         try { db.prepare('UPDATE scenes SET error_msg = ?, updated_at = ? WHERE id = ?').run(result.error, now2, row.scene_id); } catch (_) {}
       }
@@ -1409,8 +1409,8 @@ async function processImageGeneration(db, log, imageGenId) {
       return;
     }
 
-    // ── Step 5: 保存图片到本地 ───────────────────────────────────────
-    log.info('[图生] Step5 保存到本地 →', { id: imageGenId, elapsed: elapsed() });
+    // ── Step 5: Save the image locally ───────────────────────────────────────
+    log.info('[Image gen] Step5 saving locally →', { id: imageGenId, elapsed: elapsed() });
     const tSave = Date.now();
     let localPath = null;
     try {
@@ -1432,9 +1432,9 @@ async function processImageGeneration(db, log, imageGenId) {
         const absImg = path.join(storagePath, localPath);
         await normalizeLocalImageToTargetSize(absImg, imageSize, log, { id: imageGenId });
       }
-      log.info('[图生] Step5 保存完成', { id: imageGenId, local_path: localPath, save_ms: Date.now() - tSave, elapsed: elapsed() });
+      log.info('[Image gen] Step5 save done', { id: imageGenId, local_path: localPath, save_ms: Date.now() - tSave, elapsed: elapsed() });
 
-      // Step5.1：单帧/场景图等若 API 返回像素与 Step3 目标不一致，则 letterbox 到目标画布（Gemini 常见）
+      // Step5.1: if the API returns pixels that differ from the Step3 target for single-frame/scene images etc., letterbox to the target canvas (common with Gemini)
       if (
         localPath &&
         imageSize &&
@@ -1445,16 +1445,16 @@ async function processImageGeneration(db, log, imageGenId) {
         await normalizeSavedImageToTargetPixels(absNorm, imageSize, log, { id: imageGenId, size: imageSize });
       }
     } catch (saveErr) {
-      log.warn('[图生] Step5 保存失败（不影响结果）', { id: imageGenId, err: saveErr.message, elapsed: elapsed() });
+      log.warn('[Image gen] Step5 save failed (does not affect the result)', { id: imageGenId, err: saveErr.message, elapsed: elapsed() });
     }
 
-    // 入库的 image_url：优先指向本地静态路径，避免前端仍用 Gemini 返回的 data URL
+    // The stored image_url: prefer the local static path, so the frontend does not keep using the data URL returned by Gemini
     let persistedImageUrl = result.image_url;
     if (localPath) {
       persistedImageUrl = '/static/' + String(localPath).replace(/^\//, '');
     }
 
-    // ── Step 6: 写库 & 任务完成 ──────────────────────────────────────
+    // ── Step 6: Write to the DB & complete the task ──────────────────────────────────────
     db.prepare(
       'UPDATE image_generations SET status = ?, image_url = ?, local_path = ?, completed_at = ?, updated_at = ? WHERE id = ?'
     ).run('completed', persistedImageUrl, localPath, now2, now2, imageGenId);
@@ -1468,7 +1468,7 @@ async function processImageGeneration(db, log, imageGenId) {
     }
     
     if (row.scene_id != null && row.storyboard_id == null) {
-      // 旧图追加到 extra_images，与上传逻辑保持一致
+      // Append the old image to extra_images, consistent with the upload logic
       const oldScene = db.prepare('SELECT local_path, image_url, extra_images FROM scenes WHERE id = ?').get(row.scene_id);
       const oldPath = oldScene?.local_path || oldScene?.image_url || '';
       let sceneExtras = [];
@@ -1490,11 +1490,11 @@ async function processImageGeneration(db, log, imageGenId) {
         }
       }
     }
-    log.info('[图生] ✓ 完成', { id: imageGenId, local_path: localPath, total_elapsed: elapsed() });
+    log.info('[Image gen] ✓ Done', { id: imageGenId, local_path: localPath, total_elapsed: elapsed() });
 
-    // ── 首尾帧绑定决策 ─────────────────────────────────────────────
-    // 优先信任 image_generations 行自身保存的 frame_type（前端点击“尾帧生成”会正确传 'storyboard_last'）。
-    // 仅当该记录的 frame_type 为空或非首/尾帧特型时，才回退到“最近一次 frame_prompts”作为推断（兼容旧数据/历史创建路径）。
+    // ── First/last frame binding decision ─────────────────────────────────────────────
+    // Prefer trusting the frame_type saved on the image_generations row itself (when the frontend clicks "Generate last frame" it correctly passes 'storyboard_last').
+    // Only when the record's frame_type is empty or not a first/last-frame type, fall back to the "most recent frame_prompts" for inference (compatible with old data / historical creation paths).
     let effectiveFrameTypeForBind = row.frame_type;
     const rowFt = String(row.frame_type || '').toLowerCase();
     const rowIsSpecificFirstLast = ['first', 'last', 'storyboard_first', 'storyboard_last'].includes(rowFt);
@@ -1505,7 +1505,7 @@ async function processImageGeneration(db, log, imageGenId) {
         ).get(Number(row.storyboard_id));
         if (fp && fp.frame_type && ['first', 'last', 'storyboard_first', 'storyboard_last'].includes(String(fp.frame_type))) {
           effectiveFrameTypeForBind = fp.frame_type;
-          log.info('[图生] 绑定决策：image 自身无明确首/尾帧类型，回退使用最近的 frame_prompts', {
+          log.info('[Image gen] Binding decision: image has no explicit first/last frame type, falling back to the most recent frame_prompts', {
             id: imageGenId,
             inferred: effectiveFrameTypeForBind
           });
@@ -1525,29 +1525,29 @@ async function processImageGeneration(db, log, imageGenId) {
           localPath
         );
       } catch (bindErr) {
-        log.warn('[图生] 分镜首尾帧绑定失败', { id: imageGenId, error: bindErr.message });
+        log.warn('[Image gen] Storyboard first/last frame binding failed', { id: imageGenId, error: bindErr.message });
       }
     }
 
-    // ── Step 7（四宫格）：自动拆分为 4 张子图，创建独立记录 ────────────
+    // ── Step 7 (four-panel): auto-split into 4 sub-images, creating separate records ────────────
     if (row.frame_type === 'quad_grid' && localPath) {
       const storagePath2 = path.isAbsolute(cfg.storage?.local_path)
         ? cfg.storage.local_path
         : path.join(process.cwd(), cfg.storage?.local_path || './data/storage');
       const absLocalPath = path.join(storagePath2, localPath);
       splitQuadGridToImages(db, log, row, absLocalPath, storagePath2, persistedImageUrl).catch((e) => {
-        log.warn('[图生] Step7 四宫格拆分异常', { id: imageGenId, error: e.message });
+        log.warn('[Image gen] Step7 four-panel split error', { id: imageGenId, error: e.message });
       });
     }
 
-    // ── Step 7（九宫格）：自动拆分为 9 张子图，创建独立记录 ────────────
+    // ── Step 7 (nine-panel): auto-split into 9 sub-images, creating separate records ────────────
     if (row.frame_type === 'nine_grid' && localPath) {
       const storagePath2 = path.isAbsolute(cfg.storage?.local_path)
         ? cfg.storage.local_path
         : path.join(process.cwd(), cfg.storage?.local_path || './data/storage');
       const absLocalPath = path.join(storagePath2, localPath);
       splitNineGridToImages(db, log, row, absLocalPath, storagePath2, persistedImageUrl).catch((e) => {
-        log.warn('[图生] Step7 九宫格拆分异常', { id: imageGenId, error: e.message });
+        log.warn('[Image gen] Step7 nine-panel split error', { id: imageGenId, error: e.message });
       });
     }
 
@@ -1558,7 +1558,7 @@ async function processImageGeneration(db, log, imageGenId) {
     );
     if (row.task_id) taskService.updateTaskError(db, row.task_id, err.message);
     notifyFreeCanvasImage(db, imageGenId, { error: err.message });
-    log.error('[图生] ✗ 异常', { id: imageGenId, error: err.message, stack: (err.stack || '').slice(0, 400), total_elapsed: elapsed() });
+    log.error('[Image gen] ✗ Exception', { id: imageGenId, error: err.message, stack: (err.stack || '').slice(0, 400), total_elapsed: elapsed() });
     if (row.scene_id != null) {
       try { db.prepare('UPDATE scenes SET error_msg = ?, updated_at = ? WHERE id = ?').run(err.message, now2, row.scene_id); } catch (_) {}
     }
@@ -1571,7 +1571,7 @@ async function processImageGeneration(db, log, imageGenId) {
 function deleteById(db, log, id) {
   const numId = Number(id);
   const now = new Date().toISOString();
-  // 若该图当前绑定为某分镜的首/尾帧，解除绑定（避免悬空引用）
+  // If this image is currently bound as a storyboard's first/last frame, unbind it (to avoid dangling references)
   try {
     const row = db.prepare('SELECT storyboard_id FROM image_generations WHERE id = ? AND deleted_at IS NULL').get(numId);
     if (row && row.storyboard_id != null) {
@@ -1580,7 +1580,7 @@ function deleteById(db, log, id) {
       db.prepare(`UPDATE storyboards SET last_frame_image_id = NULL, last_frame_image_url = NULL, last_frame_local_path = NULL, updated_at = ? WHERE id = ? AND last_frame_image_id = ?`).run(now, sid, numId);
     }
   } catch (e) {
-    try { log?.warn?.('[image delete] 清除分镜绑定失败', { id: numId, err: e.message }); } catch (_) {}
+    try { log?.warn?.('[image delete] Failed to clear storyboard binding', { id: numId, err: e.message }); } catch (_) {}
   }
   const result = db.prepare('UPDATE image_generations SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, numId);
   return result.changes > 0;
@@ -1632,12 +1632,12 @@ function upload(db, log, req) {
 }
 
 /**
- * 纯文本字符匹配：扫描分镜文本字段，补全 storyboards.characters 中漏掉的角色。
- * 无 AI 调用，速度极快，可在分镜生成后批量调用。
+ * Pure text character matching: scan the storyboard text fields and fill in characters missing from storyboards.characters.
+ * No AI calls, very fast, can be called in batch after storyboard generation.
  * @param {object} db
  * @param {object} log
  * @param {number} storyboardId
- * @returns {{ added: string[] }} 本次新增的角色名列表
+ * @returns {{ added: string[] }} the list of character names added this time
  */
 function syncStoryboardCharacters(db, log, storyboardId) {
   const added = [];
@@ -1647,7 +1647,7 @@ function syncStoryboardCharacters(db, log, storyboardId) {
     ).get(Number(storyboardId));
     if (!sb) return { added };
 
-    // 获取剧集对应的 drama_id
+    // Get the drama_id for the episode
     let dramaId = null;
     try {
       const ep = db.prepare('SELECT drama_id FROM episodes WHERE id = ? AND deleted_at IS NULL').get(sb.episode_id);
@@ -1655,16 +1655,16 @@ function syncStoryboardCharacters(db, log, storyboardId) {
     } catch (_) {}
     if (!dramaId) return { added };
 
-    // 构造扫描文本
+    // Build the text to scan
     const scanText = [sb.action, sb.dialogue, sb.result, sb.description].filter(Boolean).join(' ').toLowerCase();
     if (!scanText) return { added };
 
-    // 解析已关联角色
+    // Parse the already-linked characters
     let charList = [];
     try { charList = JSON.parse(sb.characters || '[]'); } catch (_) { charList = []; }
     const coveredIds = new Set(charList.map((c) => Number(typeof c === 'object' && c != null ? c.id : c)));
 
-    // 与剧集全角色做文本匹配
+    // Text-match against all characters in the episode
     const allChars = db.prepare('SELECT id, name FROM characters WHERE drama_id = ? AND deleted_at IS NULL').all(Number(dramaId));
     let updated = false;
     for (const ch of allChars) {
@@ -1680,10 +1680,10 @@ function syncStoryboardCharacters(db, log, storyboardId) {
     if (updated) {
       db.prepare('UPDATE storyboards SET characters = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
         .run(JSON.stringify(charList), new Date().toISOString(), Number(storyboardId));
-      if (log) log.info('[分镜角色补全] 补全完成', { storyboard_id: storyboardId, added });
+      if (log) log.info('[Storyboard character completion] Completion done', { storyboard_id: storyboardId, added });
     }
   } catch (err) {
-    if (log) log.warn('[分镜角色补全] 异常', { storyboard_id: storyboardId, error: err.message });
+    if (log) log.warn('[Storyboard character completion] Error', { storyboard_id: storyboardId, error: err.message });
   }
   return { added };
 }

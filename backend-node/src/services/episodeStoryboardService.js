@@ -1,4 +1,4 @@
-// 与 Go StoryboardService.GenerateStoryboard + processStoryboardGeneration 对齐
+// Aligned with Go StoryboardService.GenerateStoryboard + processStoryboardGeneration
 const taskService = require('./taskService');
 const aiClient = require('./aiClient');
 const promptI18n = require('./promptI18n');
@@ -9,15 +9,15 @@ const loadConfig = require('../config').loadConfig;
 const angleService = require('./angleService');
 
 /**
- * 分镜专用 generateText 包装：
- * 1. 默认携带 max_tokens:16384，让模型输出更长，减少截断续写次数。
- * 2. 若 API 因 max_tokens 超上限报参数错误，由 aiClient 统一降级重试
- *    （有上限值则按上限重试，否则去掉 max_tokens），此处的包装不再需要自己处理。
- * 3. 所有尝试均记录日志。
+ * Storyboard-specific generateText wrapper:
+ * 1. Carries max_tokens:16384 by default, so the model outputs more and needs fewer truncated continuations.
+ * 2. If the API reports a parameter error because max_tokens exceeds the limit, aiClient uniformly degrades and retries
+ *    (retrying at the limit when one is given, otherwise dropping max_tokens); this wrapper no longer needs to handle it itself.
+ * 3. All attempts are logged.
  */
 const DEFAULT_STORYBOARD_MAX_TOKENS = 16384;
 
-/** 统一镜号（AI 可能返回字符串 "1"，须与 Set 去重键一致） */
+/** Normalize the shot number (the AI may return the string "1"; it must match the Set dedup key) */
 function normalizeStoryboardShotNumber(rawOrSb) {
   const raw =
     rawOrSb != null && typeof rawOrSb === 'object'
@@ -27,7 +27,7 @@ function normalizeStoryboardShotNumber(rawOrSb) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-/** 同集相同 storyboard_number 多行时保留 id 最大的一条（通常为最新入库） */
+/** When the same episode has multiple rows with the same storyboard_number, keep the one with the largest id (usually the most recently inserted) */
 function dedupeStoryboardRowsByNumber(rows) {
   const byNum = new Map();
   const extras = [];
@@ -50,7 +50,7 @@ function dedupeStoryboardRowsByNumber(rows) {
 async function generateTextForStoryboard(db, log, userPrompt, systemPrompt, options = {}) {
   const { model, streamCallback, temperature = 0.7 } = options;
 
-  // max_tokens 超厂商上限时的降级重试由 aiClient.generateText 内部统一处理
+  // The degrade-and-retry when max_tokens exceeds the provider limit is handled uniformly inside aiClient.generateText
   log.info('Storyboard generateText', { model: model || '(default)', max_tokens: DEFAULT_STORYBOARD_MAX_TOKENS });
   return aiClient.generateText(db, log, 'text', userPrompt, systemPrompt, {
     scene_key: 'storyboard_extraction',
@@ -78,7 +78,7 @@ function rowToScene(r) {
   };
 }
 
-/** 规范为数字秒：前端左侧用 {{ shot.duration }}s，右侧用 Math.round(duration)；避免 "5s" 导致 5ss，或非数字导致 NaN */
+/** Normalize to numeric seconds: the frontend left side uses {{ shot.duration }}s, the right side uses Math.round(duration); this avoids "5s" becoming 5ss, or non-numbers producing NaN */
 function normalizeDuration(v) {
   if (v == null || v === '') return 0;
   if (typeof v === 'number' && Number.isFinite(v)) return Math.round(v);
@@ -90,8 +90,8 @@ function normalizeDuration(v) {
 const _SB_PROMPT_LOG_CHUNK = 14000;
 
 /**
- * 调试：完整打印分镜 system / user 提示词（可能很长，按块写入日志）。
- * 启动后端前设置环境变量：DEBUG_STORYBOARD_PROMPTS=1
+ * Debug: print the full storyboard system / user prompts (possibly very long, written to the log in chunks).
+ * Set the env var before starting the backend: DEBUG_STORYBOARD_PROMPTS=1
  */
 function logDebugStoryboardPrompts(log, tag, userPrompt, systemPrompt) {
   const on = String(process.env.DEBUG_STORYBOARD_PROMPTS || '').trim();
@@ -107,84 +107,84 @@ function logDebugStoryboardPrompts(log, tag, userPrompt, systemPrompt) {
   }
 }
 
-/** 将 lighting_style 枚举转为中文布光提示（兜底用） */
+/** Convert the lighting_style enum to a lighting hint (fallback) */
 function lightingStyleHintZh(code) {
   const m = {
-    natural: '自然窗光或环境散射光',
-    front: '正面柔光面部受光均匀',
-    side: '侧光约45°勾勒轮廓',
-    backlit: '逆光轮廓光发丝边缘发亮',
-    top: '顶光压暗眼窝',
-    under: '底光或脚光非常规氛围',
-    soft: '软光低反差过渡柔和',
-    dramatic: '戏剧高反差主辅分明',
-    golden_hour: '金色时刻暖斜阳',
-    blue_hour: '蓝调时刻冷环境光',
-    night: '夜景人工点光源',
-    neon: '霓虹混合色温',
+    natural: 'Natural window light or ambient scattered light',
+    front: 'Soft frontal light, even facial lighting',
+    side: 'Side light at about 45 degrees, sculpting contours',
+    backlit: 'Backlit rim light, hair edges glowing',
+    top: 'Top light darkening the eye sockets',
+    under: 'Bottom or foot light, unconventional atmosphere',
+    soft: 'Soft light, low contrast, gentle transitions',
+    dramatic: 'Dramatic high contrast, clear key/fill separation',
+    golden_hour: 'Golden hour, warm low sun',
+    blue_hour: 'Blue hour, cool ambient light',
+    night: 'Night scene, artificial point lights',
+    neon: 'Neon mixed color temperatures',
   };
-  return m[String(code || '').trim()] || '主光方向明确侧光或窗光';
+  return m[String(code || '').trim()] || 'Clear key light direction, side or window light';
 }
 
-/** 按时长与已有运镜字段拼灵境式「运镜链」（至少两步，强调摄影机在动） */
+/** Build a cinematic "camera chain" from the duration and existing movement field (at least two steps, emphasizing that the camera is moving) */
 function buildCameraMotionChain(movement, shotType, durationSec) {
   const dur = Math.max(1, Number(durationSec) || 5);
   const mv = String(movement || '').trim();
   const st = String(shotType || '').trim();
   const parts = [];
   if (dur >= 12) {
-    parts.push('定镜约1秒建立空间');
-    if (/跟|追随|尾随/.test(mv)) parts.push('侧后方跟拍主体位移');
-    else if (/摇/.test(mv)) parts.push(`${mv || '轻摇'}拓展画幅信息`);
-    else parts.push('缓推轨贴近动作核心');
-    parts.push('横移从前景遮挡或门框一侧滑出拓宽视野带出纵深与环境细节');
+    parts.push('Hold a static shot for about 1 second to establish the space');
+    if (/跟|追随|尾随|follow|track/i.test(mv)) parts.push('Track the subject\'s movement from behind-side');
+    else if (/摇|pan|tilt/i.test(mv)) parts.push(`${mv || 'gentle pan'} to expand the frame\'s information`);
+    else parts.push('Slow dolly in toward the action core');
+    parts.push('Slide laterally out from behind a foreground obstruction or door frame to widen the view, revealing depth and environmental details');
   } else if (dur >= 8) {
-    parts.push('定镜');
-    parts.push(mv && !/^固定|^定镜/.test(mv) ? mv : '缓推轨由远及近');
-    parts.push('微横移或轻摇让背景纵深与环境细节可读');
+    parts.push('Static shot');
+    parts.push(mv && !/^(fixed|static|固定|定镜)/i.test(mv) ? mv : 'slow dolly from far to near');
+    parts.push('Slight lateral move or gentle pan to make the background depth and environmental details readable');
   } else if (dur >= 5) {
-    parts.push('定镜起幅');
-    parts.push(mv || '缓推轨或短跟拍强化动线');
+    parts.push('Start with a static shot');
+    parts.push(mv || 'slow dolly or short tracking shot to strengthen the movement line');
   } else {
-    parts.push(mv || '短跟拍或微推');
+    parts.push(mv || 'short tracking shot or slight push-in');
   }
-  if ((st.includes('远') || st.includes('全景')) && !parts.some((p) => /推|移|跟|摇/.test(p))) {
-    parts.push('缓推轨向事件中心');
+  if ((st.includes('远') || st.includes('全景') || /wide|long shot/i.test(st)) && !parts.some((p) => /推|移|跟|摇|push|dolly|move|track|pan|tilt/i.test(p))) {
+    parts.push('Slow dolly toward the event center');
   }
-  const chain = [...new Set(parts)].filter(Boolean).join('，');
-  return chain || '定镜，缓推轨';
+  const chain = [...new Set(parts)].filter(Boolean).join(', ');
+  return chain || 'Static shot, slow dolly';
 }
 
-/** 全能分镜：模型未返回 universal_segment_text 时的灵境式高密度单行（视频时间轴 + 运镜链） */
+/** Omni storyboard: cinematic high-density single line when the model did not return universal_segment_text (video timeline + camera chain) */
 function buildFallbackUniversalSeedanceLine(sb, d, styleHint) {
   const act = (d.action || '').replace(/\s+/g, ' ').trim().slice(0, 220);
   const res = (d.result || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const emo = (d.emotion || sb.emotion || '').replace(/\s+/g, ' ').trim().slice(0, 24);
   const atm = (sb.atmosphere || '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  const shotBits = [d.shotType, d.angle].filter(Boolean).join('，').trim();
-  const loc = [sb.location, sb.time].filter(Boolean).join('，').trim() || '叙事空间';
+  const shotBits = [d.shotType, d.angle].filter(Boolean).join(', ').trim();
+  const loc = [sb.location, sb.time].filter(Boolean).join(', ').trim() || 'narrative space';
   const dur = Math.max(1, Number(d.durationSec) || normalizeDuration(sb.duration) || 5);
   const lightZh = lightingStyleHintZh(d.lightingStyle);
-  const dof = d.depthOfField === 'extreme_shallow' ? '浅景深前景虚化明显' : d.depthOfField === 'shallow' ? '浅景深背景柔化' : d.depthOfField === 'deep' ? '深焦前后景均清晰' : d.depthOfField === 'medium' ? '景深适中' : '景深随景别可感';
+  const dof = d.depthOfField === 'extreme_shallow' ? 'Shallow depth of field, foreground clearly blurred' : d.depthOfField === 'shallow' ? 'Shallow depth of field, background softened' : d.depthOfField === 'deep' ? 'Deep focus, foreground and background both sharp' : d.depthOfField === 'medium' ? 'Moderate depth of field' : 'Depth of field follows the shot size';
   const shotNum = Math.max(1, Number(d.shotNumber) || 1);
-  const link = shotNum <= 1 ? '开篇情绪奠基' : '延续上一镜动势与视线';
+  const link = shotNum <= 1 ? 'Opening mood foundation' : 'Continuing the previous shot\'s momentum and eyeline';
   const motionCore =
     act ||
-    '在镜内时长里完成一段可感知的动作阶段变化，含走位或身体重心的转移，避免单姿势摆拍';
-  const emoParen = emo ? `（${emo}）` : '（专注投入）';
-  const fg = atm ? `${atm.slice(0, 42)}与主体相关的虚化层次` : '与动作相关的近景细节或桌面器物';
-  const mg = act ? '主体动作与表情核心区' : '主体占据画面叙事中心';
-  const bg = loc ? `${loc}的环境延展与氛围层次` : '环境纵深与空间气氛';
-  const lightBlock = `[${lightZh}；结合${loc}，建议色温具象化如4500K-5600K区间择一；明暗比约2:1至3:1；${dof}]`;
+    'Complete a perceptible action-phase change within the shot duration, including blocking or a shift in body weight; avoid single-pose staging';
+  const emoParen = emo ? `(${emo})` : '(focused and engaged)';
+  const fg = atm ? `${atm.slice(0, 42)} blurred layers related to the subject` : 'close-up details or desktop objects related to the action';
+  const mg = act ? 'the core zone of the subject\'s action and expression' : 'the subject occupies the narrative center of the frame';
+  const bg = loc ? `${loc} environmental extension and atmosphere layers` : 'environmental depth and spatial atmosphere';
+  const lightBlock = `[${lightZh}; combined with ${loc}, make the color temperature concrete by picking one value in the 4500K-5600K range; light-to-dark ratio about 2:1 to 3:1; ${dof}]`;
   const camChain = buildCameraMotionChain(d.movement, d.shotType, dur);
-  const narrDyn = `约${dur}秒内——在${loc}，@人物1${act ? `先后：${act}` : '持续推进戏内动作'}，${res ? `阶段收束为：${res}` : '动作与视线随时间有阶段推进'}；镜头以「${camChain}」配合人物动线，读出空间纵深与时间流逝`;
-  const lensBlock = `运镜链：${camChain}；景别机位：${shotBits || '中景，平视'}，三分法或对角线择一（结尾动势：[${res || '视线或身体动线指向下一个节拍，动势渐收可衔接下镜'}]）`;
-  const sfx = `环境层-[与${loc}一致的环境声底与远处细节] 动作层-[与动作同步的物理接触声] 情绪层-[无旋律仅以空间混响与材质细微声烘托情绪张力]`;
-  const styleTail = (styleHint && String(styleHint).trim()) || '电影感叙事光色';
+  const narrDyn = `Within about ${dur} seconds — in ${loc}, @Character1${act ? ` in sequence: ${act}` : ' keeps advancing the in-scene action'}, ${res ? `ending the phase with: ${res}` : 'action and eyeline advance in phases over time'}; the camera follows the character\'s movement line with "${camChain}", reading out spatial depth and the passage of time`;
+  const lensBlock = `Camera chain: ${camChain}; shot size and camera position: ${shotBits || 'Medium shot, eye level'}, rule of thirds or diagonal (ending momentum: [${res || 'eyeline or body movement line points to the next beat, momentum tapering off to connect to the next shot'}])`;
+  const sfx = `Ambient layer-[ambient sound bed and distant details consistent with ${loc}] Action layer-[physical contact sounds synced with the action] Emotional layer-[no melody, only spatial reverb and subtle material sounds to build emotional tension]`;
+  const styleTail = (styleHint && String(styleHint).trim()) || 'cinematic narrative lighting and color';
   const dia = (d.dialogue || '').trim().replace(/"/g, "'");
-  let line = `主体：@人物1${emoParen}[朝向：依轴线面向戏中对象或画左/画右择一并保持统一] 正在 ${motionCore}（与上镜衔接：${link}） 叙事动态：${narrDyn} 空间：前景-[${fg}] 中景-[${mg}] 背景-[${bg}] 光影：${lightBlock} 镜头：${lensBlock}`;
-  if (dia) line += ` 台词：第1秒 @人物1："${dia.slice(0, 120)}"`;
-  line += ` 音效：${sfx} ${styleTail} [禁BGM][禁字幕]`;
+  let line = `Subject: @Character1${emoParen}[Facing: face the in-scene subject along the axis, or choose frame-left / frame-right and stay consistent] is ${motionCore} (connection to the previous shot: ${link}) Narrative dynamics: ${narrDyn} Space: foreground-[${fg}] midground-[${mg}] background-[${bg}] Lighting: ${lightBlock} Camera: ${lensBlock}`;
+  if (dia) line += ` Dialogue: at second 1, @Character1: "${dia.slice(0, 120)}"`;
+  line += ` Sound effects: ${sfx} ${styleTail} [No BGM][No subtitles]`;
   return line.replace(/\r?\n/g, ' ');
 }
 
@@ -246,10 +246,14 @@ function getStoryboardsForEpisode(db, episodeId) {
 
 function extractInitialPose(action) {
   if (!action || typeof action !== 'string') return '';
+  // Transition words that start a new action phase (Chinese for stored text, English for new text)
   const processWords = [
     '然后', '接着', '接下来', '随后', '紧接着',
     '向下', '向上', '向前', '向后', '向左', '向右',
     '开始', '继续', '逐渐', '慢慢', '快速', '突然', '猛然',
+    'then', 'next', 'after that', 'afterwards', 'immediately after',
+    'down', 'up', 'forward', 'backward', 'left', 'right',
+    'start', 'continue', 'gradually', 'slowly', 'quickly', 'suddenly', 'abruptly',
   ];
   let result = action;
   for (const word of processWords) {
@@ -264,89 +268,89 @@ function extractInitialPose(action) {
 
 function generateImagePrompt(sb, style) {
   const parts = [];
-  // 场景位置与时间
+  // Scene location and time
   if (sb.location) {
     let locationDesc = sb.location;
-    if (sb.time) locationDesc += '，' + sb.time;
+    if (sb.time) locationDesc += ', ' + sb.time;
     parts.push(locationDesc);
   }
-  // 镜头视角：优先结构化三元组（中文标签），降级到旧文本
+  // Camera angle: prefer the structured triple (English labels), fall back to legacy text
   if (sb.angle_h && sb.angle_v && sb.angle_s) {
     parts.push(angleService.toChineseLabel(sb.angle_h, sb.angle_v, sb.angle_s));
   } else if (sb.angle || sb.shot_type) {
     const { h, v, s } = angleService.parseFromLegacyText(sb.angle || '', sb.shot_type || '');
     parts.push(angleService.toChineseLabel(h, v, s));
   }
-  // 画面动作（取动作的起始状态）
+  // On-screen action (take the action's starting state)
   if (sb.action) {
     const initialPose = extractInitialPose(sb.action);
     if (initialPose) parts.push(initialPose);
   }
-  // 情绪
+  // Emotion
   if (sb.emotion) parts.push(sb.emotion);
-  // 风格（英文 prompt token，保持英文以兼容图片 AI）
+  // Style (English prompt token, kept in English for image AI compatibility)
   const styleText = style && String(style).trim();
   if (styleText) parts.push(styleText);
-  parts.push('首帧静止画面');
+  parts.push('First frame: static image');
   return parts.join('，');
 }
 
 function generateVideoPrompt(sb, style, videoRatio) {
   const parts = [];
-  // 场景与标题
+  // Scene and title
   if (sb.scene_description) {
-    parts.push('场景：' + sb.scene_description);
+    parts.push('Scene: ' + sb.scene_description);
   } else if (sb.location) {
     const scene = sb.time ? sb.location + '，' + sb.time : sb.location;
-    parts.push('场景：' + scene);
+    parts.push('Scene: ' + scene);
   }
-  if (sb.title) parts.push('镜头标题：' + sb.title);
-  // 角色造型（#38）：缺失时视频模型无从获知人物外貌，每次生成形象随机
+  if (sb.title) parts.push('Shot title: ' + sb.title);
+  // Character appearance (#38): when missing, the video model has no way to know the character's look, so each generation randomizes it
   if (sb.character_appearances) {
-    parts.push('角色造型：' + String(sb.character_appearances).replace(/\r?\n/g, '；'));
+    parts.push('Character appearance: ' + String(sb.character_appearances).replace(/\r?\n/g, '; '));
   }
-  // 动作与对白（核心叙事）
-  if (sb.action) parts.push('动作：' + sb.action);
-  if (sb.dialogue) parts.push('对话：' + sb.dialogue);
-  if (sb.narration) parts.push('解说旁白：' + sb.narration);
-  if (sb.result) parts.push('结果：' + sb.result);
-  // 镜头与运镜
+  // Action and dialogue (core narrative)
+  if (sb.action) parts.push('Action: ' + sb.action);
+  if (sb.dialogue) parts.push('Dialogue: ' + sb.dialogue);
+  if (sb.narration) parts.push('Narration: ' + sb.narration);
+  if (sb.result) parts.push('Result: ' + sb.result);
+  // Shot and camera movement
   const shotType = sb.shot_type || sb.camera_shot_type;
-  if (shotType) parts.push('景别：' + shotType);
-  // 结构化视角：中文标签 + 英文描述（兼顾中英文视频模型）
+  if (shotType) parts.push('Shot size: ' + shotType);
+  // Structured angle: English label + English description
   if (sb.angle_h && sb.angle_v && sb.angle_s) {
     const chLabel = angleService.toChineseLabel(sb.angle_h, sb.angle_v, sb.angle_s);
     const angleFragment = angleService.toPromptFragment(sb.angle_h, sb.angle_v, sb.angle_s);
-    parts.push(`镜头角度：${chLabel}（${angleFragment}）`);
+    parts.push(`Camera angle: ${chLabel} (${angleFragment})`);
   } else {
     const angle = sb.angle ?? sb.camera_angle;
-    if (angle) parts.push('镜头角度：' + angle);
+    if (angle) parts.push('Camera angle: ' + angle);
   }
   const movement = sb.movement ?? sb.camera_movement;
-  if (movement) parts.push('运镜：' + movement);
-  // 氛围与情绪
-  if (sb.atmosphere) parts.push('氛围：' + sb.atmosphere);
-  if (sb.emotion) parts.push('情绪：' + sb.emotion);
+  if (movement) parts.push('Camera movement: ' + movement);
+  // Atmosphere and emotion
+  if (sb.atmosphere) parts.push('Atmosphere: ' + sb.atmosphere);
+  if (sb.emotion) parts.push('Emotion: ' + sb.emotion);
   if (sb.emotion_intensity != null && sb.emotion_intensity !== '') {
-    parts.push('情绪强度：' + String(sb.emotion_intensity));
+    parts.push('Emotion intensity: ' + String(sb.emotion_intensity));
   }
-  // 声音
-  if (sb.bgm_prompt) parts.push('配乐：' + sb.bgm_prompt);
-  if (sb.sound_effect) parts.push('音效：' + sb.sound_effect);
-  // 时长
+  // Sound
+  if (sb.bgm_prompt) parts.push('Music: ' + sb.bgm_prompt);
+  if (sb.sound_effect) parts.push('Sound effects: ' + sb.sound_effect);
+  // Duration
   const durationSec = normalizeDuration(sb.duration) || 5;
-  parts.push('时长：' + durationSec + '秒');
-  // 风格（英文 token 保持英文以兼容视频 AI）与画面比例
-  if (style) parts.push('风格：' + style);
+  parts.push('Duration: ' + durationSec + 's');
+  // Style (English token, kept in English for video AI compatibility) and aspect ratio
+  if (style) parts.push('Style: ' + style);
   if (videoRatio) parts.push('=VideoRatio: ' + videoRatio);
-  return parts.length ? parts.join('。') : '视频场景';
+  return parts.length ? parts.join('. ') : 'Video scene';
 }
 
 /**
- * 从 AI 分镜的 characters 字段提取角色造型文本（#38）。
- * @param {Array} sbCharacters AI 返回的角色列表，元素为 {id,name} / id / name
- * @param {Object<string,string>} [appearanceMap] id 或 `name:姓名` → 「姓名」造型 的映射
- * @returns {string} 每行一个角色的造型文本；无可用信息时返回空串
+ * Extract character appearance text from the AI storyboard's characters field (#38).
+ * @param {Array} sbCharacters the character list returned by the AI, elements are {id,name} / id / name
+ * @param {Object<string,string>} [appearanceMap] mapping from id or `name:NAME` → "NAME" appearance
+ * @returns {string} one character's appearance text per line; empty string when no information is available
  */
 function buildCharacterAppearancesFromAiCharacters(sbCharacters, appearanceMap) {
   if (!appearanceMap || !Array.isArray(sbCharacters) || sbCharacters.length === 0) return '';
@@ -370,9 +374,9 @@ function buildCharacterAppearancesFromAiCharacters(sbCharacters, appearanceMap) 
 }
 
 /**
- * 本剧角色造型映射（#38）：id / `name:姓名` → 「姓名」造型。
- * AI 分镜只带角色 id 与姓名，须在入库前把外貌补进视频提示词，
- * 否则视频模型无从获知人物形象，每次生成结果随机。
+ * This drama's character appearance map (#38): id / `name:NAME` → "NAME" appearance.
+ * AI storyboards only carry character ids and names, so appearances must be added to the video prompt before insertion,
+ * otherwise the video model has no way to know the characters' looks and each generation is random.
  */
 function buildDramaCharacterAppearanceMap(characters) {
   const map = {};
@@ -387,8 +391,8 @@ function buildDramaCharacterAppearanceMap(characters) {
 }
 
 /**
- * 从 AI 输出的单个分镜对象计算入库字段（INSERT/UPDATE 共用）。
- * 会就地写入 sb.location / sb.time（由 scene_description 拆分）。
+ * Compute the insertion fields for a single storyboard object from the AI output (shared by INSERT/UPDATE).
+ * Writes sb.location / sb.time in place (split from scene_description).
  */
 function deriveStoryboardFieldsFromAi(sb, style, videoRatio, opts = {}) {
   const universalOmni = !!opts.universalOmni;
@@ -427,10 +431,10 @@ function deriveStoryboardFieldsFromAi(sb, style, videoRatio, opts = {}) {
   const { h: angleH, v: angleV, s: angleS } = (angle || shotType)
     ? angleService.parseFromLegacyText(angle || '', shotType || '')
     : { h: null, v: null, s: null };
-  const description = `【镜头类型】${shotType}\n【运镜】${movement}\n【动作】${action}\n【对话】${dialogue}\n【解说】${narration}\n【结果】${result}\n【情绪】${emotion}`;
+  const description = `[Shot type] ${shotType}\n[Camera movement] ${movement}\n[Action] ${action}\n[Dialogue] ${dialogue}\n[Narration] ${narration}\n[Result] ${result}\n[Emotion] ${emotion}`;
   const sbWithAngles = { ...sb, angle_h: angleH, angle_v: angleV, angle_s: angleS };
   const imagePrompt = generateImagePrompt(sbWithAngles, style);
-  // 角色造型注入（#38）：视频提示词须携带角色外貌，否则视频模型每次随机生成人物形象
+  // Character appearance injection (#38): the video prompt must carry character appearances, otherwise the video model randomly generates character looks each time
   const characterAppearances = buildCharacterAppearancesFromAiCharacters(sb.characters, opts.characterAppearances);
   const videoPrompt = generateVideoPrompt(
     characterAppearances ? { ...sbWithAngles, character_appearances: characterAppearances } : sbWithAngles,
@@ -494,7 +498,7 @@ function deriveStoryboardFieldsFromAi(sb, style, videoRatio, opts = {}) {
   };
 }
 
-/** 用最终解析的分镜对象覆盖已存在的行（修正流式增量先入库时缺 narration 等字段的问题） */
+/** Overwrite existing rows with the finally parsed storyboard objects (fixes missing narration and other fields when streaming incrementally inserted first) */
 function updateStoryboardRowFromDerived(db, existingId, episodeIdNum, d, sb, now) {
   db.prepare(
     `UPDATE storyboards SET
@@ -547,8 +551,8 @@ function updateStoryboardRowFromDerived(db, existingId, episodeIdNum, d, sb, now
 }
 
 /**
- * 将单个分镜对象插入 DB，供增量流式保存使用。
- * 返回插入后的 id，出错则返回 null（不抛异常）。
+ * Insert a single storyboard object into the DB, for incremental streaming saves.
+ * Return the inserted id, or null on error (no exception thrown).
  */
 function insertOneStoryboard(db, episodeIdNum, sb, style, videoRatio, now, deriveOpts = {}) {
   const d = deriveStoryboardFieldsFromAi(sb, style, videoRatio, deriveOpts);
@@ -582,33 +586,33 @@ function insertOneStoryboard(db, episodeIdNum, sb, style, videoRatio, now, deriv
 }
 
 /**
- * 在流式输出过程中，从已积累的文本尝试解析并保存尚未保存的分镜。
- * savedNums：已保存的 storyboard_number Set，用于去重。
+ * During streaming output, try to parse and save not-yet-saved storyboards from the accumulated text.
+ * savedNums: the Set of saved storyboard_numbers, used for dedup.
  */
 function tryIncrementalSave(db, log, episodeIdNum, accumulated, savedNums, style, videoRatio, deriveOpts = {}) {
   try {
     let cleaned = accumulated.trim()
       .replace(/^```json\s*/gm, '').replace(/^```\s*/gm, '').replace(/```\s*$/gm, '').trim();
-    // 转义字符串字段里的原始换行符，防止 JSON.parse 报 "Unterminated string"
+    // Escape raw newlines inside string fields to prevent JSON.parse from reporting "Unterminated string"
     cleaned = safeJson.escapeNewlinesInStrings(cleaned);
     let candidate = extractJsonCandidate(cleaned);
     if (!candidate) return;
 
-    // 如果 AI 将数组包在对象里（如 doubao 的 {"storyboards":[...]}），提取内部数组
+    // If the AI wraps the array in an object (e.g. doubao's {"storyboards":[...]}), extract the inner array
     const innerArray = safeJson.extractWrappedArrayStr(candidate);
     const arrayCandidate = innerArray || candidate;
 
-    // 策略A：截断修复（找到已完整闭合的顶层元素）
+    // Strategy A: truncation repair (find the top-level elements that are fully closed)
     let parsed = null;
     const repaired = repairTruncatedJsonArray(arrayCandidate);
     if (repaired) {
       try { parsed = JSON.parse(repaired); } catch (_) {}
-      // 策略B：截断修复 + jsonrepair
+      // Strategy B: truncation repair + jsonrepair
       if (!parsed && safeJson._jsonrepair) {
         try { parsed = JSON.parse(safeJson._jsonrepair(repaired)); } catch (_) {}
       }
     }
-    // 策略C：直接 jsonrepair 整体修复
+    // Strategy C: repair the whole thing directly with jsonrepair
     if (!parsed && safeJson._jsonrepair) {
       try { parsed = JSON.parse(safeJson._jsonrepair(arrayCandidate)); } catch (_) {}
     }
@@ -629,22 +633,22 @@ function tryIncrementalSave(db, log, episodeIdNum, accumulated, savedNums, style
     if (newCount > 0) {
       log.info('Storyboard incremental save', { episode_id: episodeIdNum, new_count: newCount, total_saved: savedNums.size });
     }
-  } catch (_) { /* 流式解析错误静默忽略，等待最终完整解析 */ }
+  } catch (_) { /* Silently ignore streaming parse errors and wait for the final full parse */ }
 }
 
 /**
- * @param {Set|null} skipShotNumbers - 已通过增量流式保存的 storyboard_number 集合，跳过重复插入
+ * @param {Set|null} skipShotNumbers - the set of storyboard_numbers already saved via incremental streaming; skip duplicate inserts
  */
 function saveStoryboards(db, log, episodeId, storyboards, cfg, styleOverride, skipShotNumbers = null, deriveOpts = {}) {
   const episodeIdNum = Number(episodeId);
   if (storyboards.length === 0) {
-    throw new Error('AI生成分镜失败：返回的分镜数量为0');
+    throw new Error('AI storyboard generation failed: 0 storyboards returned');
   }
   const style = (styleOverride && String(styleOverride).trim()) || cfg?.style?.default_style || '';
   const videoRatio = cfg?.style?.default_video_ratio || '16:9';
   const now = new Date().toISOString();
 
-  // 仅在非增量模式下才删除旧数据（增量模式时已在流式开始前删除）
+  // Only delete old data in non-incremental mode (in incremental mode it was already deleted before streaming started)
   if (skipShotNumbers === null) {
     const existing = db.prepare('SELECT id FROM storyboards WHERE episode_id = ? AND deleted_at IS NULL').all(episodeIdNum);
     if (existing.length > 0) {
@@ -664,7 +668,7 @@ function saveStoryboards(db, log, episodeId, storyboards, cfg, styleOverride, sk
       continue;
     }
 
-    // 已由增量流式保存过的分镜：必须用**最终完整 JSON** 再 UPDATE 一行（否则首镜常在流式阶段缺 narration 等字段且永不修正）
+    // Storyboards already saved by incremental streaming: must UPDATE the row again with the **final complete JSON** (otherwise the first shot often lacks narration and other fields from the streaming phase and is never fixed)
     if (skipShotNumbers && skipShotNumbers.has(shotNumber)) {
       const existing = db.prepare(
         'SELECT * FROM storyboards WHERE episode_id = ? AND storyboard_number = ? AND deleted_at IS NULL'
@@ -718,7 +722,7 @@ function saveStoryboards(db, log, episodeId, storyboards, cfg, styleOverride, sk
         if (shotNumber > 0) processedInSave.add(shotNumber);
         continue;
       }
-      // 流式阶段已登记镜号但库中无行（竞态/异常）：不再 INSERT 重复行
+      // Shot number registered during streaming but no row in the DB (race condition / error): do not INSERT a duplicate row
       if (shotNumber > 0) {
         log.warn('Incremental shot missing in DB at final save, skipping insert', {
           episode_id: episodeIdNum,
@@ -807,19 +811,19 @@ function saveStoryboards(db, log, episodeId, storyboards, cfg, styleOverride, sk
 }
 
 /**
- * 构建续写 prompt：当首次响应被截断时，携带已生成分镜完整列表 + 末尾详情作为上下文，
- * 请求 AI 从 lastShotNum+1 继续生成剩余分镜。
- * 关键：必须把所有已生成分镜的 shot_number + segment_title + title 全部列出，
- * 防止 AI 因不知道哪些情节已覆盖而重复生成相同内容。
+ * Build the continuation prompt: when the first response is truncated, carry the complete list of generated storyboards + trailing details as context,
+ * and ask the AI to continue generating the remaining storyboards from lastShotNum+1.
+ * Key: all generated storyboards' shot_number + segment_title + title must be listed,
+ * to prevent the AI from regenerating the same content because it does not know which plot points are already covered.
  */
 function buildContinuationPrompt(originalUserPrompt, alreadySaved, lastShotNum, attempt, includeNarration, universalOmni = false) {
   const narrLine = includeNarration
-    ? '\n- 每条新增分镜必须含非空字符串 narration（至少一句解说，与首次任务一致；禁止留空）'
+    ? '\n- Each new storyboard must have a non-empty string narration (at least one line of narration, consistent with the first task; it must not be left empty)'
     : '';
   const uniLine = universalOmni
-    ? '\n- 每条新增分镜必须含 creation_mode:"universal" 与非空 universal_segment_text（单行：须含「叙事动态」时间线+「镜头」运镜链至少两步如定镜/缓推轨/横移从遮挡后滑出；按 duration 秒写视频动势，禁止静帧式描写；与首轮要求一致）'
+    ? '\n- Each new storyboard must have creation_mode:"universal" and a non-empty universal_segment_text (single line: must include the "Narrative dynamics" timeline + a "Camera" chain of at least two steps such as static shot / slow dolly / lateral slide out from behind an obstruction; write the video momentum by duration seconds, no still-frame-style description; same as the first-round requirements)'
     : '';
-  // 全量已生成分镜摘要（每行一个，仅 shot_number + segment + title）
+  // Summary of all generated storyboards (one per line, only shot_number + segment + title)
   const allSummary = alreadySaved.map((sb) => {
     const num = sb.shot_number ?? sb.storyboard_number ?? 0;
     const seg = (sb.segment_title || '').replace(/"/g, '\\"');
@@ -827,7 +831,7 @@ function buildContinuationPrompt(originalUserPrompt, alreadySaved, lastShotNum, 
     return `  ${num}. [${seg}] ${title}`;
   }).join('\n');
 
-  // 末尾 5 个分镜的详细内容（供衔接用）
+  // Details of the last 5 storyboards (for continuity)
   const lastCtx = alreadySaved.slice(-5).map((sb) => {
     const num = sb.shot_number ?? sb.storyboard_number ?? 0;
     const title = (sb.title || '').replace(/"/g, '\\"');
@@ -836,36 +840,36 @@ function buildContinuationPrompt(originalUserPrompt, alreadySaved, lastShotNum, 
     return `  {"shot_number": ${num}, "title": "${title}", "location": "${loc}", "action": "${action}"}`;
   }).join(',\n');
 
-  return `[续写指令 - 第${attempt}次续写]
-之前的分镜生成因长度限制在 shot_number ${lastShotNum} 处中断，已生成 ${alreadySaved.length} 个分镜。
+  return `[Continuation instruction — attempt ${attempt}]
+The previous storyboard generation was cut off by the length limit at shot_number ${lastShotNum}; ${alreadySaved.length} storyboards have been generated.
 
-━━━ 已生成分镜完整列表（绝对不能重复以下内容）━━━
+━━━ Complete list of generated storyboards (never repeat the following) ━━━
 ${allSummary}
-━━━ 列表结束 ━━━
+━━━ End of list ━━━
 
-以上所有情节均已覆盖，请勿重复。末尾几个分镜详情供衔接参考：
+All of the above plot points are already covered; do not repeat them. Details of the last few storyboards are provided for continuity reference:
 [
 ${lastCtx}
 ]
 
-请从 shot_number ${lastShotNum + 1} 继续生成剩余分镜，直至剧本全部场景覆盖完毕。
-要求：
-- 仅返回新增分镜（JSON数组），shot_number 从 ${lastShotNum + 1} 开始递增
-- 格式与之前完全相同，字段保持一致${narrLine}${uniLine}
-- 严禁重复已生成列表中的任何情节或场景
-- 不要输出任何解释文字，直接输出 JSON
+Please continue generating the remaining storyboards from shot_number ${lastShotNum + 1} until all scenes in the script are covered.
+Requirements:
+- Return only the new storyboards (JSON array), with shot_number incrementing from ${lastShotNum + 1}
+- The format must be exactly the same as before, with the same fields${narrLine}${uniLine}
+- Never repeat any plot point or scene from the generated list
+- Do not output any explanatory text; output JSON directly
 
-原始剧本与任务说明：
+Original script and task description:
 ${originalUserPrompt}`;
 }
 
 async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, model, style, userPrompt, systemPrompt, includeNarration, universalOmni, targetClipDurationSec = null) {
-  // 增量保存状态放在 try 外，catch 里可用于部分恢复
+  // The incremental-save state is placed outside try so catch can use it for partial recovery
   const episodeIdNum = Number(episodeId);
   const streamSavedNums = new Set();
   const streamStyle = (style && String(style).trim()) || cfg?.style?.default_style || '';
   const streamVideoRatio = cfg?.style?.default_video_ratio || '16:9';
-  // 角色造型映射（#38）：流式增量入库同样需要，否则视频提示词丢失人物外貌
+  // Character appearance map (#38): incremental streaming insertion needs it too, otherwise the video prompt loses character appearances
   const streamEpisode = db.prepare('SELECT drama_id FROM episodes WHERE id = ? AND deleted_at IS NULL').get(episodeIdNum);
   const characterAppearances = streamEpisode?.drama_id
     ? buildDramaCharacterAppearanceMap(
@@ -880,7 +884,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
   let streamThrottle = 0;
 
   try {
-    taskService.updateTaskStatus(db, taskId, 'processing', 10, '开始生成分镜头...');
+    taskService.updateTaskStatus(db, taskId, 'processing', 10, 'Generating storyboards...');
     log.info('Processing storyboard generation', { task_id: taskId, episode_id: episodeId });
     log.info('Storyboard prompt preview', {
       user_prompt_len: userPrompt ? userPrompt.length : 0,
@@ -889,28 +893,28 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
     });
     logDebugStoryboardPrompts(log, `task-${taskId}-initial`, userPrompt, systemPrompt);
 
-    // 提前删除旧分镜，为增量流式保存腾出位置
+    // Delete old storyboards early to make room for incremental streaming saves
     const deleteNow = new Date().toISOString();
     db.prepare('UPDATE storyboards SET deleted_at = ? WHERE episode_id = ? AND deleted_at IS NULL').run(deleteNow, episodeIdNum);
 
-    // 不使用 json_mode：response_format:json_object 要求返回 JSON 对象而非数组，会导致模型包装成
-    // {"storyboards":[...]} 或产生乱码 key，改由 extractFirstArray 统一处理任意包装格式。
+    // Do not use json_mode: response_format:json_object requires returning a JSON object instead of an array, which makes the model wrap it as
+    // {"storyboards":[...]} or produce garbled keys; extractFirstArray instead handles any wrapping format uniformly.
     const text = await generateTextForStoryboard(db, log, userPrompt, systemPrompt, {
       model: model || undefined,
-      // 每积累约 400 字符触发一次增量解析，尝试提前保存已完成的分镜
+      // Trigger an incremental parse roughly every 400 accumulated characters, trying to save completed storyboards early
       streamCallback: (accumulated) => {
         if (accumulated.length - streamThrottle < 400) return;
         streamThrottle = accumulated.length;
         tryIncrementalSave(db, log, episodeIdNum, accumulated, streamSavedNums, streamStyle, streamVideoRatio, deriveOpts);
-        // 同步更新任务进度（根据已保存分镜数量）
+        // Update the task progress synchronously (based on the number of saved storyboards)
         if (streamSavedNums.size > 0) {
           taskService.updateTaskStatus(db, taskId, 'processing', 30,
-            `已解析 ${streamSavedNums.size} 个分镜，生成中...`);
+            `Parsed ${streamSavedNums.size} storyboards, generating...`);
         }
       },
     });
 
-    taskService.updateTaskStatus(db, taskId, 'processing', 50, '分镜头生成完成，正在解析结果...');
+    taskService.updateTaskStatus(db, taskId, 'processing', 50, 'Storyboard generation done, parsing results...');
 
     log.info('AI raw response received', {
       task_id: taskId,
@@ -933,7 +937,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
         raw_text: text ? String(text).slice(0, 2000) : '(empty)',
       });
 
-      // 解析失败时，若流式增量保存已有部分分镜，视为截断的部分成功
+      // On parse failure, if incremental streaming already saved some storyboards, treat it as a partial success from truncation
       if (streamSavedNums.size > 0) {
         const partialBoards = getStoryboardsForEpisode(db, episodeIdNum);
         if (partialBoards.length > 0) {
@@ -947,18 +951,18 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
             total_duration: totalDuration,
             duration_minutes: Math.ceil((totalDuration + 59) / 60),
             truncated: true,
-            error_message: `AI输出含JSON格式缺陷（${e.message}），已恢复 ${partialBoards.length} 个分镜`,
+            error_message: `AI output has JSON format defects (${e.message}); recovered ${partialBoards.length} storyboards`,
           });
           return;
         }
       }
 
-      taskService.updateTaskError(db, taskId, '解析分镜头结果失败: ' + (e.message || ''));
+      taskService.updateTaskError(db, taskId, 'Failed to parse storyboard results: ' + (e.message || ''));
       return;
     }
 
     if (storyboards.length === 0) {
-      // 最终解析为空，但流式已保存了内容，同样回退使用增量结果
+      // The final parse is empty, but streaming already saved content; fall back to the incremental result as well
       if (streamSavedNums.size > 0) {
         const partialBoards = getStoryboardsForEpisode(db, episodeIdNum);
         if (partialBoards.length > 0) {
@@ -977,7 +981,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
         }
       }
       log.error('AI returned 0 storyboards', { task_id: taskId });
-      taskService.updateTaskError(db, taskId, 'AI生成分镜失败：返回的分镜数量为0');
+      taskService.updateTaskError(db, taskId, 'AI storyboard generation failed: 0 storyboards returned');
       return;
     }
 
@@ -990,7 +994,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
     }
     log.info('Storyboard initial parse', { task_id: taskId, episode_id: episodeId, count: storyboards.length, truncated: parseMeta.truncated || false });
 
-    // ── 自动续写：若 AI 输出被截断，最多续写 3 次直到完整 ──────────────────
+    // ── Auto-continuation: if the AI output is truncated, continue up to 3 times until complete ──────────────────
     const MAX_CONTINUATION = 3;
     let contAttempt = 0;
     while (parseMeta.truncated && storyboards.length > 0 && contAttempt < MAX_CONTINUATION) {
@@ -998,13 +1002,13 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
       const lastShot = Math.max(...storyboards.map(s => Number(s.shot_number ?? s.storyboard_number) || 0));
       log.info('Storyboard continuation start', { task_id: taskId, attempt: contAttempt, last_shot: lastShot, current_count: storyboards.length });
       taskService.updateTaskStatus(db, taskId, 'processing', 50 + contAttempt * 5,
-        `已生成 ${storyboards.length} 个分镜，正在续写剩余部分（第${contAttempt}次）...`);
+        `Generated ${storyboards.length} storyboards, continuing the remaining part (attempt ${contAttempt})...`);
 
       const contPrompt = buildContinuationPrompt(userPrompt, storyboards, lastShot, contAttempt, !!includeNarration, !!universalOmni);
       logDebugStoryboardPrompts(log, `task-${taskId}-continuation-${contAttempt}`, contPrompt, systemPrompt);
-      streamThrottle = 0; // 重置节流，让续写段落也能增量保存
+      streamThrottle = 0; // Reset the throttle so continuation passages can also be saved incrementally
 
-      // 等待 3 秒后再发续写请求：避免流式请求刚结束服务端连接未释放导致 "socket hang up"
+      // Wait 3 seconds before sending the continuation request: avoids "socket hang up" when the server connection from the just-finished streaming request has not been released yet
       await new Promise(r => setTimeout(r, 3000));
 
       let contText;
@@ -1037,7 +1041,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
         break;
       }
 
-      // 按 shot_number 去重，防止 AI 重复已生成的分镜
+      // Dedup by shot_number to prevent the AI from repeating already-generated storyboards
       const existingNums = new Set(storyboards.map((s) => normalizeStoryboardShotNumber(s)));
       const newItems = contItems.filter((s) => !existingNums.has(normalizeStoryboardShotNumber(s)));
       if (newItems.length === 0) {
@@ -1052,7 +1056,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
         new_items: newItems.length, total_count: storyboards.length, still_truncated: parseMeta.truncated,
       });
     }
-    // ── 续写结束 ────────────────────────────────────────────────────────────
+    // ── Continuation done ────────────────────────────────────────────────────────────
 
     const totalDuration = storyboards.reduce((sum, sb) => sum + (Number(sb.duration) || 0), 0);
     if (parseMeta.truncated) {
@@ -1062,13 +1066,13 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
     }
     log.info('Storyboard generated', { task_id: taskId, episode_id: episodeId, count: storyboards.length, total_duration_seconds: totalDuration, truncated: parseMeta.truncated || false, continuation_attempts: contAttempt });
 
-    taskService.updateTaskStatus(db, taskId, 'processing', 70, '正在保存分镜头...');
+    taskService.updateTaskStatus(db, taskId, 'processing', 70, 'Saving storyboards...');
 
-    // 传入 streamSavedNums：已增量保存的项目直接从 DB 读取，跳过重复 INSERT
+    // Pass streamSavedNums: incrementally saved items are read directly from the DB, skipping duplicate INSERTs
     const saved = saveStoryboards(db, log, episodeId, storyboards, cfg, style, streamSavedNums, deriveOpts);
 
-    // ── 分镜角色补全（字符串匹配，无 AI，极快）──────────────────────────────────
-    taskService.updateTaskStatus(db, taskId, 'processing', 75, '正在校验分镜角色关联...');
+    // ── Storyboard character completion (string matching, no AI, very fast) ──────────────────────────────────
+    taskService.updateTaskStatus(db, taskId, 'processing', 75, 'Validating storyboard character links...');
     let totalCharAdded = 0;
     for (const sb of saved) {
       if (!sb?.id) continue;
@@ -1076,10 +1080,10 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
       totalCharAdded += added.length;
     }
     if (totalCharAdded > 0) {
-      log.info('[分镜] 角色补全完成', { episode_id: episodeId, total_added: totalCharAdded });
+      log.info('[Storyboard] Character completion done', { episode_id: episodeId, total_added: totalCharAdded });
     }
 
-    taskService.updateTaskStatus(db, taskId, 'processing', 90, '正在更新剧集时长...');
+    taskService.updateTaskStatus(db, taskId, 'processing', 90, 'Updating episode duration...');
 
     const durationMinutes = Math.ceil((totalDuration + 59) / 60);
     db.prepare('UPDATE episodes SET duration = ?, updated_at = ? WHERE id = ?').run(durationMinutes, new Date().toISOString(), Number(episodeId));
@@ -1097,7 +1101,7 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
   } catch (err) {
     log.error('Storyboard generation failed', { error: err.message, task_id: taskId });
 
-    // 若连接中断（ECONNRESET 等）但已通过增量流式保存了部分分镜，视为部分成功而非彻底失败
+    // If the connection is interrupted (ECONNRESET, etc.) but some storyboards were already saved via incremental streaming, treat it as a partial success rather than a total failure
     if (streamSavedNums.size > 0) {
       try {
         const partialBoards = getStoryboardsForEpisode(db, episodeIdNum);
@@ -1112,14 +1116,14 @@ async function processStoryboardGeneration(db, log, cfg, taskId, episodeId, mode
             total_duration: totalDuration,
             duration_minutes: Math.ceil((totalDuration + 59) / 60),
             truncated: true,
-            error_message: `连接中断（${err.message}），已恢复 ${partialBoards.length} 个分镜`,
+            error_message: `Connection interrupted (${err.message}); recovered ${partialBoards.length} storyboards`,
           });
           return;
         }
       } catch (_) {}
     }
 
-    taskService.updateTaskError(db, taskId, (err.message || '生成分镜头失败'));
+    taskService.updateTaskError(db, taskId, (err.message || 'Failed to generate storyboards'));
   }
 }
 
@@ -1129,15 +1133,15 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
     'SELECT id, script_content, description, drama_id FROM episodes WHERE id = ? AND deleted_at IS NULL'
   ).get(Number(episodeId));
   if (!episode) {
-    throw new Error('剧集不存在或无权限访问');
+    throw new Error('Episode does not exist or access is not permitted');
   }
 
-  // 获取剧集风格和比例（如果未指定，则从 drama metadata / style 中获取完整提示词）
+  // Get the episode style and ratio (if unspecified, get the full prompt from drama metadata / style)
   const drama = db.prepare('SELECT style, metadata FROM dramas WHERE id = ?').get(episode.drama_id);
   const { resolvedStreamStyleFromDrama } = require('../utils/dramaStyleMerge');
   const finalStyle = resolvedStreamStyleFromDrama(style, drama);
 
-  // 图片比例 + 每镜时长：优先用传入值，再从 drama.metadata 读，最后兜底全局配置
+  // Image ratio + per-shot duration: prefer passed values, then read from drama.metadata, finally fall back to the global config
   let dramaAspectRatio = null;
   let videoClipDuration = null;
   try {
@@ -1149,10 +1153,10 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
   } catch (_) {}
   const imageRatio = aspectRatio || dramaAspectRatio || cfg?.style?.default_video_ratio || '16:9';
 
-  // 计算单镜建议时长（秒）：
-  // 项目 metadata 中的 video_clip_duration（如 15 秒/段）优先于「总时长÷镜数」，
-  // 否则前端同时传总时长+镜数时会把每镜压成过短（与「每段秒数」配置矛盾）。
-  // 无项目配置时再使用总时长÷镜数；再否则 null。
+  // Compute the suggested per-shot duration (seconds):
+  // The project's metadata video_clip_duration (e.g. 15 seconds/segment) takes priority over "total duration ÷ shot count",
+  // otherwise, when the frontend passes both total duration and shot count, each shot gets squeezed too short (contradicting the "seconds per segment" config).
+  // Only use total duration ÷ shot count when there is no project config; otherwise null.
   let effectiveShotDuration = null;
   const impliedFromTotal =
     videoDuration && storyboardCount
@@ -1172,13 +1176,13 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
       ? String(episode.description)
       : '';
   if (!scriptContent) {
-    throw new Error('剧本内容为空，请先生成剧集内容');
+    throw new Error('Script content is empty; please generate the episode content first');
   }
 
   const characters = db.prepare(
     'SELECT id, name FROM characters WHERE drama_id = ? AND deleted_at IS NULL ORDER BY name ASC'
   ).all(episode.drama_id);
-  let characterList = '无角色';
+  let characterList = 'No characters';
   if (characters.length > 0) {
     characterList = '[' + characters.map((c) => `{"id": ${c.id}, "name": "${(c.name || '').replace(/"/g, '\\"')}"}`).join(', ') + ']';
   }
@@ -1186,7 +1190,7 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
   const scenes = db.prepare(
     'SELECT id, location, time FROM scenes WHERE drama_id = ? AND deleted_at IS NULL ORDER BY location ASC, time ASC'
   ).all(episode.drama_id);
-  let sceneList = '无场景';
+  let sceneList = 'No scenes';
   if (scenes.length > 0) {
     sceneList = '[' + scenes.map((s) => `{"id": ${s.id}, "location": "${(s.location || '').replace(/"/g, '\\"')}", "time": "${(s.time || '').replace(/"/g, '\\"')}"}`).join(', ') + ']';
   }
@@ -1194,7 +1198,7 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
   const props = db.prepare(
     'SELECT id, name, type FROM props WHERE drama_id = ? AND deleted_at IS NULL ORDER BY id ASC'
   ).all(episode.drama_id);
-  let propList = '无道具';
+  let propList = 'No props';
   if (props.length > 0) {
     propList = '[' + props.map((p) => `{"id": ${p.id}, "name": "${(p.name || '').replace(/"/g, '\\"')}"${p.type ? `, "type": "${p.type.replace(/"/g, '\\"')}"` : ''}}`).join(', ') + ']';
   }
@@ -1203,9 +1207,9 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
   const taskLabel = promptI18n.formatUserPrompt(cfg, 'task_label');
   const taskInstruction = promptI18n.formatUserPrompt(cfg, 'task_instruction');
   
-  // 处理分镜数量和时长约束
+  // Handle storyboard count and duration constraints
   let extraConstraint = '';
-  // 宽松判断：只要有值（包括字符串形式的数字），就尝试转换并添加约束
+  // Lenient check: whenever there is a value (including numeric strings), try to convert it and add the constraint
   if (storyboardCount) {
     const countVal = Number(storyboardCount);
     if (Number.isFinite(countVal) && countVal > 0) {
@@ -1220,7 +1224,7 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
       if (durationLabel) extraConstraint += `\n${durationLabel}`;
     }
   }
-  // 当同时指定总时长和数量时，补充单镜 duration 说明（与项目「每段秒数」一致时勿用总÷镜压短）
+  // When both total duration and count are specified, add a per-shot duration note (do not squeeze shots short with total ÷ count when it matches the project's "seconds per segment")
   if (storyboardCount && videoDuration && effectiveShotDuration) {
     const isEn = promptI18n.isEnglish(cfg);
     const clipFromProject = videoClipDuration && Number(videoClipDuration) > 0;
@@ -1231,12 +1235,12 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
       if (isEn) {
         extraConstraint += `\nEach shot "duration" field: prioritize **~${clip}s per shot** (project clip-length setting); ±1s OK. Total ~${Number(videoDuration)}s and ~${Number(storyboardCount)} shots are overall planning hints—do NOT force every shot to ~${implied}s (total÷count) when it conflicts with the project clip length.`;
       } else {
-        extraConstraint += `\n每个镜头的 **duration** 请优先按项目「每段约 **${clip} 秒**」填写（可 ±1 秒微调）。全片总时长约 ${Number(videoDuration)} 秒、镜头数约 ${Number(storyboardCount)} 为整体规划参考，**禁止**为机械凑「总时长÷镜数」（约 ${implied}s）而把每镜普遍写成过短镜头；除非该镜对白与动作为实需的极短镜头。`;
+        extraConstraint += `\nFor each shot, please set **duration** primarily to the project's "about **${clip} seconds** per segment" (adjustable by ±1 second). The total runtime of about ${Number(videoDuration)} seconds and about ${Number(storyboardCount)} shots are overall planning references; **do not** mechanically make every shot too short just to hit "total duration ÷ shot count" (about ${implied}s), unless a shot's dialogue and action genuinely require a very short shot.`;
       }
     } else if (isEn) {
       extraConstraint += `\nEach shot target duration: approximately ${effectiveShotDuration}s (= total ${Number(videoDuration)}s ÷ ${Number(storyboardCount)} shots). Set each shot's duration field to this value, adjusting ±1s for dialogue/action length.`;
     } else {
-      extraConstraint += `\n每镜头目标时长：约 ${effectiveShotDuration} 秒（= 总时长 ${Number(videoDuration)}s ÷ ${Number(storyboardCount)} 个镜头）。每个镜头的 duration 字段请设为此值，可根据对话/动作长短适当调整 ±1 秒。`;
+      extraConstraint += `\nTarget duration per shot: about ${effectiveShotDuration} seconds (= total duration ${Number(videoDuration)}s ÷ ${Number(storyboardCount)} shots). Set each shot's duration field to this value, adjusting by ±1 second as the dialogue/action length requires.`;
     }
   }
 
@@ -1265,8 +1269,8 @@ function generateStoryboard(db, log, episodeId, model, style, storyboardCount, v
 
   let systemPrompt = promptI18n.getStoryboardSystemPrompt(cfg);
 
-  // 当用户指定了分镜数量时，在系统提示词后追加最高优先级覆盖指令，
-  // 使"目标数量"优先于默认的"一动作一镜头、禁止合并"原则
+  // When the user specifies a storyboard count, append a highest-priority override instruction after the system prompt,
+  // so the "target count" takes priority over the default "one action, one shot; do not merge" principle
   if (storyboardCount && Number(storyboardCount) > 0) {
     const targetCount = Number(storyboardCount);
     const isEn = systemPrompt.includes('[Role]');
@@ -1277,12 +1281,12 @@ This requirement OVERRIDES the "one action = one shot, no merging" rule above.
 You MUST merge related consecutive actions into fewer shots OR split key moments into more shots to reach this target.
 Do NOT produce a shot count far from ${targetCount} under any circumstance.`;
     } else {
-      systemPrompt += `\n\n【最高优先级——用户指定分镜数量】
-用户要求生成恰好 ${targetCount} 个分镜（允许 ±10% 的偏差，即 ${Math.floor(targetCount * 0.9)}~${Math.ceil(targetCount * 1.1)} 个均可接受）。
-此要求优先级高于上述所有原则，包括"一动作一镜头、禁止合并"的规则。
-- 若动作较多、自然拆分超过目标数量，请将相关联的连续小动作合并为一个镜头
-- 若动作较少、自然拆分不足目标数量，请将重要场景或情绪转折拆分为多个镜头
-- 严禁生成数量与 ${targetCount} 相差悬殊的分镜方案`;
+      systemPrompt += `\n\n[Highest priority — user-specified storyboard count]
+The user requires exactly ${targetCount} storyboards (±10% tolerance is allowed, i.e. ${Math.floor(targetCount * 0.9)}–${Math.ceil(targetCount * 1.1)} are acceptable).
+This requirement takes priority over all principles above, including the "one action, one shot; do not merge" rule.
+- If there are many actions and natural splitting exceeds the target count, merge related consecutive small actions into one shot
+- If there are few actions and natural splitting falls short of the target count, split important scenes or emotional turns into multiple shots
+- Never produce a storyboard plan whose count differs greatly from ${targetCount}`;
     }
   }
 
@@ -1292,8 +1296,8 @@ Do NOT produce a shot count far from ${targetCount} under any circumstance.`;
       systemPrompt += `\n\n[HIGHEST PRIORITY — NARRATION / VO MODE]
 The user enabled narrator voice-over for the whole episode. Every shot object MUST include non-empty "narration" (≥1 sentence). Shot 1 MUST have an opening VO hook (time/place/mood). Shots 1 and 2 MUST NOT both have empty narration. Empty "narration" is NOT allowed in this mode.`;
     } else {
-      systemPrompt += `\n\n【最高优先级——解说旁白已开启】
-用户已开启全片解说：每个分镜的 narration 必须为非空字符串（至少一句）。第 1 镜必须有开场解说。第 1、2 镜禁止同时留空 narration。本模式下不允许 narration 为空。`;
+      systemPrompt += `\n\n[Highest priority — narration is enabled]
+The user has enabled narration for the whole film: each storyboard's narration must be a non-empty string (at least one line). Shot 1 must have opening narration. Shots 1 and 2 must not both have empty narration. Narration must not be empty in this mode.`;
     }
   }
 
@@ -1319,10 +1323,10 @@ The user enabled narrator voice-over for the whole episode. Every shot object MU
   });
 
   setImmediate(() => {
-    // 传入 imageRatio 同时覆盖 default_video_ratio 和 default_image_ratio，
-    // 确保分镜图/视频提示词、场景提取提示词都使用项目设定的比例
+    // Passing imageRatio overrides both default_video_ratio and default_image_ratio,
+    // ensuring storyboard image/video prompts and scene extraction prompts all use the project-set ratio
     const runCfg = { ...cfg, style: { ...(cfg?.style || {}), default_video_ratio: imageRatio, default_image_ratio: imageRatio } };
-    // 如果 model 为 null，则传 undefined，让 generateText 内部去兜底找默认配置
+    // If model is null, pass undefined and let generateText find the default config as a fallback
     const clipSec =
       videoClipDuration && Number(videoClipDuration) > 0 ? Number(videoClipDuration) : null;
     processStoryboardGeneration(
@@ -1341,13 +1345,13 @@ The user enabled narrator voice-over for the whole episode. Every shot object MU
     );
   });
 
-  return { task_id: task.id, status: 'pending', message: '分镜生成任务已创建，正在后台处理...' };
+  return { task_id: task.id, status: 'pending', message: 'Storyboard generation task created, processing in the background...' };
 }
 
 
 /**
- * 分镜绑定角色的 id 列表（#38）。
- * 权威顺序与 universalSegmentPromptBundle 一致：storyboards.characters JSON → storyboard_characters 关联表。
+ * The id list of characters bound to a storyboard (#38).
+ * Authoritative order matches universalSegmentPromptBundle: storyboards.characters JSON → storyboard_characters link table.
  */
 function loadStoryboardCharacterIds(db, storyboardId) {
   const sid = Number(storyboardId);
@@ -1376,7 +1380,7 @@ function loadStoryboardCharacterIds(db, storyboardId) {
   return [...new Set(ids.filter((n) => Number.isFinite(n) && n > 0))];
 }
 
-/** 按 id 列表读取角色造型：本剧 characters 优先，缺失时回退角色库 character_libraries */
+/** Read character appearances by id list: this drama's characters first, falling back to the character library character_libraries when missing */
 function loadCharacterAppearanceRows(db, ids) {
   const uniq = [...new Set((ids || []).map(Number).filter((n) => Number.isFinite(n) && n > 0))];
   if (uniq.length === 0) return [];
@@ -1402,8 +1406,8 @@ function loadCharacterAppearanceRows(db, ids) {
 }
 
 /**
- * 分镜角色造型文本（#38）：每行一个角色，无造型信息的角色跳过。
- * 供视频提示词注入，修复「主角已指定造型但每次生成视频形象随机」。
+ * Storyboard character appearance text (#38): one character per line; characters without appearance info are skipped.
+ * For injection into video prompts, fixing "the protagonist's look is specified but each video generation randomizes it".
  */
 function buildCharacterAppearanceText(db, storyboardId) {
   const rows = loadCharacterAppearanceRows(db, loadStoryboardCharacterIds(db, storyboardId));
@@ -1463,7 +1467,7 @@ function rebuildVideoPromptForStoryboard(db, log, storyboardId) {
   db.prepare('UPDATE storyboards SET video_prompt = ?, updated_at = ? WHERE id = ?').run(videoPrompt, now, sbId);
 
   if (log?.info) {
-    log.info('[分镜] 已按最新规则重建 video_prompt', {
+    log.info('[Storyboard] video_prompt rebuilt with the latest rules', {
       id: sbId,
       len: videoPrompt.length,
       has_character_appearances: !!characterAppearances,
@@ -1503,33 +1507,33 @@ function buildSplitPlansFromStoryboard(row) {
   const narrationText = row.narration != null ? String(row.narration).trim() : '';
   const segmentCount = dialogueEntries.length + (narrationText ? 1 : 0);
   if (segmentCount < 2) {
-    throw new Error('当前分镜仅有一段对白或旁白，无需拆镜');
+    throw new Error('The current storyboard has only one dialogue or narration segment; no need to split');
   }
   if (dialogueEntries.length === 0 && narrationText) {
-    throw new Error('仅有旁白无法按对白拆镜');
+    throw new Error('Only narration exists; cannot split by dialogue');
   }
 
   const allSpeakers = dialogueEntries.map((d) => d.speaker).filter(Boolean);
   const plans = [];
 
   for (const { speaker, text } of dialogueEntries) {
-    const who = speaker || '角色';
+    const who = speaker || 'Character';
     const others = allSpeakers.filter((n) => n && n !== who);
-    const closed = others.length ? others.join('、') : '对方';
-    const isReporter = /记者/.test(who) || who === '小雅';
+    const closed = others.length ? others.join(', ') : 'the other person';
+    const isReporter = /记者|reporter/i.test(who) || who === '小雅' || who === 'Xiao Ya';
     plans.push({
       type: 'dialogue',
       speaker: who,
       dialogue: `${who}：${text}`,
       narration: null,
-      title: `${(row.title || '分镜').trim()}·${who}对白`,
+      title: `${(row.title || 'Storyboard').trim()} · ${who} dialogue`,
       duration: durationForSplitSegment('dialogue', text),
       action: isReporter
-        ? `采访场景，${who}面向对方发问，仅${who}开口说话，${closed}闭口聆听无口型。`
-        : `镜头聚焦${who}，仅${who}开口对口型说话，${closed}全程闭口无口型。`,
-      result: isReporter ? `${closed}保持静默聆听。` : `${who}完成台词，情绪鲜明。`,
-      shot_type: isReporter ? row.shot_type || '中景' : '近景',
-      movement: isReporter ? row.movement || '固定' : '推镜',
+        ? `Interview scene: ${who} faces the other person and asks questions; only ${who} speaks with lip movement, ${closed} listens with mouth closed and no lip movement.`
+        : `The camera focuses on ${who}; only ${who} speaks with lip-sync, ${closed} keeps their mouth closed throughout with no lip movement.`,
+      result: isReporter ? `${closed} stays silent and listens.` : `${who} finishes the lines with vivid emotion.`,
+      shot_type: isReporter ? row.shot_type || 'medium' : 'close-up',
+      movement: isReporter ? row.movement || 'static' : 'push in',
     });
   }
 
@@ -1538,18 +1542,18 @@ function buildSplitPlansFromStoryboard(row) {
       inferPrimaryOnScreenCharacter(
         { action: row.action, result: row.result, title: row.title, dialogue: row.dialogue },
         allSpeakers
-      ) || allSpeakers[allSpeakers.length - 1] || '角色';
+      ) || allSpeakers[allSpeakers.length - 1] || 'Character';
     plans.push({
       type: 'narration',
       speaker: null,
       dialogue: null,
       narration: narrationText,
-      title: `${(row.title || '分镜').trim()}·画外旁白`,
+      title: `${(row.title || 'Storyboard').trim()} · Off-screen narration`,
       duration: durationForSplitSegment('narration', narrationText),
-      action: `${focus}在画面中保持静止，双唇闭合，无口型，听画外纪录片旁白。`,
-      result: `${focus}表情维持强硬自信，无唇动。`,
-      shot_type: '近景',
-      movement: row.movement || '固定',
+      action: `${focus} stays still in frame, lips closed, no lip movement, listening to the off-screen documentary narration.`,
+      result: `${focus} keeps a tough, confident expression, with no lip movement.`,
+      shot_type: 'close-up',
+      movement: row.movement || 'static',
     });
   }
 
@@ -1623,17 +1627,17 @@ function updateStoryboardAsSplitSegment(db, sbId, baseRow, plan, now) {
 }
 
 /**
- * 按对白/旁白拆成多条分镜（每条仅一人说话或仅旁白），解决多角色同镜串音。
+ * Split into multiple storyboards by dialogue/narration (each with only one speaker or only narration), solving multi-character same-shot audio bleed.
  * @returns {{ source_id, storyboard_ids, created_count, plans_summary }}
  */
 function splitStoryboardByAudio(db, log, storyboardId) {
   const sbId = Number(storyboardId);
-  if (!Number.isFinite(sbId) || sbId <= 0) throw new Error('无效的分镜 id');
+  if (!Number.isFinite(sbId) || sbId <= 0) throw new Error('Invalid storyboard id');
 
   const row = db
     .prepare('SELECT * FROM storyboards WHERE id = ? AND deleted_at IS NULL')
     .get(sbId);
-  if (!row) throw new Error('分镜不存在');
+  if (!row) throw new Error('Storyboard does not exist');
 
   const plans = buildSplitPlansFromStoryboard(row);
   const extraCount = plans.length - 1;
@@ -1665,7 +1669,7 @@ function splitStoryboardByAudio(db, log, storyboardId) {
 
   const summary = plans.map((p) => `${p.duration}s ${p.title}`).join('；');
   if (log?.info) {
-    log.info('[分镜] 按对白拆镜完成', { source_id: sbId, storyboard_ids: storyboardIds, plans: summary });
+    log.info('[Storyboard] Split by dialogue done', { source_id: sbId, storyboard_ids: storyboardIds, plans: summary });
   }
 
   const storyboardService = require('./storyboardService');
@@ -1683,11 +1687,11 @@ module.exports = {
   dedupeStoryboardRowsByNumber,
   getStoryboardsForEpisode,
   generateStoryboard,
-  /** 与分镜入库时一致的「视频提示词」拼装（供经典模式润色等复用） */
+  /** "Video prompt" assembly consistent with storyboard insertion (reused for classic-mode polish, etc.) */
   composeStoryboardVideoPrompt: generateVideoPrompt,
-  /** AI 分镜对象的入库字段计算（含角色造型注入，供测试与复用） */
+  /** Insertion-field computation for AI storyboard objects (including character appearance injection, for tests and reuse) */
   deriveStoryboardFieldsFromAi,
-  /** 批量入库（与后台任务同一 deriveOpts 通道，供测试与复用） */
+  /** Batch insertion (same deriveOpts channel as the background task, for tests and reuse) */
   saveStoryboards,
   rebuildVideoPromptForStoryboard,
   splitStoryboardByAudio,

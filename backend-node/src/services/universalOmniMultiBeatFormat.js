@@ -1,15 +1,15 @@
 /**
- * 全能模式 universal_segment_text 统一格式：多子分镜段落（与 generate/polish 接口一致）
+ * Omni-mode universal_segment_text unified format: multi-shot paragraphs (shared by the generate / polish endpoints)
  */
 
 const DEFAULT_LINE3 =
-  '环境、光影与陈设定性参考 @图片1。若 @图片1 为宫格或多画面拼图，禁止成片复刻其分格或并列布局，仅提取统一的室内空间与光线语义；须单镜头完整连续画面。';
+  'Environment, lighting and set dressing are a qualitative reference for @Image1. If @Image1 is a grid or multi-panel collage, do not reproduce its panels or side-by-side layout in the finished video; only extract the unified indoor space and lighting meaning; the shot must be a single continuous take.';
 
 function trim(s) {
   return s != null && String(s).trim() ? String(s).trim() : '';
 }
 
-/** 保留多行，仅规范换行 */
+/** Keep multiple lines, only normalize line breaks */
 function normalizeUniversalSegmentTextNewlines(text) {
   if (!text) return '';
   return String(text)
@@ -18,13 +18,13 @@ function normalizeUniversalSegmentTextNewlines(text) {
     .trim();
 }
 
-/** 根据总秒数决定子分镜数 M（约每 5 秒一拍，1–8） */
+/** Decide the shot count M from the total seconds (about one beat per 5 seconds, 1-8) */
 function chooseBeatCount(durationSec) {
   const dur = Math.max(1, Math.min(120, Math.round(Number(durationSec) || 5)));
   return Math.min(8, Math.max(1, Math.round(dur / 5)));
 }
 
-/** 将总秒数拆成 M 个正整数且和为 dur */
+/** Split the total seconds into M positive integers summing to dur */
 function splitDurationSeconds(dur, m) {
   const base = Math.floor(dur / m);
   const rem = dur - base * m;
@@ -32,22 +32,22 @@ function splitDurationSeconds(dur, m) {
 }
 
 /**
- * 分镜批量生成时模型未返回 universal_segment_text 时的多行兜底
+ * Multi-line fallback when the model returns no universal_segment_text during batch storyboard generation
  */
 function buildFallbackUniversalMultiBeatText(sb, d, styleHint) {
   const dur = Math.max(1, Number(d.durationSec) || 5);
   const M = chooseBeatCount(dur);
   const secs = splitDurationSeconds(dur, M);
-  const loc = [sb?.location, sb?.time].filter(Boolean).join('，').trim() || '叙事空间';
-  const act = trim(d.action) || '人物在场景内完成本镜戏核动作';
+  const loc = [sb?.location, sb?.time].filter(Boolean).join(', ').trim() || 'narrative space';
+  const act = trim(d.action) || 'the character completes this shot\'s core action in the scene';
   const res = trim(d.result);
   const dia = trim(d.dialogue);
   const narr = trim(d.narration);
   const atm = trim(sb?.atmosphere);
-  const styleTail = trim(styleHint) || '电影感叙事';
-  const styleLine = `画面风格和类型: 真人写实, 电影风格, 高清画质, ${styleTail}`;
+  const styleTail = trim(styleHint) || 'cinematic storytelling';
+  const styleLine = `Visual style and type: live-action realistic, cinematic style, HD quality, ${styleTail}`;
 
-  const lines = [styleLine, `生成一个由以下${M}个分镜组成的视频。`, DEFAULT_LINE3];
+  const lines = [styleLine, `Generate a video made of the following ${M} shots.`, DEFAULT_LINE3];
 
   for (let k = 0; k < M; k++) {
     const tk = secs[k];
@@ -55,23 +55,23 @@ function buildFallbackUniversalMultiBeatText(sb, d, styleHint) {
     const isLast = k === M - 1;
     let body = '';
     if (isFirst) {
-      body = `镜头从 @图片1 的${loc}建立画面起，平稳缓推向戏眼；@图片2 处于${act.slice(0, 80)}，${atm ? `${atm}，` : ''}光影随空间纵深拉开。`;
+      body = `The camera opens on the ${loc} from @Image1 and pushes in smoothly toward the heart of the action; @Image2 is ${act.slice(0, 80)}${atm ? `, ${atm},` : ''} with light and shadow opening up along the depth of the space.`;
     } else if (isLast) {
-      body = `镜头徐徐拉回或推近收束；@图片2 ${res || '完成本镜动作阶段'}，情绪落点明确。`;
+      body = `The camera slowly pulls back or pushes in to close the shot; @Image2 ${res || 'completes this shot\'s stage of the action'}, landing the emotion clearly.`;
     } else {
-      body = `镜头继续推进，跟住 @图片2 的动作节奏，${act.slice(0, 100)}，运镜含定镜与缓推轨衔接。`;
+      body = `The camera keeps moving, following @Image2\'s rhythm of movement, ${act.slice(0, 100)}, with static framing and slow push-in moves joined together.`;
     }
     if (dia && (isLast || (M <= 2 && k === M - 1))) {
-      body += ` @图片2 说："${dia.replace(/"/g, '')}"`;
+      body += ` @Image2 says: "${dia.replace(/"/g, '')}"`;
     } else if (!dia && k === M - 1) {
-      body += ' 无对白。';
+      body += ' No dialogue.';
     } else if (!dia && k < M - 1) {
-      body += ' 无对白。';
+      body += ' No dialogue.';
     }
     if (narr && isLast) {
-      body += ` 旁白（画面无声）："${narr.replace(/"/g, '')}"`;
+      body += ` Narration (silent on screen): "${narr.replace(/"/g, '')}"`;
     }
-    lines.push(`分镜${k + 1}： ${tk}秒: ${body}`);
+    lines.push(`Shot ${k + 1}: ${tk} seconds: ${body}`);
   }
   return lines.join('\n');
 }

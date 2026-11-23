@@ -20,7 +20,7 @@ storage:
   type: local
   local_path: ./data/storage
   base_url: http://localhost:5679/static
-# 异步视频任务轮询总超时（分钟）；省略或 ≤0 时默认 30
+# Total timeout for async video task polling (minutes); when omitted or ≤0, defaults to 30
 video:
   generation_timeout_minutes: 30
 ai:
@@ -40,9 +40,9 @@ vendor_lock:
   enabled: false
   config_file: ai-configs-qudao.json
 image_proxy:
-  expire_hours: 2   # 按图床实际 TTL 调整
+  expire_hours: 2   # Adjust to the image host actual TTL
   use_for_video: true
-  # 图床上传超时（秒），避免网络不通时长时间卡住
+  # Image-host upload timeout (seconds), to avoid hanging for a long time when the network is down
   upload_timeout_seconds: 180
   upload_max_attempts: 2
   # upload_url: https://imageproxy.zhongzhuan.chat/api/upload

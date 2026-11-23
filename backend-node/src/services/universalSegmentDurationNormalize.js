@@ -1,8 +1,8 @@
 /**
- * 规范化全能片段里「分镜k： X秒:」时长：单条时对齐总时长；多条时按比例缩放使秒数之和等于 totalSec。
+ * Normalize the durations in an omni segment's "Shot k: X seconds:" headers: with a single shot, align to the total duration; with several, scale proportionally so the seconds sum to totalSec.
  * @param {string} text
- * @param {string} durationLabel 展示用总时长（与 totalSec 一致，如 "15" 或 "5.5"）
- * @param {number} totalSec 本条数据库分镜/API 片段总秒数
+ * @param {string} durationLabel total duration for display (matches totalSec, e.g. "15" or "5.5")
+ * @param {number} totalSec total seconds for this database storyboard / API clip
  */
 function normalizeUniversalSegmentShotDurations(text, durationLabel, totalSec) {
   if (!text || typeof text !== 'string' || !durationLabel) return text;
@@ -12,7 +12,7 @@ function normalizeUniversalSegmentShotDurations(text, durationLabel, totalSec) {
   const lines = text.split(/\r?\n/);
   /** @type {{ i: number, k: number, sec: number, rest: string }[]} */
   const hits = [];
-  const headRe = /^\s*分镜(\d+)\s*[:：]\s*([\d.]+)\s*秒\s*[:：]\s*/i;
+  const headRe = /^\s*Shot(\d+)\s*:\s*([\d.]+)\s*seconds?\s*:\s*/i;
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(headRe);
     if (!m) continue;
@@ -37,7 +37,7 @@ function normalizeUniversalSegmentShotDurations(text, durationLabel, totalSec) {
 
   if (uniq.length === 1 && uniq[0].k === 1) {
     const { i } = uniq[0];
-    lines[i] = lines[i].replace(headRe, `分镜1： ${durationLabel}秒: `);
+    lines[i] = lines[i].replace(headRe, `Shot 1: ${durationLabel} seconds: `);
     return lines.join('\n');
   }
 
@@ -66,7 +66,7 @@ function normalizeUniversalSegmentShotDurations(text, durationLabel, totalSec) {
   for (let j = 0; j < uniq.length; j++) {
     const { i, k } = uniq[j];
     const lab = fmt(newSecs[j]);
-    lines[i] = lines[i].replace(headRe, `分镜${k}： ${lab}秒: `);
+    lines[i] = lines[i].replace(headRe, `Shot ${k}: ${lab} seconds: `);
   }
   return lines.join('\n');
 }

@@ -1,47 +1,47 @@
 /**
  * angleService.js
- * 结构化视角服务：8方向 × 4俯仰 × 3景别 = 96种视角组合
- * 每种组合生成精确的英文镜头描述片段，供图片生成 prompt 使用。
+ * Structured angle service: 8 directions x 4 pitch levels x 3 shot sizes = 96 angle combinations
+ * Each combination produces a precise English shot description fragment for image generation prompts.
  *
- * 字段说明（storyboards 表扩展字段）：
- *   angle_h  TEXT  水平方向（front/front_left/left/back_left/back/back_right/right/front_right）
- *   angle_v  TEXT  俯仰角度（worm/low/eye_level/high）
- *   angle_s  TEXT  景别（close_up/medium/wide）
+ * Field notes (extended storyboards table fields):
+ *   angle_h  TEXT  horizontal direction (front/front_left/left/back_left/back/back_right/right/front_right)
+ *   angle_v  TEXT  pitch angle (worm/low/eye_level/high)
+ *   angle_s  TEXT  shot size (close_up/medium/wide)
  */
 
-// ─── 枚举定义 ────────────────────────────────────────────────────────────────
+// ─── Enum definitions ────────────────────────────────────────────────────────────────
 
-/** 水平方向：8方向 */
+/** Horizontal direction: 8 directions */
 const HORIZONTAL = {
-  front:       'front',        // 正面
-  front_left:  'front_left',   // 前左斜（45°）
-  left:        'left',         // 正侧面
-  back_left:   'back_left',    // 后左斜（135°）
-  back:        'back',         // 正背面
-  back_right:  'back_right',   // 后右斜
-  right:       'right',        // 正右侧
-  front_right: 'front_right',  // 前右斜
+  front:       'front',        // front
+  front_left:  'front_left',   // front-left diagonal (45 deg)
+  left:        'left',         // straight side profile
+  back_left:   'back_left',    // back-left diagonal (135 deg)
+  back:        'back',         // straight back
+  back_right:  'back_right',   // back-right diagonal
+  right:       'right',        // straight right side
+  front_right: 'front_right',  // front-right diagonal
 };
 
-/** 俯仰角度：4等级 */
+/** Pitch angle: 4 levels */
 const ELEVATION = {
-  worm:      'worm',      // 极低角度仰拍（虫眼视角）
-  low:       'low',       // 低角度仰拍
-  eye_level: 'eye_level', // 平视
-  high:      'high',      // 高角度俯拍（鸟瞰）
+  worm:      'worm',      // extreme low-angle upward shot (worm's-eye view)
+  low:       'low',       // low-angle upward shot
+  eye_level: 'eye_level', // eye level
+  high:      'high',      // high-angle downward shot (bird's-eye view)
 };
 
-/** 景别：3等级 */
+/** Shot size: 3 levels */
 const SHOT_SIZE = {
-  close_up: 'close_up', // 近景/特写
-  medium:   'medium',   // 中景
-  wide:     'wide',     // 远景/全景
+  close_up: 'close_up', // close-up
+  medium:   'medium',   // medium shot
+  wide:     'wide',     // long / wide shot
 };
 
-// ─── 英文 prompt 片段生成 ─────────────────────────────────────────────────────
+// ─── English prompt fragment generation ─────────────────────────────────────────────────────
 
 /**
- * 水平方向描述
+ * Horizontal direction descriptions
  */
 const HORIZONTAL_DESC = {
   front:       'shooting from the front',
@@ -55,7 +55,7 @@ const HORIZONTAL_DESC = {
 };
 
 /**
- * 俯仰角度描述
+ * Pitch angle descriptions
  */
 const ELEVATION_DESC = {
   worm:      'extreme low-angle worm\'s eye view, camera near ground pointing sharply upward, strong upward perspective distortion, background shows sky/ceiling',
@@ -65,7 +65,7 @@ const ELEVATION_DESC = {
 };
 
 /**
- * 景别描述（含构图建议）
+ * Shot size descriptions (with composition notes)
  */
 const SHOT_SIZE_DESC = {
   close_up: 'close-up shot (face/bust framing), subject fills most of frame, shallow depth of field, background softly blurred',
@@ -74,11 +74,11 @@ const SHOT_SIZE_DESC = {
 };
 
 /**
- * 生成完整的镜头描述英文片段
- * @param {string} h - 水平方向（HORIZONTAL 枚举值）
- * @param {string} v - 俯仰角度（ELEVATION 枚举值）
- * @param {string} s - 景别（SHOT_SIZE 枚举值）
- * @returns {string} 英文 prompt 片段
+ * Build the complete English shot description fragment
+ * @param {string} h - horizontal direction (a HORIZONTAL enum value)
+ * @param {string} v - pitch angle (an ELEVATION enum value)
+ * @param {string} s - shot size (a SHOT_SIZE enum value)
+ * @returns {string} English prompt fragment
  */
 function toPromptFragment(h, v, s) {
   const hDesc = HORIZONTAL_DESC[h] || HORIZONTAL_DESC.front;
@@ -87,10 +87,10 @@ function toPromptFragment(h, v, s) {
   return `${sDesc}, ${vDesc}, ${hDesc}`;
 }
 
-// ─── 旧文本解析（向后兼容） ────────────────────────────────────────────────────
+// ─── Legacy text parsing (backward compatible) ────────────────────────────────────────────────────
 
 /**
- * 中文关键字 → 枚举值映射（宽松匹配）
+ * Legacy keyword -> enum value mapping (loose matching). Chinese keywords are kept so older stored values still parse.
  */
 const ZH_H_MAP = [
   { keys: ['背后', '背面', '从背', 'back'],                          val: 'back' },
@@ -127,9 +127,9 @@ function matchMap(text, map) {
 }
 
 /**
- * 从旧版自由文本的 angle 字段解析出结构化三元组
- * @param {string} angleText - 旧 angle 字段值（如 "俯拍中景"、"side low"）
- * @param {string} shotType  - 旧 shot_type 字段值（可辅助景别判断）
+ * Parse the structured triplet out of the legacy free-text angle field
+ * @param {string} angleText - legacy angle field value (e.g. "high-angle medium shot", "side low")
+ * @param {string} shotType  - legacy shot_type field value (can help judge the shot size)
  * @returns {{ h: string, v: string, s: string }}
  */
 function parseFromLegacyText(angleText, shotType = '') {
@@ -143,7 +143,7 @@ function parseFromLegacyText(angleText, shotType = '') {
 }
 
 /**
- * 从旧版 angle 文本直接生成完整英文 prompt 片段（快捷方法）
+ * Generate the complete English prompt fragment directly from legacy angle text (shortcut)
  * @param {string} angleText
  * @param {string} shotType
  * @returns {string}
@@ -154,21 +154,21 @@ function fromLegacyText(angleText, shotType = '') {
 }
 
 /**
- * 将结构化 angle 三元组转换为简短中文标签（用于前端展示）
+ * Convert the structured angle triplet into a short label (for frontend display). The function name is kept for compatibility; labels are now English.
  * @param {string} h
  * @param {string} v
  * @param {string} s
  * @returns {string}
  */
 function toChineseLabel(h, v, s) {
-  const hLabel = { front:'正面', front_left:'前左', left:'左侧', back_left:'后左', back:'背面', back_right:'后右', right:'右侧', front_right:'前右' }[h] || '正面';
-  const vLabel = { worm:'虫眼仰', low:'仰拍', eye_level:'平视', high:'俯拍' }[v] || '平视';
-  const sLabel = { close_up:'特写', medium:'中景', wide:'远景' }[s] || '中景';
+  const hLabel = { front:'Front', front_left:'Front-left', left:'Left side', back_left:'Back-left', back:'Back', back_right:'Back-right', right:'Right side', front_right:'Front-right' }[h] || 'Front';
+  const vLabel = { worm:'Worm\'s-eye up', low:'Low-angle up', eye_level:'Eye level', high:'High-angle down' }[v] || 'Eye level';
+  const sLabel = { close_up:'Close-up', medium:'Medium shot', wide:'Long shot' }[s] || 'Medium shot';
   return `${sLabel}·${vLabel}·${hLabel}`;
 }
 
 /**
- * 列出所有 96 种视角组合（用于管理后台展示）
+ * List all 96 angle combinations (for the admin display)
  * @returns {Array<{ h, v, s, label, prompt_fragment }>}
  */
 function listAllAngles() {
@@ -187,23 +187,23 @@ function listAllAngles() {
   return result;
 }
 
-// ─── 镜头运动 ────────────────────────────────────────────────────────────────
+// ─── Camera movement ────────────────────────────────────────────────────────────────
 
-/** 镜头运动枚举值 */
+/** Camera movement enum values */
 const MOVEMENT = {
-  static:    'static',    // 固定
-  push:      'push',      // 推镜
-  pull:      'pull',      // 拉镜
-  pan:       'pan',       // 横摇
-  tilt:      'tilt',      // 纵摇（上下摇）
-  tracking:  'tracking',  // 跟镜
-  crane_up:  'crane_up',  // 升镜
-  crane_dn:  'crane_dn',  // 降镜
-  orbit:     'orbit',     // 环绕
-  handheld:  'handheld',  // 手持
+  static:    'static',    // static
+  push:      'push',      // push in
+  pull:      'pull',      // pull out
+  pan:       'pan',       // pan
+  tilt:      'tilt',      // tilt (up/down)
+  tracking:  'tracking',  // tracking
+  crane_up:  'crane_up',  // crane up
+  crane_dn:  'crane_dn',  // crane down
+  orbit:     'orbit',     // orbit
+  handheld:  'handheld',  // handheld
 };
 
-/** 镜头运动 → 英文 prompt */
+/** Camera movement -> English prompt */
 const MOVEMENT_DESC = {
   static:   'static locked shot, no camera movement, tripod-mounted',
   push:     'slow push-in dolly shot, camera gradually moves closer to subject',
@@ -217,7 +217,7 @@ const MOVEMENT_DESC = {
   handheld: 'handheld shot, subtle natural camera shake, documentary feel',
 };
 
-/** 中文关键字 → movement 枚举 */
+/** Legacy keyword -> movement enum (Chinese keywords kept for older stored values) */
 const ZH_MOVEMENT_MAP = [
   { keys: ['固定', '不动', 'static', 'locked'],                      val: 'static'   },
   { keys: ['推镜', '推进', '推', 'push in', 'dolly in', 'push'],    val: 'push'     },
@@ -232,16 +232,16 @@ const ZH_MOVEMENT_MAP = [
 ];
 
 /**
- * 将中文运动描述或枚举值转换为英文 prompt 片段
- * @param {string} movement - 中文或枚举值
+ * Convert a movement description or enum value into an English prompt fragment
+ * @param {string} movement - a legacy description or an enum value
  * @returns {string|null}
  */
 function movementToPrompt(movement) {
   if (!movement) return null;
   const m = String(movement).trim();
-  // 先尝试直接枚举匹配
+  // Try a direct enum match first
   if (MOVEMENT_DESC[m]) return MOVEMENT_DESC[m];
-  // 再尝试中文关键字匹配
+  // Then try the legacy keyword match
   const lower = m.toLowerCase();
   for (const entry of ZH_MOVEMENT_MAP) {
     if (entry.keys.some(k => lower.includes(k.toLowerCase()))) {
@@ -251,25 +251,25 @@ function movementToPrompt(movement) {
   return null;
 }
 
-// ─── 灯光风格 ────────────────────────────────────────────────────────────────
+// ─── Lighting styles ────────────────────────────────────────────────────────────────
 
-/** 灯光风格枚举值 */
+/** Lighting style enum values */
 const LIGHTING = {
-  natural:      'natural',       // 自然光
-  front:        'front',         // 顺光
-  side:         'side',          // 侧光
-  backlit:      'backlit',       // 逆光
-  top:          'top',           // 顶光
-  under:        'under',         // 底光
-  soft:         'soft',          // 柔光
-  dramatic:     'dramatic',      // 戏剧光（明暗对比）
-  golden_hour:  'golden_hour',   // 黄金时段
-  blue_hour:    'blue_hour',     // 蓝调时刻
-  night:        'night',         // 夜景/低调光
-  neon:         'neon',          // 霓虹/赛博朋克
+  natural:      'natural',       // natural light
+  front:        'front',         // front light
+  side:         'side',          // side light
+  backlit:      'backlit',       // backlight
+  top:          'top',           // top light
+  under:        'under',         // under light
+  soft:         'soft',          // soft light
+  dramatic:     'dramatic',      // dramatic light (chiaroscuro)
+  golden_hour:  'golden_hour',   // golden hour
+  blue_hour:    'blue_hour',     // blue hour
+  night:        'night',         // night scene / low-key light
+  neon:         'neon',          // neon / cyberpunk
 };
 
-/** 灯光风格 → 英文 prompt */
+/** Lighting style -> English prompt */
 const LIGHTING_DESC = {
   natural:     'natural ambient lighting, soft and even illumination',
   front:       'flat front lighting, even illumination, minimal shadows',
@@ -285,7 +285,7 @@ const LIGHTING_DESC = {
   neon:        'vivid neon lighting, colored artificial lights, cyberpunk atmosphere',
 };
 
-/** 灯光中文 → 枚举 */
+/** Legacy lighting keywords -> enum (Chinese keywords kept for older stored values) */
 const ZH_LIGHTING_MAP = [
   { keys: ['自然光', '日光', 'natural'],          val: 'natural'     },
   { keys: ['顺光', '正面光', 'front light'],      val: 'front'       },
@@ -314,17 +314,17 @@ function lightingToPrompt(lighting) {
   return null;
 }
 
-// ─── 景深 ─────────────────────────────────────────────────────────────────────
+// ─── Depth of field ─────────────────────────────────────────────────────────────────────
 
-/** 景深枚举值 */
+/** Depth of field enum values */
 const DEPTH_OF_FIELD = {
-  extreme_shallow: 'extreme_shallow', // 极浅景深
-  shallow:         'shallow',         // 浅景深
-  medium:          'medium',          // 中景深
-  deep:            'deep',            // 深景深（全焦）
+  extreme_shallow: 'extreme_shallow', // extremely shallow depth of field
+  shallow:         'shallow',         // shallow depth of field
+  medium:          'medium',          // medium depth of field
+  deep:            'deep',            // deep depth of field (full focus)
 };
 
-/** 景深 → 英文 prompt */
+/** Depth of field -> English prompt */
 const DOF_DESC = {
   extreme_shallow: 'extreme shallow depth of field, razor-thin focus plane, heavy creamy bokeh background',
   shallow:         'shallow depth of field, subject in sharp focus, background softly blurred with bokeh',
@@ -332,12 +332,12 @@ const DOF_DESC = {
   deep:            'deep focus, everything sharp from foreground to background, wide depth of field',
 };
 
-/** 景深中文 → 枚举 */
+/** Legacy depth-of-field keywords -> enum (Chinese keywords kept for older stored values) */
 const ZH_DOF_MAP = [
   { keys: ['极浅', '大光圈', 'extreme shallow', 'razor thin'],   val: 'extreme_shallow' },
-  { keys: ['浅景深', '浅', 'shallow', 'bokeh'],                  val: 'shallow'         },
-  { keys: ['中景深', '适中', 'medium dof'],                      val: 'medium'          },
-  { keys: ['深景深', '全焦', '超焦', 'deep focus', 'deep dof'],  val: 'deep'            },
+  { keys: ['浅Depth of field', '浅', 'shallow', 'bokeh'],                  val: 'shallow'         },
+  { keys: ['中Depth of field', '适中', 'medium dof'],                      val: 'medium'          },
+  { keys: ['深Depth of field', '全焦', '超焦', 'deep focus', 'deep dof'],  val: 'deep'            },
 ];
 
 function dofToPrompt(dof) {
@@ -354,7 +354,7 @@ function dofToPrompt(dof) {
 }
 
 /**
- * 生成完整摄影参数描述（景别/俯仰/方向 + 运动 + 灯光 + 景深）
+ * Build the complete camera parameter description (shot size / pitch / direction + movement + lighting + depth of field)
  */
 function toCinematicFragment(h, v, s, movement, lighting, dof) {
   const parts = [toPromptFragment(h, v, s)];
@@ -367,12 +367,12 @@ function toCinematicFragment(h, v, s, movement, lighting, dof) {
   return parts.join(', ');
 }
 
-// ─── 快速推断（无 AI，基于现有字段关键字匹配）────────────────────────────────
+// ─── Fast inference (no AI, keyword matching on existing fields) ────────────────────────────────
 
 /**
- * 从分镜已有字段快速推断 movement / lighting_style / depth_of_field
- * 用于老分镜批量补全，以及新分镜 AI 未输出该字段时的兜底。
- * @param {object} sb - 分镜对象（含 atmosphere, time, angle_s, shot_type, movement 等）
+ * Quickly infer movement / lighting_style / depth_of_field from a storyboard's existing fields
+ * Used to bulk-fill older storyboards, and as a fallback when the AI did not output the field for a new storyboard.
+ * @param {object} sb - storyboard object (with atmosphere, time, angle_s, shot_type, movement, etc.)
  * @returns {{ movement: string|null, lighting_style: string|null, depth_of_field: string|null }}
  */
 function inferPhotographyParams(sb) {
@@ -382,7 +382,7 @@ function inferPhotographyParams(sb) {
   const action = (sb.action || '').toLowerCase();
   const combined = `${atm} ${time} ${desc} ${action}`;
 
-  // ── 灯光推断（按优先级排列）──
+  // ── Lighting inference (in priority order) ──
   let lighting = null;
   if (/霓虹|赛博|neon|cyberpunk/.test(combined))                              lighting = 'neon';
   else if (/逆光|背光|backlit|轮廓光|rim light/.test(combined))               lighting = 'backlit';
@@ -398,7 +398,7 @@ function inferPhotographyParams(sb) {
   else if (/自然光|日光|阳光|natural light|sunlight/.test(combined))          lighting = 'natural';
   else if (/白天|清晨|午后|daytime|morning|afternoon/.test(combined))         lighting = 'natural';
 
-  // ── 景深推断（依据景别）──
+  // ── Depth of field inference (by shot size) ──
   let dof = null;
   const angleS = sb.angle_s || '';
   const shotType = (sb.shot_type || '').toLowerCase();
@@ -410,11 +410,11 @@ function inferPhotographyParams(sb) {
     dof = 'medium';
   }
 
-  // ── 运镜推断（从 movement 中文兜底到枚举）──
+  // ── Movement inference (fall back from a legacy movement value to the enum) ──
   let movement = null;
   const rawMovement = (sb.movement || '').trim();
   if (rawMovement) {
-    // 已经是枚举值直接用，否则尝试中文映射
+    // Use it directly when it is already an enum value, otherwise try the legacy mapping
     movement = MOVEMENT_DESC[rawMovement] ? rawMovement : null;
     if (!movement) {
       const lower = rawMovement.toLowerCase();
@@ -425,7 +425,7 @@ function inferPhotographyParams(sb) {
         }
       }
     }
-    if (!movement) movement = rawMovement; // 保留原始中文，生图时动态翻译
+    if (!movement) movement = rawMovement; // Keep the raw value; it is translated dynamically during image generation
   }
 
   return { movement: movement || null, lighting_style: lighting, depth_of_field: dof };

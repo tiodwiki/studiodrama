@@ -1,187 +1,187 @@
-# LocalMiniDrama 后端服务
+# LocalMiniDrama Backend Service
 
-**Node.js + Express + SQLite · 纯 JavaScript · 无 TypeScript**
+**Node.js + Express + SQLite · Pure JavaScript · No TypeScript**
 
-→ [项目主页](../README.md) | [快速开始](../docs/quickstart.md) | [AI 配置](../docs/configuration.md) | [版本历史](../docs/changelog.md) | [作者故事](../docs/story.md) | [English](../docs/en.md)
+→ [Project Home](../README.md) | [Quick Start](../docs/quickstart.md) | [AI Configuration](../docs/configuration.md) | [Version History](../docs/changelog.md) | [Author's Story](../docs/story.md) | [English](../docs/en.md)
 
-**官方仓库：**
+**Official repositories:**
 [![GitHub](https://img.shields.io/badge/GitHub-xuanyustudio%2FLocalMiniDrama-181717?logo=github)](https://github.com/xuanyustudio/LocalMiniDrama)
 [![Gitee](https://img.shields.io/badge/Gitee-bi__shang__a%2Flocalminidrama-C71D23?logo=gitee)](https://gitee.com/bi_shang_a/localminidrama)
 [![AtomGit](https://img.shields.io/badge/AtomGit-xuanyustudio%2FLocalMiniDrama-0052D9)](https://atomgit.com/xuanyustudio/LocalMiniDrama)
 
-> 遇到问题或有功能建议，欢迎在 [GitHub Issues](https://github.com/xuanyustudio/LocalMiniDrama/issues) 或 [Gitee Issues](https://gitee.com/bi_shang_a/localminidrama/issues) 提交反馈。
+> If you run into problems or have feature suggestions, please submit feedback in [GitHub Issues](https://github.com/xuanyustudio/LocalMiniDrama/issues) or [Gitee Issues](https://gitee.com/bi_shang_a/localminidrama/issues).
 
-> **本包版本：** `1.2.9`（与仓库根目录 [CHANGELOG](../CHANGELOG.md)、前端与桌面 `package.json` 对齐）
-
----
-
-## 目录
-
-- [环境要求](#环境要求)
-- [安装与启动](#安装与启动)
-- [目录结构](#目录结构)
-- [配置文件](#配置文件)
-- [API 接口总览](#api-接口总览)
-- [数据库说明](#数据库说明)
-- [各大平台中转站示例配置](#各大平台中转站示例配置)
-- [AI 服务集成](#ai-服务集成)
-- [开发说明](#开发说明)
+> **This package version:** `1.2.9` (aligned with the repo-root [CHANGELOG](../CHANGELOG.md) and the frontend `package.json`)
 
 ---
 
-## 环境要求
+## Contents
 
-| 依赖 | 版本 |
+- [Requirements](#requirements)
+- [Installation and Setup](#installation-and-setup)
+- [Directory Structure](#directory-structure)
+- [Configuration File](#configuration-file)
+- [API Overview](#api-overview)
+- [Database](#database)
+- [Platform Relay Example Configurations](#platform-relay-example-configurations)
+- [AI Service Integration](#ai-service-integration)
+- [Development Notes](#development-notes)
+
+---
+
+## Requirements
+
+| Dependency | Version |
 |------|------|
 | Node.js | >= 18 |
-| npm | 随 Node.js 附带 |
+| npm | Bundled with Node.js |
 
 ---
 
-## 安装与启动
+## Installation and Setup
 
 ```bash
 cd backend-node
 
-# 安装依赖
+# Install dependencies
 npm install
 
-# 复制配置文件
+# Copy the configuration file
 cp configs/config.example.yaml configs/config.yaml
 # Windows: copy configs\config.example.yaml configs\config.yaml
 
-# 编辑 config.yaml，填入 AI API 配置（也可通过前端「AI 配置」页面管理）
+# Edit config.yaml and fill in your AI API configuration (you can also manage it from the frontend "AI Config" page)
 
-# 首次运行：初始化数据库表
+# First run: initialize the database tables
 npm run migrate
 
-# 生产启动（默认端口 5679）
+# Start in production (default port 5679)
 npm start
 
-# 开发模式（nodemon 热重载）
+# Development mode (nodemon hot reload)
 npm run dev
 ```
 
-启动成功后终端输出：
+When startup succeeds, the terminal prints:
 ```
 Server started on port 5679
 ```
 
 ---
 
-## 目录结构
+## Directory Structure
 
 ```
 backend-node/
 ├── configs/
-│   ├── config.example.yaml     # 配置模板（提交到 Git）
-│   └── config.yaml             # 实际配置（不提交，自行创建）
+│   ├── config.example.yaml     # Configuration template (committed to Git)
+│   └── config.yaml             # Actual configuration (not committed; create it yourself)
 ├── data/
-│   ├── drama_generator.db      # SQLite 数据库
-│   └── storage/                # 生成的图片/视频本地文件
-│       ├── images/             # 分镜生成图
-│       ├── characters/         # 角色图
-│       ├── scenes/             # 场景图
-│       ├── videos/             # 生成的视频片段
-│       └── merged/             # 合成后的完整视频
+│   ├── drama_generator.db      # SQLite database
+│   └── storage/                # Locally stored generated images/videos
+│       ├── images/             # Storyboard images
+│       ├── characters/         # Character images
+│       ├── scenes/             # Scene images
+│       ├── videos/             # Generated video clips
+│       └── merged/             # Merged full videos
 ├── migrations/
-│   ├── 01_init.sql             # 初始建表
-│   ├── 02_local_path.sql       # 本地路径字段
+│   ├── 01_init.sql             # Initial table creation
+│   ├── 02_local_path.sql       # Local path fields
 │   └── 03_async_tasks_frame_prompts.sql
 ├── src/
-│   ├── app.js                  # Express 应用（路由注册、中间件）
-│   ├── server.js               # HTTP 服务入口
-│   ├── logger.js               # 日志（pino）
-│   ├── response.js             # 统一响应格式工具
+│   ├── app.js                  # Express app (route registration, middleware)
+│   ├── server.js               # HTTP server entry point
+│   ├── logger.js               # Logging (pino)
+│   ├── response.js             # Unified response format helpers
 │   ├── config/
-│   │   └── index.js            # YAML 配置加载
+│   │   └── index.js            # YAML configuration loading
 │   ├── db/
-│   │   ├── index.js            # better-sqlite3 连接
-│   │   └── migrate.js          # 启动时自动补列（ensureColumns）
+│   │   ├── index.js            # better-sqlite3 connection
+│   │   └── migrate.js          # Automatic column patching on startup (ensureColumns)
 │   ├── routes/
-│   │   ├── index.js            # 路由总入口
-│   │   ├── drama.js            # 剧本 / 导出 / 导入
-│   │   ├── videos.js           # 视频生成任务
-│   │   ├── images.js           # 图片生成任务
-│   │   ├── tasks.js            # 异步任务查询
-│   │   ├── aiConfig.js         # AI 服务商配置 CRUD
-│   │   ├── settings.js         # 全局设置
-│   │   └── static.js           # 静态文件服务（/static）
+│   │   ├── index.js            # Main router entry point
+│   │   ├── drama.js            # Dramas / export / import
+│   │   ├── videos.js           # Video generation tasks
+│   │   ├── images.js           # Image generation tasks
+│   │   ├── tasks.js            # Async task queries
+│   │   ├── aiConfig.js         # AI provider configuration CRUD
+│   │   ├── settings.js         # Global settings
+│   │   └── static.js           # Static file serving (/static)
 │   └── services/
-│       ├── dramaService.js             # 剧本 CRUD 与数据组装
-│       ├── episodeStoryboardService.js # 分镜生成核心逻辑
-│       ├── imageService.js             # 图片生成任务处理
-│       ├── videoService.js             # 视频生成任务处理
-│       ├── videoMergeService.js        # 视频合并（ffmpeg）
-│       ├── videoClient.js              # 视频 API 调用（Volcengine 等）
-│       ├── imageClient.js              # 图片 API 调用（DashScope 等）
-│       ├── characterGenerationService.js  # 角色提取与生成
-│       ├── characterLibraryService.js     # 角色库管理
-│       ├── backgroundExtractionService.js # 场景背景提取
-│       ├── propExtractionService.js       # 道具提取
-│       ├── propImageGenerationService.js  # 道具图片生成
-│       ├── framePromptService.js          # 首/尾帧提示词生成
-│       ├── dramaExportService.js          # 工程导出为 ZIP
-│       ├── dramaImportService.js          # ZIP 工程导入
-│       ├── promptI18n.js                  # 多语言提示词模板
-│       └── uploadService.js              # 本地文件存储管理
-└── tools/                      # 辅助脚本（数据迁移等）
+│       ├── dramaService.js             # Drama CRUD and data assembly
+│       ├── episodeStoryboardService.js # Core storyboard generation logic
+│       ├── imageService.js             # Image generation task handling
+│       ├── videoService.js             # Video generation task handling
+│       ├── videoMergeService.js        # Video merging (ffmpeg)
+│       ├── videoClient.js              # Video API calls (Volcengine, etc.)
+│       ├── imageClient.js              # Image API calls (DashScope, etc.)
+│       ├── characterGenerationService.js  # Character extraction and generation
+│       ├── characterLibraryService.js     # Character library management
+│       ├── backgroundExtractionService.js # Scene background extraction
+│       ├── propExtractionService.js       # Prop extraction
+│       ├── propImageGenerationService.js  # Prop image generation
+│       ├── framePromptService.js          # First/last frame prompt generation
+│       ├── dramaExportService.js          # Project export as ZIP
+│       ├── dramaImportService.js          # ZIP project import
+│       ├── promptI18n.js                  # Multilingual prompt templates
+│       └── uploadService.js              # Local file storage management
+└── tools/                      # Helper scripts (data migration, etc.)
 ```
 
 ---
 
-## 配置文件
+## Configuration File
 
-`configs/config.yaml` 主要配置项：
+Main settings in `configs/config.yaml`:
 
 ```yaml
 server:
-  port: 5679                      # HTTP 服务端口
+  port: 5679                      # HTTP server port
 
 database:
-  path: ./data/drama_generator.db # SQLite 文件路径
+  path: ./data/drama_generator.db # SQLite file path
 
 storage:
-  local_path: ./data/storage      # 图片/视频本地存储根目录
+  local_path: ./data/storage      # Local storage root for images/videos
 
-language: zh                      # 提示词语言（zh / en）
+language: zh                      # Prompt language (zh / en)
 
 style:
-  default_style: realistic         # 默认绘图风格
-  default_image_ratio: "16:9"      # 默认图片比例
-  default_video_ratio: "16:9"      # 默认视频比例
+  default_style: realistic         # Default drawing style
+  default_image_ratio: "16:9"      # Default image aspect ratio
+  default_video_ratio: "16:9"      # Default video aspect ratio
 ```
 
-> AI 服务配置（API Key、模型名、端点 URL）通过前端「AI 配置」页面管理，存储于数据库 `ai_service_configs` 表，无需手动编辑 YAML。
+> AI service configuration (API keys, model names, endpoint URLs) is managed from the frontend "AI Config" page and stored in the database `ai_service_configs` table — no need to edit the YAML by hand.
 
 ---
 
-## 各大平台中转站示例配置
+## Platform Relay Example Configurations
 
-仓库根目录（与 `backend-node` 同级）下的 [`各大平台中转站配置/`](https://github.com/xuanyustudio/LocalMiniDrama/tree/main/%E5%90%84%E5%A4%A7%E5%B9%B3%E5%8F%B0%E4%B8%AD%E8%BD%AC%E7%AB%99%E9%85%8D%E7%BD%AE) 提供多家常见中转站的 **完整 JSON 示例**，可直接对照导入前端「AI 配置」，再改为自己的 Key 与地址。
+[`platform-relay-configs/`](https://github.com/xuanyustudio/LocalMiniDrama/tree/main/platform-relay-configs) at the repo root (next to `backend-node`) provides **complete JSON examples** for several common relay providers. Import one directly into the frontend "AI Config" page and replace it with your own key and address.
 
-| 文件 | 说明 |
+| File | Description |
 |------|------|
-| `使用说明.txt` | 导入后需将 **每一条** 服务里的 `api_key` 换成自己的 |
-| `302ai-302.json` | 302.AI 示例 |
-| `云雾ai.json` | 云雾 AI 示例 |
-| `向量.json` | 向量平台示例 |
-| `飞儿api-ffir.cn.json` | 飞儿 API 示例 |
+| `使用说明.txt` | After importing, replace the `api_key` in **every** service with your own |
+| `302ai-302.json` | 302.AI example |
+| `云雾ai.json` | Yunwu AI example |
+| `向量.json` | Vector example |
+| `飞儿api-ffir.cn.json` | Fei'er API example |
 
-**示意图（与 JSON 互补）：**
+**Screenshots (complementing the JSON):**
 
-- [官方即梦 2.0 配置](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/%E5%90%84%E5%A4%A7%E5%B9%B3%E5%8F%B0%E4%B8%AD%E8%BD%AC%E7%AB%99%E9%85%8D%E7%BD%AE/%E5%AE%98%E6%96%B9%E5%8D%B3%E6%A2%A62.0%E9%85%8D%E7%BD%AE.png)
-- [本地反向代理即梦 Free API 配置](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/%E5%90%84%E5%A4%A7%E5%B9%B3%E5%8F%B0%E4%B8%AD%E8%BD%AC%E7%AB%99%E9%85%8D%E7%BD%AE/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png)
+- [Official Jimeng 2.0 configuration](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/platform-relay-configs/%E5%AE%98%E6%96%B9%E5%8D%B3%E6%A2%A62.0%E9%85%8D%E7%BD%AE.png)
+- [Local reverse-proxy Jimeng Free API configuration](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/platform-relay-configs/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png)
 
-若中转商控制台中的商品名（如「即梦 2.0」）与示例里的 **模型 ID**（如 `doubao-seedream-4-0-250828`）表述不一致，以对方实际开放的模型 ID 为准，并在本系统中与 JSON 保持一致。更多面向最终用户的说明见仓库根目录 [项目主页 `index.html`](../index.html) 中的「AI 与各大平台中转站」区块（发布页展示用）。
+If a relay provider's dashboard lists a product name (e.g. "Jimeng 2.0") that differs from the **model ID** in the example (e.g. `doubao-seedream-4-0-250828`), go by the model ID the provider actually offers, and keep it consistent with the JSON in this system. For more end-user guidance, see the "AI and Platform Relays" section of the project home page [`index.html`](../index.html) (shown on the published page).
 
 ---
 
-## API 接口总览
+## API Overview
 
-所有接口前缀：`/api/v1`
+All endpoints share the prefix: `/api/v1`
 
-响应统一格式：
+Unified response format:
 ```json
 {
   "success": true,
@@ -189,7 +189,7 @@ style:
   "timestamp": "2026-01-01T00:00:00.000Z"
 }
 ```
-错误响应：
+Error response:
 ```json
 {
   "success": false,
@@ -198,156 +198,156 @@ style:
 }
 ```
 
-### 剧集（Drama）
+### Dramas
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/dramas` | 获取剧集列表（分页） |
-| POST | `/dramas` | 创建新剧集 |
-| GET | `/dramas/:id` | 获取剧集详情（含集数、角色、场景等） |
-| PUT | `/dramas/:id` | 更新剧集信息 |
-| DELETE | `/dramas/:id` | 软删除剧集 |
-| GET | `/dramas/:id/export` | 导出工程 ZIP |
-| POST | `/dramas/import` | 导入工程 ZIP（multipart/form-data，字段名 `file`） |
-| GET | `/dramas/stats` | 统计信息 |
+| GET | `/dramas` | List dramas (paginated) |
+| POST | `/dramas` | Create a new drama |
+| GET | `/dramas/:id` | Get drama details (episodes, characters, scenes, etc.) |
+| PUT | `/dramas/:id` | Update drama info |
+| DELETE | `/dramas/:id` | Soft-delete a drama |
+| GET | `/dramas/:id/export` | Export the project as a ZIP |
+| POST | `/dramas/import` | Import a project ZIP (multipart/form-data, field name `file`) |
+| GET | `/dramas/stats` | Statistics |
 
-### 集数（Episode）
+### Episodes
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/episodes/:id` | 获取集数详情 |
-| PUT | `/episodes/:id` | 更新集数（剧本内容、标题等） |
-| POST | `/dramas/:id/episodes` | 新增集数 |
-| DELETE | `/episodes/:id` | 删除集数 |
+| GET | `/episodes/:id` | Get episode details |
+| PUT | `/episodes/:id` | Update an episode (script content, title, etc.) |
+| POST | `/dramas/:id/episodes` | Add an episode |
+| DELETE | `/episodes/:id` | Delete an episode |
 
-### 分镜（Storyboard）
+### Storyboards
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/episodes/:id/storyboards` | 获取集数所有分镜 |
-| POST | `/episodes/:id/generate-storyboard` | 触发分镜生成任务 |
-| PUT | `/storyboards/:id` | 更新分镜字段 |
+| GET | `/episodes/:id/storyboards` | Get all storyboards for an episode |
+| POST | `/episodes/:id/generate-storyboard` | Trigger storyboard generation |
+| PUT | `/storyboards/:id` | Update storyboard fields |
 
-### 图片生成（Image）
+### Image Generation
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| POST | `/images` | 创建图片生成任务 |
-| GET | `/images/:id` | 查询任务状态 |
-| GET | `/storyboards/:id/images` | 获取分镜所有图片 |
-| POST | `/storyboards/:id/images/upload` | 手动上传图片 |
+| POST | `/images` | Create an image generation task |
+| GET | `/images/:id` | Query task status |
+| GET | `/storyboards/:id/images` | Get all images for a storyboard |
+| POST | `/storyboards/:id/images/upload` | Manually upload an image |
 
-### 视频生成（Video）
+### Video Generation
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| POST | `/videos` | 创建视频生成任务 |
-| GET | `/videos/:id` | 查询任务状态 |
-| POST | `/episodes/:id/merge-video` | 触发视频合并 |
-| GET | `/episodes/:id/merge-status` | 查询合并进度 |
+| POST | `/videos` | Create a video generation task |
+| GET | `/videos/:id` | Query task status |
+| POST | `/episodes/:id/merge-video` | Trigger video merging |
+| GET | `/episodes/:id/merge-status` | Query merge progress |
 
-### AI 配置（AI Config）
+### AI Config
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/ai-configs` | 获取所有 AI 配置 |
-| POST | `/ai-configs` | 新增配置 |
-| PUT | `/ai-configs/:id` | 修改配置 |
-| DELETE | `/ai-configs/:id` | 删除配置 |
-| POST | `/ai-configs/:id/test` | 测试连接 |
-| POST | `/ai-configs/preset/dashscope` | 一键创建通义预设 |
-| POST | `/ai-configs/preset/volcengine` | 一键创建火山预设 |
+| GET | `/ai-configs` | Get all AI configurations |
+| POST | `/ai-configs` | Add a configuration |
+| PUT | `/ai-configs/:id` | Edit a configuration |
+| DELETE | `/ai-configs/:id` | Delete a configuration |
+| POST | `/ai-configs/:id/test` | Test the connection |
+| POST | `/ai-configs/preset/dashscope` | Create the DashScope preset in one click |
+| POST | `/ai-configs/preset/volcengine` | Create the Volcengine preset in one click |
 
-### 异步任务（Task）
+### Async Tasks
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/tasks/:id` | 查询任务状态与进度 |
-| GET | `/tasks` | 获取任务列表 |
+| GET | `/tasks/:id` | Query task status and progress |
+| GET | `/tasks` | List tasks |
 
-### 角色与素材库
+### Characters and Asset Libraries
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 |------|------|------|
-| GET | `/dramas/:id/characters` | 获取剧集角色 |
-| POST | `/dramas/:id/characters/extract` | 从剧本提取角色（触发任务） |
-| POST | `/characters/:id/generate-image` | 生成角色图片 |
-| GET | `/dramas/:id/scenes` | 获取剧集场景 |
-| POST | `/episodes/:id/extract-backgrounds` | 提取场景背景（触发任务） |
-| GET | `/dramas/:id/props` | 获取剧集道具 |
-| POST | `/episodes/:id/extract-props` | 从剧本提取道具（触发任务） |
-| POST | `/props/:id/generate-image` | 生成道具图片 |
+| GET | `/dramas/:id/characters` | Get a drama's characters |
+| POST | `/dramas/:id/characters/extract` | Extract characters from the script (triggers a task) |
+| POST | `/characters/:id/generate-image` | Generate a character image |
+| GET | `/dramas/:id/scenes` | Get a drama's scenes |
+| POST | `/episodes/:id/extract-backgrounds` | Extract scene backgrounds (triggers a task) |
+| GET | `/dramas/:id/props` | Get a drama's props |
+| POST | `/episodes/:id/extract-props` | Extract props from the script (triggers a task) |
+| POST | `/props/:id/generate-image` | Generate a prop image |
 
-### 静态文件
+### Static Files
 
-| 路径 | 说明 |
+| Path | Description |
 |------|------|
-| `GET /static/*` | 访问 `data/storage/` 下的图片/视频文件 |
+| `GET /static/*` | Access image/video files under `data/storage/` |
 
 ---
 
-## 数据库说明
+## Database
 
-使用 better-sqlite3（同步 API），数据库文件为单个 SQLite 文件。
+Uses better-sqlite3 (synchronous API); the database is a single SQLite file.
 
-**主要数据表：**
+**Main tables:**
 
-| 表名 | 说明 |
+| Table | Description |
 |------|------|
-| `dramas` | 剧集基本信息（标题、类型、风格、metadata） |
-| `episodes` | 集数（所属剧集、剧本内容） |
-| `storyboards` | 分镜（所属集数、台词、动作、提示词等） |
-| `characters` | 角色（所属剧集、外貌描述、图片路径） |
-| `episode_characters` | 角色-集数关联表（多对多） |
-| `scenes` | 场景（所属剧集/集数、位置、时间、提示词） |
-| `props` | 道具（所属剧集/集数、类型、描述） |
-| `image_generations` | 图片生成任务记录（状态、本地路径） |
-| `video_generations` | 视频生成任务记录（状态、本地路径、参数） |
-| `video_merges` | 视频合并任务记录 |
-| `ai_service_configs` | AI 服务商配置（API Key、模型、端点） |
-| `async_tasks` | 通用异步任务（分镜生成、角色提取等） |
-| `character_libraries` | 全局/剧集角色素材库 |
-| `scene_libraries` | 全局/剧集场景素材库 |
-| `prop_libraries` | 全局/剧集道具素材库 |
+| `dramas` | Drama basics (title, genre, style, metadata) |
+| `episodes` | Episodes (parent drama, script content) |
+| `storyboards` | Storyboards (parent episode, dialogue, actions, prompts, etc.) |
+| `characters` | Characters (parent drama, appearance description, image path) |
+| `episode_characters` | Character–episode join table (many-to-many) |
+| `scenes` | Scenes (parent drama/episode, location, time, prompt) |
+| `props` | Props (parent drama/episode, type, description) |
+| `image_generations` | Image generation task records (status, local path) |
+| `video_generations` | Video generation task records (status, local path, parameters) |
+| `video_merges` | Video merge task records |
+| `ai_service_configs` | AI provider configuration (API keys, models, endpoints) |
+| `async_tasks` | Generic async tasks (storyboard generation, character extraction, etc.) |
+| `character_libraries` | Global/drama character asset libraries |
+| `scene_libraries` | Global/drama scene asset libraries |
+| `prop_libraries` | Global/drama prop asset libraries |
 
-**字段约定：**
-- `deleted_at IS NULL` — 所有查询均过滤软删除记录
-- `metadata TEXT` — JSON 字符串，存储扩展属性（如 `aspect_ratio`、`video_clip_duration`）
-- `local_path TEXT` — 相对于 `storage/` 根目录的相对路径
+**Field conventions:**
+- `deleted_at IS NULL` — all queries filter out soft-deleted records
+- `metadata TEXT` — JSON string holding extended attributes (e.g. `aspect_ratio`, `video_clip_duration`)
+- `local_path TEXT` — path relative to the `storage/` root
 
-**数据库迁移：**
-- `npm run migrate` — 运行 `migrations/` 目录下的 SQL 文件
-- 每次服务启动时自动执行 `ensureColumns()`，确保所有列存在（支持旧数据库升级）
+**Database migrations:**
+- `npm run migrate` — runs the SQL files in the `migrations/` directory
+- On every service startup, `ensureColumns()` runs automatically to make sure all columns exist (supports upgrading older databases)
 
 ---
 
-## AI 服务集成
+## AI Service Integration
 
-### 图片生成流程
+### Image generation flow
 
-1. 前端调用 `POST /images` → 创建 `image_generations` 记录（status=pending）
-2. `imageService.js` 异步处理：调用配置好的图片 API → 下载图片到本地 → 更新记录（status=completed, local_path）
-3. 前端轮询 `GET /images/:id` 直到 status=completed
+1. The frontend calls `POST /images` → creates an `image_generations` record (status=pending)
+2. `imageService.js` processes it asynchronously: calls the configured image API → downloads the image locally → updates the record (status=completed, local_path)
+3. The frontend polls `GET /images/:id` until status=completed
 
-**支持的图片 API：**
-- DashScope（通义万象）：`POST /api/v1/services/aigc/text2image/image-synthesis`
-- Volcengine（豆包）：`POST /api/v3/images/generations`（OpenAI 兼容格式）
+**Supported image APIs:**
+- DashScope (Tongyi Wanxiang): `POST /api/v1/services/aigc/text2image/image-synthesis`
+- Volcengine (Doubao): `POST /api/v3/images/generations` (OpenAI-compatible format)
 
-### 即梦（Seedream）Volcengine 图生图与文生图
+### Jimeng (Seedream) Volcengine image-to-image and text-to-image
 
-- 分镜 **图生图**（`storyboard_image`）与 **文生图**（`image`）中，凡使用 `doubao-seedream-*` 系列模型，均走 `imageClient.js` 的 **Volcengine 图片协议**分支；配置项 **`api_protocol`** 须为 `volcengine`，`base_url`、`endpoint` 需与所用中转站文档一致，勿与纯 OpenAI 兼容条目混用。
-- 中转商界面若标注为「即梦 2.0」等名称，请以对方返回的 **模型 ID** 为准（示例中常见 `doubao-seedream-4-0-250828`、`doubao-seedream-4-5-251128` 等），与 [各大平台中转站示例配置](#各大平台中转站示例配置) 中的 JSON 对照修改即可。
-- **Seedream 4.5+** 对输出像素有下限（约 1920×1920 等效面积）；`imageClient.js` 会在请求前对过小尺寸做等比放大（`fixSeedreamSize`）。若仍报错，请结合中转站错误信息检查模型与尺寸。
+- In storyboard **image-to-image** (`storyboard_image`) and **text-to-image** (`image`), any use of a `doubao-seedream-*` model goes through the **Volcengine image protocol** branch in `imageClient.js`; the config option **`api_protocol`** must be `volcengine`, and `base_url` and `endpoint` must match the relay provider's documentation — do not mix them with plain OpenAI-compatible entries.
+- If a relay provider's UI labels a model "Jimeng 2.0" or similar, go by the **model ID** it returns (common examples in the samples: `doubao-seedream-4-0-250828`, `doubao-seedream-4-5-251128`) and adjust it against the JSON in [Platform Relay Example Configurations](#platform-relay-example-configurations).
+- **Seedream 4.5+** has a minimum output size (about 1920×1920 equivalent area); `imageClient.js` scales up undersized requests proportionally before sending (`fixSeedreamSize`). If you still get an error, check the model and size against the relay provider's error message.
 
-**图片尺寸：** 系统根据项目 `metadata.aspect_ratio` 自动计算符合服务商最低要求的分辨率（最低 3,686,400 像素）。
+**Image size:** the system automatically computes a resolution from the project's `metadata.aspect_ratio` that meets the provider's minimum requirements (minimum 3,686,400 pixels).
 
-### 视频生成流程
+### Video generation flow
 
-1. 前端调用 `POST /videos` → 创建 `video_generations` 记录
-2. `videoService.js` 异步处理：调用视频 API → 轮询任务状态 → 下载到本地
-3. 前端轮询 `GET /videos/:id` 直到 status=completed
+1. The frontend calls `POST /videos` → creates a `video_generations` record
+2. `videoService.js` processes it asynchronously: calls the video API → polls the task status → downloads the result locally
+3. The frontend polls `GET /videos/:id` until status=completed
 
-**视频参数（Volcengine 经典 Seedance 单链路，示例）：**
+**Video parameters (Volcengine classic Seedance single-link example):**
 ```json
 {
   "model": "doubao-seedance-1-0-pro-250528",
@@ -361,51 +361,51 @@ style:
 }
 ```
 
-**火山方舟 Seedance 2.0 · 全能 / 多参考图（`volcengine_omni`）：**
+**Volcengine Ark Seedance 2.0 · Omni / multi-reference-image (`volcengine_omni`):**
 
-- 在前端「AI 配置 → 视频生成」选择接口规范 **`volcengine_omni`**，厂商仍为火山引擎；**Base URL** 一般为 `https://ark.cn-beijing.volces.com/api/v3`；**模型**填控制台接入点（如 `doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`）。
-- 与制作页分镜 **「全能模式」** 配合：首条为文本提示，其余参考图为场景/角色/道具/分镜主图等，每张 **`role: reference_image`**；方舟侧最多取 **9** 张。
-- **Seedance 2.x** 请求时长会在后端吸附到 **4–15 秒**；默认走 `POST /v1/videos/generations`（可用配置 **Endpoint** 覆盖）。实现见 `videoClient.js`（`volcengine_omni` 分支）。
+- In the frontend, under "AI Config → Video Generation", select the interface spec **`volcengine_omni`**; the vendor is still Volcengine. The **Base URL** is usually `https://ark.cn-beijing.volces.com/api/v3`, and the **model** is the endpoint from your console (e.g. `doubao-seedance-2-0-260128`, `doubao-seedance-2-0-fast-260128`).
+- Works with the storyboard **"Omni mode"** on the production page: the first item is a text prompt, and the remaining reference images are the scene/character/prop/storyboard main image, each with **`role: reference_image`**; Ark takes at most **9** of them.
+- **Seedance 2.x** request durations snap to **4–15 seconds** on the backend; by default it calls `POST /v1/videos/generations` (overridable with the **Endpoint** config). See `videoClient.js` (the `volcengine_omni` branch).
 
-**可灵 Omni（`kling_omni`）** 同样支持分镜全能模式的多图参考与片段描述-only 提交逻辑，配置方式见前端 AI 配置页说明。
+**Kling Omni (`kling_omni`)** also supports multi-image references and description-only clip submission in storyboard Omni mode; see the frontend AI Config page for how to configure it.
 
-### 提示词国际化
+### Prompt internationalization
 
-`promptI18n.js` 管理所有提示词模板，支持中文（zh）和英文（en）两套模板，通过 `config.yaml` 中的 `language` 字段切换。
+`promptI18n.js` manages all prompt templates, with Chinese (zh) and English (en) sets, switched via the `language` field in `config.yaml`.
 
 ---
 
-## 开发说明
+## Development Notes
 
-### 添加新的 AI 服务商
+### Adding a new AI provider
 
-1. 在 `imageClient.js` 或 `videoClient.js` 中添加新的 `provider` 分支
-2. 实现对应的 API 调用逻辑
-3. 在前端「AI 配置」页面新增服务商选项（`AIConfigContent.vue`）
+1. Add a new `provider` branch in `imageClient.js` or `videoClient.js`
+2. Implement the corresponding API call logic
+3. Add the new provider option on the frontend "AI Config" page (`AIConfigContent.vue`)
 
-### Jimeng AI API（自建即梦 OpenAI 兼容服务）
+### Jimeng AI API (self-hosted Jimeng OpenAI-compatible service)
 
-若使用「视频 → 厂商 **Jimeng AI API（自建即梦免费 API）**」：
+If you use "Video → Vendor **Jimeng AI API (self-hosted Jimeng free API)**":
 
-1. 自行克隆并启动第三方即梦逆向/兼容服务项目（如 `jimeng-free-api-all`），按对方 README 安装依赖与 Chromium，默认监听端口以对方文档为准（常见 `8000`）。
-2. 在本系统 AI 配置中填写 **Base URL**（如 `http://127.0.0.1:8000`）、**API Key** 填即梦 **Session**（多个用英文逗号分隔）。
-3. 后端会请求对方 `POST /v1/videos/generations`（可用配置项 **Endpoint** 覆盖路径），Seedance 多图场景需分镜带参考图；返回为同步 `data[0].url`，无需轮询。
+1. Clone and start a third-party Jimeng reverse-proxy/compatible service project (e.g. `jimeng-free-api-all`) yourself; install its dependencies and Chromium per its README. Its default listening port follows that project's docs (commonly `8000`).
+2. In this system's AI Config, enter the **Base URL** (e.g. `http://127.0.0.1:8000`) and put the Jimeng **Session** in **API Key** (separate multiple sessions with English commas).
+3. The backend requests the other service's `POST /v1/videos/generations` (the path is overridable with the **Endpoint** config). For Seedance multi-image scenes, the storyboard needs reference images; the response is synchronous `data[0].url`, so no polling is needed.
 
-字段级对照可参考仓库 [`各大平台中转站配置/调用本地反向代理即梦freeapi的配置.png`](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/%E5%90%84%E5%A4%A7%E5%B9%B3%E5%8F%B0%E4%B8%AD%E8%BD%AC%E7%AB%99%E9%85%8D%E7%BD%AE/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png)。该路径为 **OpenAI 兼容的本地即梦代理（视频为主）**，与上文「即梦（Seedream）Volcengine 图生图与文生图」所描述的 **`volcengine` 直连中转图 API** 不是同一套协议，请按实际接入分别配置、勿混用字段。
+For a field-by-field comparison, see [`platform-relay-configs/调用本地反向代理即梦freeapi的配置.png`](https://github.com/xuanyustudio/LocalMiniDrama/blob/main/platform-relay-configs/%E8%B0%83%E7%94%A8%E6%9C%AC%E5%9C%B0%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E5%8D%B3%E6%A2%A6freeapi%E7%9A%84%E9%85%8D%E7%BD%AE.png) in the repo. That path is an **OpenAI-compatible local Jimeng proxy (video-first)** — it is not the same protocol as the **`volcengine` direct relay image API** described above under "Jimeng (Seedream) Volcengine image-to-image and text-to-image", so configure each one separately for its actual connection and do not mix their fields.
 
-### 添加新的数据库字段
+### Adding a new database field
 
-1. 在 `migrate.js` 的 `ensureColumns()` 中添加新字段定义（类型 + 默认值）
-2. 更新对应的 Service 文件中的 INSERT/SELECT 语句
+1. Add the new field definition (type + default value) to `ensureColumns()` in `migrate.js`
+2. Update the INSERT/SELECT statements in the corresponding Service file
 
-### 日志级别
+### Log level
 
-通过环境变量 `LOG_LEVEL` 控制：
+Controlled with the `LOG_LEVEL` environment variable:
 ```bash
-LOG_LEVEL=debug npm run dev   # 详细日志
-LOG_LEVEL=info  npm start     # 生产日志（默认）
+LOG_LEVEL=debug npm run dev   # Verbose logs
+LOG_LEVEL=info  npm start     # Production logs (default)
 ```
 
 ---
 
-[← 返回项目主页](../README.md)
+[← Back to Project Home](../README.md)

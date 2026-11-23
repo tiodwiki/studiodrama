@@ -43,8 +43,8 @@ export function toAgentSseEvent(chunk) {
     };
   }
   if (chunk.type === 'error') {
-    const message = payload.message || payload.error || chunk.message || '对话失败';
-    return { type: 'error', message: typeof message === 'string' ? message : (message.message || '对话失败') };
+    const message = payload.message || payload.error || chunk.message || 'Chat failed';
+    return { type: 'error', message: typeof message === 'string' ? message : (message.message || 'Chat failed') };
   }
   return null;
 }

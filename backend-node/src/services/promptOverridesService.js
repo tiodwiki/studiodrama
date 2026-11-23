@@ -1,5 +1,5 @@
 /**
- * 提示词覆盖：DB CRUD + 内存缓存同步
+ * Prompt overrides: DB CRUD + in-memory cache sync
  */
 function listOverrides(db) {
   return db.prepare('SELECT key, content, updated_at FROM prompt_overrides ORDER BY key').all();

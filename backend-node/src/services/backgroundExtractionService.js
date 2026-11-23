@@ -1,4 +1,4 @@
-// 与 Go ImageGenerationService.ExtractBackgroundsForEpisode + processBackgroundExtraction 对齐
+// Aligned with Go ImageGenerationService.ExtractBackgroundsForEpisode + processBackgroundExtraction
 const taskService = require('./taskService');
 const aiClient = require('./aiClient');
 const promptI18n = require('./promptI18n');
@@ -24,7 +24,7 @@ function withLanguage(cfg, language) {
 
 async function translatePromptToChinese(db, log, model, prompt) {
   const userPrompt =
-    '请将以下场景图像提示词翻译为中文，保留风格词或比例（如 realistic、16:9）原样，直接返回翻译后的中文提示词，不要解释：\n' +
+    'Translate the following scene image prompt into English, keeping style words and ratios (e.g. realistic, 16:9) as-is; return only the translated English prompt, no explanation:\n' +
     prompt;
   const text = await aiClient.generateText(db, log, 'text', userPrompt, '', {
     scene_key: 'scene_extraction',
@@ -38,7 +38,7 @@ async function translatePromptToChinese(db, log, model, prompt) {
 async function extractBackgroundsFromScript(db, cfg, log, scriptContent, dramaId, model, style) {
   if (!scriptContent || !scriptContent.trim()) return [];
   const systemPrompt = promptI18n.getSceneExtractionPrompt(cfg, style);
-  const prompt = (promptI18n.getLanguage(cfg) === 'en' ? '[Script Content]\n' : '【剧本内容】\n') + scriptContent;
+  const prompt = (promptI18n.getLanguage(cfg) === 'en' ? '[Script Content]\n' : '[Script Content]\n') + scriptContent;
   console.log('systemPrompt', systemPrompt);
   console.log('prompt', prompt);
   const text = await aiClient.generateText(db, log, 'text', prompt, systemPrompt, { scene_key: 'scene_extraction', model: model || undefined, temperature: 0.7 });
@@ -58,19 +58,19 @@ async function extractBackgroundsFromScript(db, cfg, log, scriptContent, dramaId
 }
 
 async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, model, style, language) {
-  taskService.updateTaskStatus(db, taskID, 'processing', 0, '正在提取场景信息...');
+  taskService.updateTaskStatus(db, taskID, 'processing', 0, 'Extracting scene info...');
   const episode = db.prepare('SELECT id, drama_id, script_content FROM episodes WHERE id = ? AND deleted_at IS NULL').get(Number(episodeId));
   if (!episode) {
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, '剧集信息不存在');
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'Episode info does not exist');
     return;
   }
   const scriptContent = episode.script_content;
   if (!scriptContent || !String(scriptContent).trim()) {
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, '剧本内容为空');
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'Script content is empty');
     return;
   }
 
-  // 合并风格：显式 style 参数优先（一般为前端传来的英文 prompt）；否则用剧集 metadata 中的完整提示词
+  // Merge the style: an explicit style parameter wins (usually the English prompt from the frontend); otherwise use the full prompt from the drama metadata
   let effectiveCfg = cfg;
   try {
     const dramaRow = db.prepare('SELECT style, metadata FROM dramas WHERE id = ? AND deleted_at IS NULL').get(episode.drama_id);
@@ -106,16 +106,16 @@ async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, mode
   try {
     backgroundsInfo = await extractBackgroundsFromScript(
       db,
-      cfgForPrompt,  // 已包含 effectiveCfg + language
+      cfgForPrompt,  // Already includes effectiveCfg + language
       log,
       String(scriptContent),
       episode.drama_id,
       model,
-      style  // 作为 prompt 追加（extractBackgroundsFromScript 内部会用到）
+      style  // Appended to the prompt (used inside extractBackgroundsFromScript)
     );
   } catch (err) {
     log.error('Background extraction AI failed', { error: err.message, task_id: taskID });
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'AI提取场景失败: ' + err.message);
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'AI scene extraction failed: ' + err.message);
     return;
   }
   if (effectiveLanguage === 'zh') {
@@ -145,12 +145,12 @@ async function processBackgroundExtraction(db, cfg, log, taskID, episodeId, mode
     });
     if (scene) {
       scenes.push(scene);
-      // polished_prompt 是完整四视图图片提示词，提取后始终为空，需要异步预生成
+      // polished_prompt is the complete four-view image prompt; it is always empty right after extraction and needs async pre-generation
       if (effectiveCfg) {
         const capturedStyle = style;
         setImmediate(() => {
           sceneService.generateScenePromptOnly(db, log, effectiveCfg, scene.id, undefined, capturedStyle).catch((err) => {
-            log.warn('[提取场景] 预生成polished_prompt失败', { scene_id: scene.id, error: err.message });
+            log.warn('[Scene extraction] Pre-generating polished_prompt failed', { scene_id: scene.id, error: err.message });
           });
         });
       }
@@ -171,7 +171,7 @@ function extractBackgroundsForEpisode(db, cfg, log, episodeId, model, style, lan
   if (!episode.script_content || !String(episode.script_content).trim()) {
     throw new Error('episode has no script content');
   }
-  // 读取项目的 aspect_ratio，覆盖全局 cfg 中的 default_image_ratio，使 promptI18n 生成正确比例的提示词
+  // Read the project's aspect_ratio, overriding the global cfg default_image_ratio so promptI18n generates prompts with the right ratio
   let runCfg = cfg;
   if (episode.drama_id) {
     try {
@@ -199,7 +199,7 @@ function extractBackgroundsForEpisode(db, cfg, log, episodeId, model, style, lan
   setImmediate(() => {
     processBackgroundExtraction(db, runCfg, log, task.id, episodeId, model, style, language).catch((err) => {
       log.error('processBackgroundExtraction fatal', { error: err.message, task_id: task.id });
-      taskService.updateTaskError(db, task.id, err.message || '场景提取失败');
+      taskService.updateTaskError(db, task.id, err.message || 'Scene extraction failed');
     });
   });
   return task.id;

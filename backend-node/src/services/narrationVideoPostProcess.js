@@ -1,5 +1,5 @@
 /**
- * 合成后处理：解说旁白 SRT、按分镜时长生成/加速/补齐旁白 TTS，烧录字幕并与旁白音轨 mux。
+ * Merge post-processing: narration SRT, narration TTS generated / sped up / padded to each storyboard duration, subtitles burned in and muxed with the narration track.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +28,7 @@ function formatSrtTimestamp(ms) {
   return `${p2(h)}:${p2(m)}:${p2(s)},${String(z).padStart(3, '0')}`;
 }
 
-/** 构造 atempo 链，总倍率 = factor（>1 加速变短） */
+/** Build the atempo chain; total rate = factor (>1 speeds up and shortens) */
 function buildAtempoChain(factor) {
   if (!Number.isFinite(factor) || factor <= 0) return null;
   if (Math.abs(factor - 1) < 0.002) return null;
@@ -81,7 +81,7 @@ function writeSilenceMp3(slotSec, outPath, log) {
 }
 
 /**
- * 将单段音频调整为精确时长 slotSec：过长则加速，过短则尾部静音补齐。
+ * Adjust a single audio segment to the exact duration slotSec: speed up when too long, pad with trailing silence when too short.
  */
 function fitAudioToSlot(inputPath, slotSec, outPath, log) {
   const d = ffprobeDurationSec(inputPath);
@@ -138,7 +138,7 @@ function concatMp3List(segmentPaths, outPath, log) {
 }
 
 /**
- * 将整条旁白轨对齐到视频时长（视频偏短则整体加速）。
+ * Align the whole narration track to the video duration (speed everything up when the video is shorter).
  */
 function alignNarrationToVideoDuration(narrMp3, videoDur, outPath, log) {
   const n = ffprobeDurationSec(narrMp3);
@@ -213,12 +213,12 @@ async function runNarrationSubtitlePostProcess(db, log, opts) {
   } = opts;
 
   if (!mergedAbsPath || !fs.existsSync(mergedAbsPath) || !Array.isArray(scenes) || scenes.length === 0) {
-    return { ok: false, error: '无效合成参数' };
+    return { ok: false, error: 'Invalid merge parameters' };
   }
 
   const videoDur = ffprobeDurationSec(mergedAbsPath);
   if (videoDur == null) {
-    return { ok: false, error: '无法读取合成视频时长' };
+    return { ok: false, error: 'Cannot read the merged video duration' };
   }
 
   let tMs = 0;
@@ -249,7 +249,7 @@ async function runNarrationSubtitlePostProcess(db, log, opts) {
 
       if (!text) {
         if (!writeSilenceMp3(slotSec, segFit, log)) {
-          return { ok: false, error: `生成静音片段失败 #${i}` };
+          return { ok: false, error: `Failed to generate silence segment #${i}` };
         }
       } else {
         const segRaw = path.join(tempRoot, `seg_${i}_raw.mp3`);
@@ -262,19 +262,19 @@ async function runNarrationSubtitlePostProcess(db, log, opts) {
           });
         } catch (e) {
           log.warn('narration post: TTS failed', { segment: i, error: e.message });
-          return { ok: false, error: `旁白 TTS 失败：${e.message}` };
+          return { ok: false, error: `Narration TTS failed: ${e.message}` };
         }
         const srcAbs = path.join(storageRoot, synth.local_path.replace(/\//g, path.sep));
         if (!fs.existsSync(srcAbs)) {
-          return { ok: false, error: `TTS 文件不存在：${synth.local_path}` };
+          return { ok: false, error: `TTS file does not exist: ${synth.local_path}` };
         }
         try {
           fs.copyFileSync(srcAbs, segRaw);
         } catch (_) {
-          return { ok: false, error: '复制 TTS 文件失败' };
+          return { ok: false, error: 'Failed to copy the TTS file' };
         }
         if (!fitAudioToSlot(segRaw, slotSec, segFit, log)) {
-          return { ok: false, error: `旁白时长对齐失败 #${i}` };
+          return { ok: false, error: `Failed to align narration duration #${i}` };
         }
       }
       segmentFiles.push(segFit);
@@ -287,12 +287,12 @@ async function runNarrationSubtitlePostProcess(db, log, opts) {
 
     const narrConcat = path.join(tempRoot, 'narr_concat.mp3');
     if (!concatMp3List(segmentFiles, narrConcat, log)) {
-      return { ok: false, error: '旁白拼接失败' };
+      return { ok: false, error: 'Failed to join the narration' };
     }
 
     const narrAligned = path.join(tempRoot, 'narr_aligned.mp3');
     if (!alignNarrationToVideoDuration(narrConcat, videoDur, narrAligned, log)) {
-      return { ok: false, error: '旁白与视频总时长对齐失败' };
+      return { ok: false, error: 'Failed to align the narration with the total video duration' };
     }
 
     const baseName = path.basename(mergedAbsPath, path.extname(mergedAbsPath));
@@ -301,11 +301,11 @@ async function runNarrationSubtitlePostProcess(db, log, opts) {
 
     const outAbs = path.join(path.dirname(mergedAbsPath), `${baseName}_subs.mp4`);
     if (!burnSubtitlesAndMux(mergedAbsPath, narrAligned, srtPath, outAbs, log)) {
-      return { ok: false, error: '烧录字幕或混音失败（请确认已安装 ffmpeg 且支持 libx264）' };
+      return { ok: false, error: 'Failed to burn in subtitles or mix audio (please make sure ffmpeg is installed and supports libx264)' };
     }
 
     if (!fs.existsSync(outAbs)) {
-      return { ok: false, error: '输出文件未生成' };
+      return { ok: false, error: 'Output file was not generated' };
     }
 
     const relFromRoot = path.relative(storageRoot, outAbs).replace(/\\/g, '/');

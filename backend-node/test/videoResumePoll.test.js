@@ -48,7 +48,7 @@ const silentLog = { info() {}, warn() {}, error() {} };
 
 describe('videoService.resumeFailedVideoPoll', () => {
   afterEach(async () => {
-    // 让 setImmediate 里的恢复逻辑跑完，避免污染后续用例
+    // Let the resume logic in setImmediate finish, to avoid polluting later cases
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setTimeout(r, 20));
   });
@@ -59,12 +59,12 @@ describe('videoService.resumeFailedVideoPoll', () => {
     db.prepare(
       `INSERT INTO video_generations
         (drama_id, storyboard_id, provider, prompt, status, task_id, provider_task_id, error_msg, created_at, updated_at)
-       VALUES (1, 10, 'relay', 'p', 'failed', 't1', 'task_upstream_1', '超时', ?, ?)`
+       VALUES (1, 10, 'relay', 'p', 'failed', 't1', 'task_upstream_1', 'Timed out', ?, ?)`
     ).run(now, now);
     db.prepare(
       `INSERT INTO video_generations
         (drama_id, storyboard_id, provider, prompt, status, task_id, provider_task_id, error_msg, created_at, updated_at)
-       VALUES (1, 10, 'relay', 'p', 'failed', 't2', NULL, '提交失败', ?, ?)`
+       VALUES (1, 10, 'relay', 'p', 'failed', 't2', NULL, 'Submission failed', ?, ?)`
     ).run(now, now);
 
     const withId = videoService.getById(db, 1);
@@ -80,7 +80,7 @@ describe('videoService.resumeFailedVideoPoll', () => {
     db.prepare(
       `INSERT INTO video_generations
         (drama_id, storyboard_id, provider, prompt, status, error_msg, created_at, updated_at)
-       VALUES (1, 10, 'relay', 'p', 'failed', '无 task', ?, ?)`
+       VALUES (1, 10, 'relay', 'p', 'failed', 'No task', ?, ?)`
     ).run(now, now);
     const result = videoService.resumeFailedVideoPoll(db, silentLog, 1);
     assert.equal(result.ok, false);
@@ -93,12 +93,12 @@ describe('videoService.resumeFailedVideoPoll', () => {
     db.prepare(
       `INSERT INTO async_tasks
         (id, type, status, progress, message, error, resource_id, created_at, updated_at, completed_at)
-       VALUES ('task-uuid-1', 'video_generation', 'failed', 0, '', '超时或失败', '1', ?, ?, ?)`
+       VALUES ('task-uuid-1', 'video_generation', 'failed', 0, '', 'Timed out or failed', '1', ?, ?, ?)`
     ).run(now, now, now);
     db.prepare(
       `INSERT INTO video_generations
         (drama_id, storyboard_id, provider, prompt, model, status, task_id, provider_task_id, error_msg, created_at, updated_at)
-       VALUES (1, 10, 'relay', 'p', 'm', 'failed', 'task-uuid-1', 'task_KOcn_demo', '超时或失败', ?, ?)`
+       VALUES (1, 10, 'relay', 'p', 'm', 'failed', 'task-uuid-1', 'task_KOcn_demo', 'Timed out or failed', ?, ?)`
     ).run(now, now);
 
     const result = videoService.resumeFailedVideoPoll(db, silentLog, 1);
@@ -111,6 +111,6 @@ describe('videoService.resumeFailedVideoPoll', () => {
     const task = db.prepare('SELECT status, progress, message, error FROM async_tasks WHERE id = ?').get('task-uuid-1');
     assert.equal(task.status, 'processing');
     assert.equal(task.progress, 10);
-    assert.match(String(task.message || ''), /继续查询/);
+    assert.match(String(task.message || ''), /Polling the upstream task again/);
   });
 });

@@ -26,7 +26,7 @@ describe('agent model and skills', () => {
     const { resolveTextModel } = await import('../src/mastra/model.mjs');
     const db = createAgentTestDb();
 
-    assert.deepEqual(resolveTextModel(db), { ok: false, error: '请先在 AI 配置里添加文本模型' });
+    assert.deepEqual(resolveTextModel(db), { ok: false, error: 'Please add a text model in AI Config first' });
 
     insertConfig(db, {
       id: 2, service_type: 'text', base_url: 'https://low.example/v1', api_key: 'sk-low', model: 'low-model', priority: 1,
@@ -53,7 +53,7 @@ describe('agent model and skills', () => {
     insertConfig(empty, {
       id: 1, service_type: 'text', base_url: '  ', api_key: 'sk', model: 'qwen', priority: 1,
     });
-    assert.equal(resolveTextModel(empty).error, '文本模型的 base_url 或模型名为空');
+    assert.equal(resolveTextModel(empty).error, 'The text model base_url or model name is empty');
 
     const listed = createAgentTestDb();
     insertConfig(listed, {

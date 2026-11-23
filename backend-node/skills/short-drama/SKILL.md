@@ -1,11 +1,11 @@
 ---
 name: short-drama
-description: 在当前打开的短剧里写剧本、生成角色、场景、分镜并出图。
+description: Write scripts, generate characters, scenes, and storyboards, and produce images in the currently open short drama.
 ---
 
-# 短剧助手
+# Short Drama Assistant
 
-只能操作当前剧。按用户的说法调用这些工具：
+Only operate on the current drama. Call these tools as the user asks:
 
 - get_current_project
 - generate_story
@@ -20,6 +20,6 @@ description: 在当前打开的短剧里写剧本、生成角色、场景、分�
 - get_task
 - delete_item
 
-没有出视频、导入导出、道具、新建或删除整部剧的工具。用户 skill 如果要求这些，就说明做不到。
+There are no tools for producing videos, import/export, props, or creating or deleting a whole drama. If the user's skill asks for these, say it cannot be done.
 
-删除必须调用 delete_item，等用户允许。不能用清空字段代替删除。出图使用软件里已经配置的图片模型。
+Deleting must call delete_item and wait for the user to allow it. Do not substitute clearing a field for deletion. Image generation uses the image model already configured in the app.

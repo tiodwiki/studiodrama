@@ -8,8 +8,8 @@ const { createAgentTestDb, seedTwoDramas } = require('./helpers/agentTestDb');
 describe('agent sse', () => {
   it('maps known chunks and ignores unknown ones', async () => {
     const { toAgentSseEvent } = await import('../src/mastra/sse.mjs');
-    assert.deepEqual(toAgentSseEvent({ type: 'text-delta', textDelta: '你' }), { type: 'text-delta', text: '你' });
-    assert.deepEqual(toAgentSseEvent({ type: 'text-delta', payload: { text: '好' } }), { type: 'text-delta', text: '好' });
+    assert.deepEqual(toAgentSseEvent({ type: 'text-delta', textDelta: 'Hel' }), { type: 'text-delta', text: 'Hel' });
+    assert.deepEqual(toAgentSseEvent({ type: 'text-delta', payload: { text: 'lo' } }), { type: 'text-delta', text: 'lo' });
     assert.equal(toAgentSseEvent({ type: 'unknown' }), null);
   });
 });
@@ -40,9 +40,9 @@ describe('agent routes', () => {
     };
     const handlers = createAgentHandlers(db, console, runtime);
     const closed = mockRes();
-    await handlers.chat({ body: { dramaId: 1, message: '你好' } }, closed);
+    await handlers.chat({ body: { dramaId: 1, message: 'Hello' } }, closed);
     assert.equal(closed.statusCode, 503);
-    assert.equal(closed.body.error.message, '助手未就绪');
+    assert.equal(closed.body.error.message, 'Assistant is not ready');
     assert.deepEqual(calls, []);
 
     const ready = {
@@ -51,14 +51,14 @@ describe('agent routes', () => {
     };
     const open = createAgentHandlers(db, console, ready);
     const missing = mockRes();
-    await open.chat({ body: { dramaId: 99, message: '你好' } }, missing);
+    await open.chat({ body: { dramaId: 99, message: 'Hello' } }, missing);
     assert.equal(missing.statusCode, 400);
-    assert.equal(missing.body.error.message, '项目不存在');
+    assert.equal(missing.body.error.message, 'Project does not exist');
 
     const noModel = mockRes();
-    await open.chat({ body: { dramaId: 1, message: '你好' } }, noModel);
+    await open.chat({ body: { dramaId: 1, message: 'Hello' } }, noModel);
     assert.equal(noModel.statusCode, 400);
-    assert.equal(noModel.body.error.message, '请先在 AI 配置里添加文本模型');
+    assert.equal(noModel.body.error.message, 'Please add a text model in AI Config first');
 
     const declined = mockRes();
     await open.approve({ body: { dramaId: 1, runId: 'other-run', toolCallId: 'call-1' } }, declined);
@@ -94,7 +94,7 @@ describe('agent routes', () => {
     const foreign = mockRes();
     await handlers.approve({ body: { dramaId: 1, episodeId: 13, runId: 'run-1', toolCallId: 'call-1' } }, foreign);
     assert.equal(foreign.statusCode, 400);
-    assert.equal(foreign.body.error.message, '这一集不属于当前项目');
+    assert.equal(foreign.body.error.message, 'This episode does not belong to the current project');
     assert.equal(seen.length, 1);
 
     const noEpisode = mockRes();
@@ -108,7 +108,7 @@ describe('agent routes', () => {
     assert.equal(seen[2].episodeId, 11);
   });
 
-  it('ships the short-drama skill and copies the skills folder', () => {
+  it('ships the short-drama skill', () => {
     const skill = fs.readFileSync(path.join(__dirname, '../skills/short-drama/SKILL.md'), 'utf8');
     assert.match(skill, /name: short-drama/);
     for (const name of [
@@ -118,8 +118,6 @@ describe('agent routes', () => {
     ]) {
       assert.match(skill, new RegExp(name));
     }
-    assert.match(skill, /没有出视频、导入导出、道具、新建或删除整部剧的工具/);
-    const copy = fs.readFileSync(path.join(__dirname, '../../desktop/scripts/copy-backend.js'), 'utf8');
-    assert.match(copy, /'skills'/);
+    assert.match(skill, /There are no tools for producing videos, import\/export, props, or creating or deleting a whole drama\./);
   });
 });

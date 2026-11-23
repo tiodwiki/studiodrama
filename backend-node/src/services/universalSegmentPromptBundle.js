@@ -1,9 +1,9 @@
 /**
- * 全能片段（Omni / Seedance 多图参考）用户消息构建：供「生成」与「润色」共用。
+ * Universal segment (Omni / Seedance multi-image reference) user-message builder: shared by "Generate" and "Polish".
  * @param {import('better-sqlite3').Database} db
  * @param {number} sbId
- * @param {object} reqBody 可选 duration、force_without_reference_images（为 true 时不校验场景/角色/道具是否已上图，仍构建提示词）
- * @param {{ universalSegmentOverride?: string | undefined }} opts 若传入则覆盖库中的 universal 写入 CURRENT_UNIVERSAL_SEGMENT
+ * @param {object} reqBody optional duration, force_without_reference_images (when true, skip validating whether scene/character/prop reference images were uploaded, still build the prompt)
+ * @param {{ universalSegmentOverride?: string | undefined }} opts if passed, overrides the library's universal text written to CURRENT_UNIVERSAL_SEGMENT
  * @returns {{ ok:true, userPrompt:string, durationLabel:string, durationSec:number, sbId:number, episodeId:number, storyboardNumber:number } | { ok:false, code:'not_found'|'bad_request', message:string }}
  */
 function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
@@ -18,7 +18,7 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
       characters, local_path, duration, segment_index, segment_title
      FROM storyboards WHERE id = ? AND deleted_at IS NULL`
   ).get(sbId);
-  if (!sb) return { ok: false, code: 'not_found', message: '分镜不存在' };
+  if (!sb) return { ok: false, code: 'not_found', message: 'Storyboard does not exist' };
 
   let dramaId = null;
   let dramaRow = null;
@@ -105,7 +105,7 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
       nameHint: nameHint != null && String(nameHint).trim() ? String(nameHint).trim() : '',
     });
   };
-  /** 与前端 collectSbOmniReferenceAbsoluteUrls / 视频 API 参考图顺序一致：仅以分镜 characters JSON 的本剧角色顺序为准，避免再追加 storyboard_characters 导致槽位与界面 @图片N 错位。 */
+  /** Matches the frontend collectSbOmniReferenceAbsoluteUrls / video API reference-image order: use only the storyboard characters JSON order for this drama's characters, to avoid appending storyboard_characters and misaligning slots with the UI's @ImageN. */
   let charOrderFromDramaJson = false;
   try {
     if (sb.characters) {
@@ -205,10 +205,10 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
   const pushSlot = (kind, summary) => {
     const num = slots.length + 1;
     const brief = String(summary || '').trim() || kind;
-    slots.push({ num, tag: `@图片${num}`, kind, summary: brief });
+    slots.push({ num, tag: `@Image${num}`, kind, summary: brief });
   };
   if (sceneRow && hasMediaRef(sceneRow)) {
-    pushSlot('场景', String(sceneRow.location || '').trim() || '场景环境');
+    pushSlot('scene', String(sceneRow.location || '').trim() || 'Scene environment');
   }
   for (const ent of charOrderEntries) {
     let row = null;
@@ -222,43 +222,43 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
         .get(Number(ent.key.slice(4)));
     }
     if (!hasMediaRef(row)) continue;
-    const cn = String(row.name || ent.nameHint || '角色').trim();
-    pushSlot('角色', cn);
+    const cn = String(row.name || ent.nameHint || 'Character').trim();
+    pushSlot('character', cn);
   }
   for (const pr of propRows) {
     if (!hasMediaRef(pr)) continue;
-    pushSlot('道具', String(pr.name || '道具').trim());
+    pushSlot('prop', String(pr.name || 'Prop').trim());
   }
 
-  const charSlots = slots.filter((s) => s.kind === '角色');
-  const sceneFirst = slots.length > 0 && slots[0].kind === '场景';
+  const charSlots = slots.filter((s) => s.kind === 'character');
+  const sceneFirst = slots.length > 0 && slots[0].kind === 'scene';
   const charBindingBlock =
     charSlots.length > 0
       ? [
           sceneFirst
-            ? 'CHARACTER_IMAGE_BINDING（@图片1 仅为场景/环境；人物从 @图片2 起依次对应下列姓名，勿把人绑在 @图片1）:'
-            : 'CHARACTER_IMAGE_BINDING（首张参考图非场景，以 IMAGE_SLOT_MAP 为准；人物与下列 @图片N 一一对应）:',
+            ? 'CHARACTER_IMAGE_BINDING (@Image1 is scene/environment only; characters map from @Image2 in order to the names below; never bind a person to @Image1):'
+            : 'CHARACTER_IMAGE_BINDING (the first reference image is not a scene; follow IMAGE_SLOT_MAP; characters map one-to-one to the @ImageN below):',
           ...charSlots.map((s) =>
             sceneFirst
-              ? `「${s.summary}」→ ${s.tag}（外貌/动作绑定 ${s.tag} ，示例：${s.tag} 的侧脸；禁止「@图片1 中的${s.summary}」）`
-              : `「${s.summary}」→ ${s.tag}（外貌/动作绑定 ${s.tag} ，示例：${s.tag} 的侧脸）`
+              ? `"${s.summary}" → ${s.tag} (appearance/action bound to ${s.tag}; example: profile of ${s.tag}; never write "@Image1's ${s.summary}")`
+              : `"${s.summary}" → ${s.tag} (appearance/action bound to ${s.tag}; example: profile of ${s.tag})`
           ),
         ].join('\n')
       : slots.length === 0 && forceWithoutReferenceImages
         ? [
-            'CHARACTER_IMAGE_BINDING（无图强制模式）:',
-            '- 尚无已解析的 @图片 槽位；ORDERED_CHARACTER_NAMES 仅用于剧情理解，禁止写成 @姓名 指代参考图。',
-            '- 若输出中出现 @图片N，仅表示与将来补图顺序对齐的占位，勿将具体外貌绑定到错误序号。',
+            'CHARACTER_IMAGE_BINDING (no-image forced mode):',
+            '- No parsed @Image slots yet; ORDERED_CHARACTER_NAMES is only for understanding the plot, never write @Name to refer to a reference image.',
+            '- If @ImageN appears in the output, it is only a placeholder aligned with the future image-upload order; do not bind specific appearances to the wrong number.',
           ].join('\n')
         : [
-            'CHARACTER_IMAGE_BINDING: 当前无「角色」参考槽位；若出现人物且 @图片1 为场景，勿将人物外貌写在 @图片1。',
+            'CHARACTER_IMAGE_BINDING: currently no "character" reference slots; if a character appears and @Image1 is the scene, do not write character appearance on @Image1.',
           ].join('\n');
 
   if (slots.length === 0 && !forceWithoutReferenceImages) {
     return {
       ok: false,
       code: 'bad_request',
-      message: '请至少为场景、角色或道具上传一张参考图后再生成，以便对应 @图片1、@图片2 与 API 参考顺序一致',
+      message: 'Please upload at least one reference image for the scene, a character, or a prop before generating, so it matches @Image1, @Image2, and the API reference order',
     };
   }
 
@@ -266,20 +266,20 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
   let line3Required;
   if (slots.length === 0) {
     imageSlotMapBlock = [
-      'IMAGE_SLOT_MAP（无图强制模式：尚无已上传场景/角色/道具参考图；视频 API 当前无实际参考图槽位。若正文仍写 @图片N，仅表示与将来补图顺序对齐的占位，出片前须核对）:',
-      '（解析结果：无已绑定图像的槽位 — 优先依据剧本与分镜字段写清运镜、节奏与情绪；可不使用 @图片N，或自 @图片1 起预留占位，勿编造与剧本矛盾的细节。）',
+      'IMAGE_SLOT_MAP (no-image forced mode: no scene/character/prop reference images uploaded yet; the video API currently has no actual reference-image slots. If the body still writes @ImageN, it is only a placeholder aligned with the future image-upload order; verify before delivery):',
+      '(Parse result: no slots with bound images — prioritize writing camera movement, pacing, and emotion from the script and storyboard fields; @ImageN may be omitted, or placeholders reserved from @Image1; do not invent details that contradict the script.)',
     ].join('\n');
     line3Required =
-      '当前尚未上传参考图；以剧本与分镜字段书写整段内的运镜与时间轴；若写 @图片N 仅为后续补图预留占位，勿将具体人脸绑定到尚未确定序号的图片；勿编造与剧本矛盾的情节。';
+      'No reference images have been uploaded yet; write the camera movement and timeline for the whole segment from the script and storyboard fields; if @ImageN is written it is only a placeholder for later images — do not bind specific faces to an image whose number is not yet fixed; do not invent plot that contradicts the script.';
   } else {
     imageSlotMapBlock = [
-      'IMAGE_SLOT_MAP（全能模式提交视频时参考图顺序；正文仅可使用下列占位符，与 API 一致）:',
+      'IMAGE_SLOT_MAP (reference image order when submitting video in universal mode; the body may only use the placeholders below, matching the API):',
       ...slots.map((s) => `${s.tag} = ${s.kind}「${s.summary}」`),
     ].join('\n');
     line3Required =
-      slots[0].kind === '场景'
-        ? '环境、光影与陈设定性参考 @图片1。若 @图片1 为宫格或多画面拼图，禁止成片复刻其分格或并列布局，仅提取统一的室内空间与光线语义；须单镜头完整连续画面。'
-        : '本片段以首张参考图 @图片1 作为画面锚点展开。';
+      slots[0].kind === 'scene'
+        ? 'Environment, lighting and set dressing are a qualitative reference for @Image1. If @Image1 is a grid or multi-panel collage, do not reproduce its panels or side-by-side layout in the finished video; only extract the unified indoor space and lighting meaning; the shot must be a single continuous take.'
+        : 'This segment unfolds with the first reference image @Image1 as the visual anchor.';
   }
 
   const charCount = charNamesOrdered.length;
@@ -319,32 +319,32 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     'REFERENCE_RULE:',
     ...(slots.length === 0
       ? [
-          '- 当前为无图强制模式：视频 API 尚无参考图；可不写 @图片N，若写则仅为补图前占位，出片前须与实际上传顺序一致。',
-          '- 禁止用 @场景、@姓名、@道具名 等形式指代参考图；将来有图时须一律改为 @图片N（与 MAP 一致）。',
+          '- Currently in no-image forced mode: the video API has no reference images yet; @ImageN may be omitted, and if written it is only a placeholder before images are added — verify against the actual upload order before delivery.',
+          '- Never refer to reference images as @Scene, @Name, @PropName, or similar; when images exist, always use @ImageN (matching the MAP).',
         ]
       : [
-          '- 绑定到某张参考图时，只能写 IMAGE_SLOT_MAP 里列出的 @图片N（阿拉伯数字，如 @图片1、@图片2）。',
-          '- 禁止用 @场景、@姓名、@林薇、@道具名 等形式指代参考图；需要指图时一律 @图片N。',
-          '- 若 @图片1 为「场景」：只写环境/光影/陈设；人物外貌与动作按 CHARACTER_IMAGE_BINDING 从 @图片2 起。若首张参考图即角色，则以 MAP 为准。',
-          '- 场景参考若为四宫格/九宫格等拼图：见 SCENE_REFERENCE_LAYOUT；成片须单镜头连续画面，禁止模仿拼图布局。',
+          '- When binding to a reference image, write only the @ImageN listed in IMAGE_SLOT_MAP (Arabic digits, e.g. @Image1, @Image2).',
+          '- Never refer to reference images as @Scene, @Name, @LinWei, @PropName, or similar; when an image must be referenced, always use @ImageN.',
+          '- If @Image1 is the "scene": write only environment/lighting/set dressing; character appearance and actions follow CHARACTER_IMAGE_BINDING from @Image2. If the first reference image is a character, follow the MAP.',
+          '- If the scene reference is a four-panel/nine-panel or other collage: see SCENE_REFERENCE_LAYOUT; the finished video must be a single continuous take — do not mimic the collage layout.',
         ]),
-    '- 每个 @图片N 与后随的中/英文字之间保留一个半角空格（后处理也会修正，但模型应直接写对）。',
-    '- ORDERED_CHARACTER_NAMES 仅供理解剧情，不得当作图占位符。',
-    `有图参考槽位数: ${slots.length}；绑定角色数(含无图): ${charCount}；绑定道具数(含无图): ${propCount}`,
+    '- Keep one ASCII space between each @ImageN and the following text (post-processing also fixes this, but the model should write it correctly).',
+    '- ORDERED_CHARACTER_NAMES is only for understanding the plot; never use it as an image placeholder.',
+    `Reference slots with images: ${slots.length}; bound characters (incl. imageless): ${charCount}; bound props (incl. imageless): ${propCount}`,
   ].join('\n');
 
-  const assetLine = `ORDERED_CHARACTER_NAMES（仅剧情理解）: ${charNames || 'none'}\nORDERED_PROP_NAMES: ${propNames.join(', ') || 'none'}`;
+  const assetLine = `ORDERED_CHARACTER_NAMES (plot understanding only): ${charNames || 'none'}\nORDERED_PROP_NAMES: ${propNames.join(', ') || 'none'}`;
 
   if (lines.length === 0 && !sceneBlock && !charNames && !propNames.length) {
-    return { ok: false, code: 'bad_request', message: '分镜中暂无可用信息，请先填写动作、对白、视频提示词或绑定场景/角色等' };
+    return { ok: false, code: 'bad_request', message: 'This storyboard has no usable information yet; please fill in action, dialogue, video prompt, or bind a scene/character first' };
   }
 
-  const hasSceneSlot = slots.some((s) => s.kind === '场景');
+  const hasSceneSlot = slots.some((s) => s.kind === 'scene');
   const sceneLayoutBlock = hasSceneSlot
     ? [
-        'SCENE_REFERENCE_LAYOUT（场景参考图可能是多宫格/多视角拼图，仅作内容与空间参考，成片禁止模仿拼图）:',
-        '- 场景槽位（通常为 @图片1）常见为四宫格、九宫格或带分割线的多视角场景图：只提取家具、装修、色调、空间关系与光影，不要在提示中引导模型生成「分屏、宫格、多画面并列、复刻参考图网格」。',
-        '- 每一个「分镜k： Tk秒:」所在行的正文里都应点明：单镜头连续画幅、无成片宫格分屏；参考拼图仅用于理解空间与光线。',
+        'SCENE_REFERENCE_LAYOUT (the scene reference image may be a multi-panel / multi-view collage, for content and space reference only; the finished video must not mimic the collage):',
+        '- The scene slot (usually @Image1) is often a four-panel, nine-panel, or divided multi-view scene image: extract only furniture, decor, color tone, spatial relationships, and lighting; do not prompt the model to generate "split-screen, grid, multi-panel side-by-side, or replicate the reference image grid".',
+        '- Every "Shot k: Tk seconds:" line must state: single continuous take, no grid split-screen in the finished video; the reference collage is only for understanding space and light.',
       ].join('\n')
     : '';
 
@@ -380,22 +380,22 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     const segChange = ix > 0 && currSeg && prevSeg && currSeg !== prevSeg;
     shotPacingBlock = [
       'SHOT_PACING_AND_POSITION:',
-      `TOTAL_CLIP_SECONDS: ${durationLabel}（本条数据库分镜 = 一次成片 API 的整段时长；下文 M 个子分镜仅为同一时间轴内节拍拆分）`,
-      `M_HEURISTIC_ONLY: 约 ${mHeuristic}（不得照抄为最终 M；须结合剧本高潮/对白密度/转场/机位与 movement 等自决 1～8 的整数 M）`,
+      `TOTAL_CLIP_SECONDS: ${durationLabel} (this database storyboard = the full length of one finished-video API call; the M beats below are only beat splits within the same timeline)`,
+      `M_HEURISTIC_ONLY: about ${mHeuristic} (do not copy as the final M; decide an integer M from 1–8 based on the script climax, dialogue density, transitions, camera positions, movement, etc.)`,
       `SHOT_ORDER: ${ix >= 0 ? ix + 1 : '?'} / ${totalShots}`,
       `SHOT_POSITION_TAG: ${posTag}`,
       chunk('SEGMENT_TITLE_PREV', prevSeg || null),
       chunk('SEGMENT_TITLE_CURRENT', currSeg || null),
       chunk('SEGMENT_TITLE_NEXT', nextSeg || null),
       segChange
-        ? 'BOUNDARY_HINT: 段落标题相对上一镜已变化 → 转场/新叙事块概率高 → 可提高 M 或前几秒侧重空间/情绪铺垫再入冲突。'
-        : 'BOUNDARY_HINT: 同段落延续 → M 可保守；若 ACTION 内对白长、机位少，也可 M=1 但在单行内写满时间流动。',
+        ? 'BOUNDARY_HINT: the segment title changed from the previous shot → high chance of a transition / new narrative block → you may raise M or spend the first seconds on space/emotion setup before the conflict.'
+        : 'BOUNDARY_HINT: same-segment continuation → M can stay conservative; if the ACTION has long dialogue and few camera positions, M=1 is fine but fill the single line with time flow.',
     ].join('\n');
   } catch (_) {
     shotPacingBlock = [
       'SHOT_PACING_AND_POSITION:',
       `TOTAL_CLIP_SECONDS: ${durationLabel}`,
-      `M_HEURISTIC_ONLY: 约 ${mHeuristic}`,
+      `M_HEURISTIC_ONLY: about ${mHeuristic}`,
     ].join('\n');
   }
 
@@ -433,15 +433,15 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
   } catch (_) {}
 
   const multiBeatContract = [
-    'MULTI_BEAT_OUTPUT（一条成片 API 内的多节拍文案）:',
-    '- 总行数 = 3 + M。M 为你选择的子分镜条数（时间轴节拍），整数 1～8。',
-    '- 第1行：「画面风格和类型:」…',
-    `- 第2行：必须为「生成一个由以下M个分镜组成的视频。」（将 M 替换为你的整数；与下文实际「分镜1…分镜M」条数一致）。`,
-    '- 第3行：必须逐字等于 LINE3_REQUIRED（见下）。',
-    '- 第4行到第(3+M)行：依次为「分镜1： T1秒:」「分镜2： T2秒:」…「分镜M： TM秒:」；每行冒号后先写秒数再写该子时段内的动态影像与运镜描写。',
-    `- 约束：T1+T2+…+TM 必须严格等于 TOTAL_CLIP_SECONDS（数值与 ${durationLabel} 一致）；每个 Tk>0；子分镜序号连续无跳号。`,
-    '- 若 M=1：即仅一行「分镜1： TOTAL秒:」写满整段；若 M>1：每行只覆盖本子时段，前后行衔接成连续时间线，避免剧情跳跃或重复前一行已完成的动作。',
-    '- 禁止额外说明行、markdown、英文小标题；禁止把「子分镜」写成多次独立成片 API。',
+    'MULTI_BEAT_OUTPUT (multi-beat copy within one finished-video API call):',
+    '- Total lines = 3 + M. M is the number of beats you choose (timeline beats), an integer 1–8.',
+    '- Line 1: "Visual style and type:" …',
+    `- Line 2: must be "Generate a video made of the following M shots." (replace M with your integer; it must match the actual count of "Shot 1…Shot M" lines below).`,
+    '- Line 3: must equal LINE3_REQUIRED verbatim (see below).',
+    '- Lines 4 through (3+M): "Shot 1: T1 seconds:", "Shot 2: T2 seconds:", … "Shot M: TM seconds:" in order; after the colon on each line, write the seconds first, then the motion picture and camera movement for that sub-period.',
+    `- Constraint: T1+T2+…+TM must exactly equal TOTAL_CLIP_SECONDS (same value as ${durationLabel}); each Tk>0; beat numbers are consecutive with no gaps.`,
+    '- If M=1: a single "Shot 1: TOTAL seconds:" line fills the whole segment; if M>1: each line covers only its own sub-period, and lines connect into a continuous timeline — avoid plot jumps or repeating an action the previous line already completed.',
+    '- No extra explanation lines, markdown, or English sub-headings; never write "beats" as multiple independent finished-video API calls.',
   ].join('\n');
 
   const userPrompt = [
@@ -450,9 +450,9 @@ function buildUniversalSegmentUserPromptBundle(db, sbId, reqBody, opts = {}) {
     multiBeatContract,
     shotPacingBlock,
     neighborDetailBlock || null,
-    'LINE3_REQUIRED（第3行必须与下面整句完全一致，含标点）:',
+    'LINE3_REQUIRED (line 3 must match the full sentence below exactly, including punctuation):',
     line3Required,
-    `EPISODE_SCRIPT:\n${episodeScript || '(本集剧本为空；仅凭分镜与邻镜推断节奏，勿编造大段新剧情)'}`,
+    `EPISODE_SCRIPT:\n${episodeScript || '(This episode script is empty; infer pacing only from the storyboard and neighbouring shots, do not invent large new plot sections)'}`,
     chunk('EPISODE_TABLE_TITLE', episodeTableTitle),
     imageSlotMapBlock,
     sceneLayoutBlock || null,

@@ -14,10 +14,10 @@ const ASPECT_RATIOS = new Set(['9:16', '16:9', '1:1']);
 
 function updateCanvas(db, canvas, body, res) {
   if (Number(body.revision) !== canvas.revision) {
-    return response.badRequest(res, '画布已被更新');
+    return response.badRequest(res, 'The canvas has been updated');
   }
   if (body.aspect_ratio !== undefined && !ASPECT_RATIOS.has(body.aspect_ratio)) {
-    return response.badRequest(res, '画幅只允许 9:16、16:9、1:1');
+    return response.badRequest(res, 'Aspect ratio must be 9:16, 16:9 or 1:1');
   }
   const columns = {};
   if (body.title !== undefined) columns.title = body.title;
@@ -74,7 +74,7 @@ function defaultRunDeps(db, log) {
         log,
         'text',
         prompt,
-        '你是短剧编剧。只输出正文或 JSON，不要解释。',
+        'You are a short-drama screenwriter. Output only the body text or JSON, no explanations.',
         { model: options.model || undefined }
       );
     },
@@ -106,11 +106,11 @@ async function executeCanvasRun(db, log, canvas, body, res, runDeps) {
       nodeIds: applied.nodeIds || [],
       summary: applied.summary || '',
       revision: saved.canvas.revision,
-      ...(applied.cancelled ? { agent_message: '用户取消了这次生成' } : {}),
+      ...(applied.cancelled ? { agent_message: 'The user cancelled this generation' } : {}),
     });
   } catch (err) {
     log.error('free canvas run', { error: err.message });
-    return response.internalError(res, '画布运行失败');
+    return response.internalError(res, 'Canvas run failed');
   }
 }
 
@@ -122,7 +122,7 @@ function routes(db, log, injectedDeps) {
         response.success(res, listCanvases(db));
       } catch (err) {
         log.error('free canvas list', { error: err.message });
-        response.internalError(res, '获取画布列表失败');
+        response.internalError(res, 'Failed to fetch the canvas list');
       }
     },
     create(req, res) {
@@ -131,39 +131,39 @@ function routes(db, log, injectedDeps) {
         response.success(res, canvas);
       } catch (err) {
         log.error('free canvas create', { error: err.message });
-        response.internalError(res, '创建画布失败');
+        response.internalError(res, 'Failed to create the canvas');
       }
     },
     get(req, res) {
       try {
         const canvas = getCanvas(db, req.params.id);
-        if (!canvas) return response.notFound(res, '画布不存在');
+        if (!canvas) return response.notFound(res, 'Canvas does not exist');
         response.success(res, canvas);
       } catch (err) {
         log.error('free canvas get', { error: err.message });
-        response.internalError(res, '获取画布失败');
+        response.internalError(res, 'Failed to fetch the canvas');
       }
     },
     command(req, res) {
       try {
         const canvas = getCanvas(db, req.params.id);
-        if (!canvas) return response.notFound(res, '画布不存在');
+        if (!canvas) return response.notFound(res, 'Canvas does not exist');
         const body = req.body || {};
         if (body.name === 'get_canvas') {
           return response.success(res, summarize(canvas));
         }
         if (body.name === 'get_node') {
           const node = findNode(canvas.document, body.node_id);
-          if (!node) return response.notFound(res, '节点不存在');
+          if (!node) return response.notFound(res, 'Node does not exist');
           return response.success(res, node);
         }
         if (body.name === 'update_canvas') return updateCanvas(db, canvas, body, res);
         if (body.name === 'run_node') {
-          if (Number(body.revision) !== canvas.revision) return response.badRequest(res, '画布已被更新');
+          if (Number(body.revision) !== canvas.revision) return response.badRequest(res, 'The canvas has been updated');
           return executeCanvasRun(db, log, canvas, body, res, runDeps);
         }
         if (body.name !== 'select_nodes' && Number(body.revision) !== canvas.revision) {
-          return response.badRequest(res, '画布已被更新');
+          return response.badRequest(res, 'The canvas has been updated');
         }
         const applied = applyCommand(canvas.document, body, runtimeIdFactory());
         if (!applied.ok) return response.badRequest(res, applied.error);
@@ -176,21 +176,21 @@ function routes(db, log, injectedDeps) {
         });
       } catch (err) {
         log.error('free canvas command', { error: err.message });
-        response.internalError(res, '画布命令失败');
+        response.internalError(res, 'Canvas command failed');
       }
     },
     confirm(req, res) {
       try {
         const canvas = getCanvas(db, req.params && req.params.id);
-        if (!canvas) return response.notFound(res, '画布不存在');
+        if (!canvas) return response.notFound(res, 'Canvas does not exist');
         const body = req.body || {};
         if (body.revision != null && body.revision !== '' && Number(body.revision) !== canvas.revision) {
-          return response.badRequest(res, '画布已被更新');
+          return response.badRequest(res, 'The canvas has been updated');
         }
         return executeCanvasRun(db, log, canvas, { name: 'confirm_run', approved: body.approved === true }, res, runDeps);
       } catch (err) {
         log.error('free canvas confirm', { error: err.message });
-        return response.internalError(res, '确认生成失败');
+        return response.internalError(res, 'Failed to confirm generation');
       }
     },
     async upload(req, res, deps) {
@@ -199,18 +199,18 @@ function routes(db, log, injectedDeps) {
       const mkdir = io.mkdir || fs.promises.mkdir;
       try {
         const canvas = getCanvas(db, req.params && req.params.id);
-        if (!canvas) return response.notFound(res, '画布不存在');
+        if (!canvas) return response.notFound(res, 'Canvas does not exist');
 
         const { nodeId, revision, filename, buffer } = uploadInput(req);
         const safeName = sanitizeUploadFilename(filename);
-        if (nodeId == null || nodeId === '') return response.badRequest(res, '缺少节点');
-        if (buffer == null) return response.badRequest(res, '缺少文件');
-        if (!safeName) return response.badRequest(res, '文件名无效');
-        if (Number(revision) !== canvas.revision) return response.badRequest(res, '画布已被更新');
+        if (nodeId == null || nodeId === '') return response.badRequest(res, 'Missing node');
+        if (buffer == null) return response.badRequest(res, 'Missing file');
+        if (!safeName) return response.badRequest(res, 'Invalid file name');
+        if (Number(revision) !== canvas.revision) return response.badRequest(res, 'The canvas has been updated');
 
         const existing = findNode(canvas.document, nodeId);
         if (!existing || existing.type !== 'upload') {
-          return response.badRequest(res, existing ? '只能写入上传节点' : '节点不存在');
+          return response.badRequest(res, existing ? 'Only upload nodes can be written to' : 'Node does not exist');
         }
 
         const storageRoot = io.storageRoot || getStorageRoot();
@@ -240,7 +240,7 @@ function routes(db, log, injectedDeps) {
         return response.success(res, { canvas: saved.canvas });
       } catch (err) {
         log.error('free canvas upload', { error: err.message });
-        response.internalError(res, '上传文件失败');
+        response.internalError(res, 'Upload failed');
       }
     },
   };

@@ -20,7 +20,7 @@ describe('agent context', () => {
 
     const many = resolveEpisode(db, ids.dramaA, null);
     assert.equal(many.ok, false);
-    assert.equal(many.error, '请指定哪一集');
+    assert.equal(many.error, 'Please specify which episode');
 
     const only = resolveEpisode(db, ids.dramaB, null);
     assert.equal(only.ok, true);
@@ -28,7 +28,7 @@ describe('agent context', () => {
 
     const foreign = resolveEpisode(db, ids.dramaA, ids.episodeB1);
     assert.equal(foreign.ok, false);
-    assert.equal(foreign.error, '这一集不属于当前项目');
+    assert.equal(foreign.error, 'This episode does not belong to the current project');
 
     const otherCharacter = assertOwned(db, ids.dramaA, 'character', ids.characterB);
     assert.equal(otherCharacter.ok, false);
@@ -43,7 +43,7 @@ describe('agent context', () => {
 
     const missing = validateChatBody(db, { message: 'hi', dramaId: 99 });
     assert.equal(missing.ok, false);
-    assert.equal(missing.message, '项目不存在');
+    assert.equal(missing.message, 'Project does not exist');
 
     const open = validateChatBody(db, { message: 'hi', dramaId: ids.dramaA });
     assert.equal(open.ok, true);
@@ -51,6 +51,6 @@ describe('agent context', () => {
 
     const wrongEpisode = validateChatBody(db, { message: 'hi', dramaId: ids.dramaA, episodeId: ids.episodeB1 });
     assert.equal(wrongEpisode.ok, false);
-    assert.equal(wrongEpisode.message, '这一集不属于当前项目');
+    assert.equal(wrongEpisode.message, 'This episode does not belong to the current project');
   });
 });

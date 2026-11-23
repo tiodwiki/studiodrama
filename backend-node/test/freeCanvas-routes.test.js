@@ -31,9 +31,9 @@ describe('free canvas routes', () => {
     const handlers = routes(db, console);
 
     const created = mockRes();
-    handlers.create({ body: { title: '甲画布' } }, created);
+    handlers.create({ body: { title: 'Canvas A' } }, created);
     const canvas = created.body.data;
-    assert.equal(canvas.title, '甲画布');
+    assert.equal(canvas.title, 'Canvas A');
 
     const listed = mockRes();
     handlers.list({}, listed);
@@ -42,19 +42,19 @@ describe('free canvas routes', () => {
     const command = {
       name: 'apply_ops',
       revision: 1,
-      ops: [{ op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } }],
+      ops: [{ op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } }],
     };
     const applied = mockRes();
     handlers.command({ params: { id: String(canvas.id) }, body: command }, applied);
     assert.equal(applied.body.data.canvas.revision, 2);
     const script = applied.body.data.canvas.document.nodes.find((node) => node.type === 'script');
-    assert.equal(script.data.title, '甲');
+    assert.equal(script.data.title, 'A');
     assert.notEqual(script.id, 'script_1');
 
     const stale = mockRes();
     handlers.command({ params: { id: String(canvas.id) }, body: command }, stale);
     assert.equal(stale.statusCode, 400);
-    assert.match(stale.body.error.message, /画布已被更新/);
+    assert.match(stale.body.error.message, /The canvas has been updated/);
 
     const current = mockRes();
     handlers.get({ params: { id: String(canvas.id) } }, current);
@@ -62,6 +62,6 @@ describe('free canvas routes', () => {
     assert.equal(current.body.data.document.nodes.length, 1);
     assert.equal(current.body.data.document.nodes[0].id, script.id);
     assert.equal(current.body.data.document.nodes[0].type, 'script');
-    assert.equal(current.body.data.document.nodes[0].data.title, '甲');
+    assert.equal(current.body.data.document.nodes[0].data.title, 'A');
   });
 });

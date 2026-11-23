@@ -7,8 +7,8 @@ const characterLibraryService = require('./characterLibraryService');
 const { mergeCfgStyleWithDrama } = require('../utils/dramaStyleMerge');
 
 /**
- * 从角色外貌描述中提炼 6层视觉锚点，写入 characters.identity_anchors
- * 异步后台执行，不阻塞角色生成主流程
+ * Extract 6-layer visual anchors from a character's appearance description and write them to characters.identity_anchors
+ * Runs async in the background; does not block the main character generation flow
  */
 async function enrichIdentityAnchors(db, log, characterId, appearance) {
   if (!appearance || !String(appearance).trim()) return;
@@ -26,21 +26,21 @@ async function enrichIdentityAnchors(db, log, characterId, appearance) {
     db.prepare(
       'UPDATE characters SET identity_anchors = ?, color_palette = ?, updated_at = ? WHERE id = ?'
     ).run(JSON.stringify(anchors), colorPalette, new Date().toISOString(), characterId);
-    log.info('[锚点] identity_anchors 提炼完成', { character_id: characterId });
+    log.info('[Anchors] identity_anchors extraction done', { character_id: characterId });
   } catch (err) {
-    log.warn('[锚点] identity_anchors 提炼失败', { character_id: characterId, error: err.message });
+    log.warn('[Anchors] identity_anchors extraction failed', { character_id: characterId, error: err.message });
   }
 }
 
 async function processCharacterGeneration(db, cfg, log, taskID, req) {
-  taskService.updateTaskStatus(db, taskID, 'processing', 0, '正在生成角色...');
+  taskService.updateTaskStatus(db, taskID, 'processing', 0, 'Generating characters...');
   let outlineText = req.outline || '';
 
-  // 读取剧的 style 和 metadata.aspect_ratio，覆盖全局 cfg
+  // Read the drama's style and metadata.aspect_ratio, overriding the global cfg
   let effectiveCfg = cfg;
   const dramaRow = db.prepare('SELECT id, title, description, genre, style, metadata FROM dramas WHERE id = ? AND deleted_at IS NULL').get(Number(req.drama_id));
   if (!dramaRow) {
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, '剧本信息不存在');
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'Script info does not exist');
     return;
   }
   try {
@@ -67,8 +67,8 @@ async function processCharacterGeneration(db, cfg, log, taskID, req) {
   const systemPrompt = promptI18n.getCharacterExtractionPrompt(effectiveCfg);
   const temperature = req.temperature != null ? req.temperature : 0.7;
 
-  // 固定 6000 tokens：足够约 10-12 个角色（每角色约 400-500 tokens）
-  // repairTruncatedJsonArray 兜底处理极端截断情况
+  // Fixed 6000 tokens: enough for about 10-12 characters (roughly 400-500 tokens each)
+  // repairTruncatedJsonArray handles extreme truncation cases as a fallback
   const maxTokensForChars = 6000;
 
   let text;
@@ -81,11 +81,11 @@ async function processCharacterGeneration(db, cfg, log, taskID, req) {
     });
   } catch (err) {
     log.error('Character generation AI failed', { error: err.message, task_id: taskID });
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'AI生成失败: ' + err.message);
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'AI generation failed: ' + err.message);
     return;
   }
 
-  console.log('[角色生成] AI 原始返回：\n' + text);
+  console.log('[Character generation] Raw AI response:\n' + text);
 
   let result;
   try {
@@ -93,15 +93,15 @@ async function processCharacterGeneration(db, cfg, log, taskID, req) {
     result = extractFirstArray(parsed) || [];
   } catch (err) {
     log.error('Character generation parse failed', { error: err.message, task_id: taskID });
-    console.error('[角色生成] JSON解析失败，原始内容：\n' + text);
-    taskService.updateTaskStatus(db, taskID, 'failed', 0, '解析AI返回结果失败');
+    console.error('[Character generation] JSON parsing failed, raw content:\n' + text);
+    taskService.updateTaskStatus(db, taskID, 'failed', 0, 'Failed to parse the AI result');
     return;
   }
 
   const dramaId = Number(req.drama_id);
   const now = new Date().toISOString();
 
-  // 再次「从剧本提取角色」时先清空本集已关联角色，避免与旧数据累加；仅软删除不再被任何分集引用的角色行
+  // When extracting characters from the script again, first clear this episode's linked characters to avoid accumulating on old data; only soft-delete character rows no longer referenced by any episode
   if (req.episode_id) {
     const episodeId = Number(req.episode_id);
     const linkedRows = db.prepare('SELECT character_id FROM episode_characters WHERE episode_id = ?').all(episodeId);
@@ -155,12 +155,12 @@ async function processCharacterGeneration(db, cfg, log, taskID, req) {
       now
     );
     const newCharId = info.lastInsertRowid;
-    // 异步后台提炼视觉锚点 + 预生成图片提示词，不阻塞主流程
+    // Extract visual anchors + pre-generate the image prompt async in the background, without blocking the main flow
     if (char.appearance) {
       setImmediate(() => {
         enrichIdentityAnchors(db, log, newCharId, char.appearance).catch(() => {});
         characterLibraryService.generateCharacterPromptOnly(db, log, effectiveCfg, newCharId, undefined, undefined).catch((err) => {
-          log.warn('[提取角色] 预生成polished_prompt失败', { character_id: newCharId, error: err.message });
+          log.warn('[Character extraction] Pre-generating polished_prompt failed', { character_id: newCharId, error: err.message });
         });
       });
     }
@@ -191,7 +191,7 @@ async function processCharacterGeneration(db, cfg, log, taskID, req) {
 
 function generateCharacters(db, cfg, log, req) {
   const dramaId = String(req.drama_id || '');
-  if (!dramaId) throw new Error('drama_id 必填');
+  if (!dramaId) throw new Error('drama_id is required');
   const task = taskService.createTask(db, log, 'character_generation', dramaId);
   setImmediate(() => {
     processCharacterGeneration(db, cfg, log, task.id, {

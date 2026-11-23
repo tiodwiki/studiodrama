@@ -1,2 +1,2 @@
--- 分镜解说/旁白文案（TTS、成片旁轨），与角色对白 dialogue 分离
+-- Storyboard narration copy (TTS, finished-film narration track), separate from character dialogue
 ALTER TABLE storyboards ADD COLUMN narration TEXT;

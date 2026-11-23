@@ -25,7 +25,7 @@ function getLanguage(cfg) {
 
 function updateLanguage(cfg, log, language) {
   if (language !== 'zh' && language !== 'en') {
-    return { ok: false, error: '只支持 zh 或 en' };
+    return { ok: false, error: 'Only zh or en is supported' };
   }
   if (!cfg.app) cfg.app = {};
   cfg.app.language = language;
@@ -45,7 +45,7 @@ function updateLanguage(cfg, log, language) {
 }
 
 /**
- * 从 global_settings 表读取一个键值，返回解析后的值，不存在时返回 defaultValue。
+ * Read a key from the global_settings table and return the parsed value, or defaultValue when it does not exist.
  */
 function getGlobalSetting(db, key, defaultValue = null) {
   try {
@@ -56,7 +56,7 @@ function getGlobalSetting(db, key, defaultValue = null) {
 }
 
 /**
- * 向 global_settings 表写入一个键值（value 会被 JSON.stringify）。
+ * Write a key to the global_settings table (value is JSON.stringify-ed).
  */
 function setGlobalSetting(db, key, value) {
   const now = new Date().toISOString();

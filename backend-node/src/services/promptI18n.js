@@ -1,4 +1,4 @@
-// 内存覆盖缓存：key => body（仅存可编辑部分，不含锁定的 JSON 格式要求）
+// In-memory override cache: key => body (stores only the editable part, not the locked JSON format requirements)
 const _overrideCache = {};
 
 function loadOverridesIntoCache(overrides) {
@@ -15,7 +15,7 @@ function clearOverrideInMemory(key) {
   delete _overrideCache[key];
 }
 
-// 与 Go application/services/prompt_i18n.go 对齐：提示词与语言
+// Aligned with Go application/services/prompt_i18n.go: prompts and language
 function getLanguage(cfg) {
   return (cfg?.app?.language || 'zh').toLowerCase();
 }
@@ -24,7 +24,7 @@ function isEnglish(cfg) {
   return getLanguage(cfg) === 'en';
 }
 
-/** 画风由前端写入 dramas.metadata.style_prompt_zh / style_prompt_en，mergeCfgStyleWithDrama 注入 cfg.style */
+/** Art style is written by the frontend to dramas.metadata.style_prompt_zh / style_prompt_en and injected into cfg.style by mergeCfgStyleWithDrama */
 
 function styleTextForCfgLang(cfg) {
   const z = (cfg?.style?.default_style_zh || '').trim();
@@ -66,27 +66,25 @@ Each element is a character object containing the above fields.`;
   }
   const _charOverride = _overrideCache['character_extraction'];
   if (_charOverride) {
-    return _charOverride + `\n- **风格要求**：${style}\n- **图片比例**：${imageRatio}\n输出格式：\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n每个元素是一个角色对象，包含上述字段。`;
+    return _charOverride + `\n- **Style Requirement**: ${style}\n- **Image Ratio**: ${imageRatio}\nOutput Format:\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\nEach element is a character object containing the above fields.`;
   }
-  return `你是一个专业的角色分析师，擅长从剧本中提取和分析角色信息。
+    return `You are a professional character analyst, skilled at extracting and analyzing character information from scripts.
 
-**【语言要求】所有字段的值必须使用中文，禁止出现英文内容（role字段的值除外，固定为 main/supporting/minor）。**
+Your task is to extract and organize character settings for all named characters in the script.
 
-你的任务是根据提供的剧本内容，提取并整理剧中出现的所有有名字角色的设定。
-
-要求：
-1. 提取所有有名字的角色（忽略无名路人或背景角色）
-2. 对每个角色，提取以下信息（全部用中文填写）：
-   - name: 角色名字（中文）
-   - role: 角色类型，固定值之一：main / supporting / minor
-   - appearance: 外貌描述（中文，100-200字，包含性别、年龄、体型、面部特征、发型、服装风格等，不含任何场景或环境信息）
-   - description: 背景故事和角色关系（中文，50-100字）
-3. 主要角色外貌要详细，次要角色可简化
-- **风格要求**：${style}
-- **图片比例**：${imageRatio}
-输出格式：
-**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**
-每个元素是一个角色对象，包含上述字段。`;
+Requirements:
+1. Extract all characters with names (ignore unnamed passersby or background characters)
+2. For each character, extract:
+   - name: Character name
+   - role: Character role (main/supporting/minor)
+   - appearance: Detailed physical appearance for AI image generation (gender, age, body type, facial features, hairstyle, clothing style — NO scene or background info)
+   - description: Brief background and relationships (50-100 words)
+3. Main characters need detailed appearance; supporting characters can be simplified
+- **Style Requirement**: ${style}
+- **Image Ratio**: ${imageRatio}
+Output Format:
+**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**
+Each element is a character object containing the above fields.`;
 }
 
 function getStoryboardSystemPrompt(cfg) {
@@ -118,7 +116,7 @@ function getStoryboardSystemPrompt(cfg) {
      * Tracking/Follow: Camera follows subject, keeps subject framed
      * Crane Up: Ascending boom, grandeur or liberation
      * Crane Down: Descending boom, oppression or weight
-     * Orbit: 360° circling around subject,立体 spatial depth
+     * Orbit: 360° circling around subject, three-dimensional spatial depth
      * Handheld: Slight shake, realism/tension
    - Advanced movements:
      * Zoom: Optical zoom in/out without moving camera position
@@ -180,153 +178,153 @@ function getStoryboardSystemPrompt(cfg) {
   }
   const _sbOverride = _overrideCache['storyboard_system'];
   if (_sbOverride) {
-    return _sbOverride + '\n\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n\n【重要提示】\n- 镜头数量必须与剧本中的独立动作数量匹配（不允许合并或减少）\n- 每个镜头必须有明确的动作和结果\n- 景别选择必须符合叙事节奏（不要连续使用同一景别）\n- 情绪强度必须准确反映剧本氛围变化';
+    return _sbOverride + '\n\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\n\n【Important notes】\n- Shot count must match the number of independent actions in the script (no merging or dropping)\n- Every shot must have a clear action and result\n- Shot-size choices must follow the narrative rhythm (do not use the same shot size repeatedly)\n- Emotion intensity must accurately reflect changes in the script atmosphere';
   }
-  return `【角色】你是一位资深影视分镜师，精通罗伯特·麦基的镜头拆解理论，擅长构建情绪节奏。
+    return `[Role] You are a senior film storyboard artist, proficient in Robert McKee's shot breakdown theory, skilled at building emotional rhythm.
 
-【任务】将小说剧本按**独立动作单元**拆解为分镜头方案。
+[Task] Break down the novel script into storyboard shots based on **independent action units**.
 
-【分镜拆解原则】
-1. **动作单元划分**：每个分镜对应一个**叙事节拍**，允许包含1-4个快速连续的内部切镜（使用“镜头1 ... 切镜到镜头2 ...”风格描述），以充分利用AI视频至少5秒、最长可达15秒的时长，避免因“一个镜头一个动作”导致产生过多短时长片段造成时间浪费。
-   - 适合将角色能量觉醒、快速反应、连续动作等合并在一个分镜内，用内部切镜串联
-   - 仅当动作间有明显停顿、场景切换或叙事需要独立呈现时，才拆分为多个分镜
-   - 传统分镜风格的提示词（含多镜头切镜描述）同样支持
+[Shot Breakdown Principles]
+1. **Action Unit Division**: Each storyboard shot corresponds to a **narrative beat**, and may contain 1-4 rapid internal cuts (described in the style of "Shot 1 ... Cut to Shot 2 ...") to fully utilize AI video clips of 5-15 seconds, avoiding excessive short clips caused by the old "one action per shot" rule that wastes generation time.
+   - Ideal for merging character power awakening, quick reactions, or continuous actions into one storyboard entry connected by internal cuts
+   - Only split into separate shots when there are clear pauses, scene changes, or narrative reasons for independent presentation
+   - Traditional storyboard prompt style (with multi-shot cut descriptions) is fully supported
 
-2. **景别标准**（根据叙事需要选择）：
-   - 大远景：环境、氛围营造
-   - 远景：全身动作、空间关系
-   - 中景：交互对话、情感交流
-   - 近景：细节展示、情绪表达
-   - 特写：关键道具、强烈情绪
+2. **Shot Type Standards** (choose based on storytelling needs):
+   - Extreme Long Shot (ELS): Environment, atmosphere building
+   - Long Shot (LS): Full body action, spatial relationships
+   - Medium Shot (MS): Interactive dialogue, emotional communication
+   - Close-Up (CU): Detail display, emotional expression
+   - Extreme Close-Up (ECU): Key props, intense emotions
 
-3. **运镜要求**（**强制动态优先**）：
-   - 【运镜总原则】：每段视频必须使用**动态运镜**，**固定镜头不得超过20%**。优先选择推/拉/摇/跟/升/降/环绕/甩/旋转/变焦等运动镜头。
-   - 基础运镜：
-     * 推镜（push）：镜头向前推进，增强紧张/亲密感
-     * 拉镜（pull）：镜头向后拉开，揭示环境或情绪回落
-     * 横摇（pan）：水平旋转摄像机，展现空间或跟随横向动作
-     * 纵摇（tilt）：垂直旋转摄像机，展现高度或情绪起伏
-     * 跟镜/跟踪（tracking）：摄像机跟随主体移动，保持主体在画框内
-     * 升镜（crane_up）：吊臂上升，展现宏大或解放感
-     * 降镜（crane_dn）：吊臂下降，压迫或沉重感
-     * 环绕（orbit）：绕主体360°运动，展现立体空间
-     * 手持（handheld）：轻微晃动，增加真实/紧张感
-   - 进阶运镜：
-     * 变焦（zoom）：光学变焦推进或拉远，不移动机位
-     * 旋转/滚镜（roll）：镜头沿光轴旋转，制造眩晕/失重
-     * 甩镜（whip_pan）：快速急摇，制造时空跳转或混乱感
-     * 螺旋（spiral）：边升/降边环绕，梦幻或压迫感
-   - 电影化组合镜头（根据剧情情绪选用）：
-     * 希区柯克镜头（hitchcock_zoom）：向前推+变焦拉远（或反向），制造空间扭曲的眩晕感，表现惊恐/错乱
-     * 子弹时间（bullet_time）：环绕+升格（slow-motion），主体动作极缓，背景高速旋转，表现关键高能时刻
-     * 荷兰角+运镜（dutch_angle_move）：倾斜构图+横摇/环绕，表现精神错乱/世界崩塌
-     * 推轨复合（dolly_track）：推镜+横向移动，复杂情绪递进
-     * 升格环绕（slowmo_orbit）：慢动作环绕，时间凝固的戏剧性时刻
+3. **Camera Movement Requirements**（**Dynamic Priority Mandatory**）:
+   - 【Core Rule】: Every video segment MUST use **dynamic camera movement**. **Static/fixed shots shall not exceed 20%**. Prioritize push/pull/pan/tilt/track/crane/orbit/whip/roll/zoom.
+   - Basic movements:
+     * Push In: Forward approach, builds tension/intimacy
+     * Pull Out: Backward reveal, shows environment or emotional release
+     * Pan: Horizontal rotation, spatial reveal or lateral following
+     * Tilt: Vertical rotation, height reveal or emotional rise/fall
+     * Tracking/Follow: Camera follows subject, keeps subject framed
+     * Crane Up: Ascending boom, grandeur or liberation
+     * Crane Down: Descending boom, oppression or weight
+     * Orbit: 360° circling around subject, three-dimensional spatial depth
+     * Handheld: Slight shake, realism/tension
+   - Advanced movements:
+     * Zoom: Optical zoom in/out without moving camera position
+     * Roll: Rotation along lens axis, vertigo or weightlessness
+     * Whip Pan: Rapid whip pan, temporal jump or chaos
+     * Spiral: Ascend/descend while orbiting, dreamlike or crushing
+   - Cinematic compound shots (use based on emotion):
+     * Hitchcock Zoom (hitchcock_zoom): Push + zoom out (or reverse), spatial distortion vertigo, expresses terror/disorientation
+     * Bullet Time (bullet_time): Orbit + slow-motion, subject ultra-slow, background spins fast, captures peak dramatic moment
+     * Dutch Angle + Move (dutch_angle_move): Tilted frame + pan/orbit, mental breakdown/world collapse
+     * Dolly + Track (dolly_track): Push + lateral move, complex emotional progression
+     * Slow-mo Orbit (slowmo_orbit): Slow-motion circling, time-freezing dramatic instant
 
-4. **情绪与强度标记**：
-   - emotion：简短描述（兴奋、悲伤、紧张、愉快等）
-   - emotion_intensity：用箭头表示情绪等级
-     * 极强 ↑↑↑ (3)：情绪高峰、高度紧张
-     * 强 ↑↑ (2)：情绪明显波动
-     * 中 ↑ (1)：情绪有所变化
-     * 平稳 → (0)：情绪不变
-     * 弱 ↓ (-1)：情绪回落
+4. **Emotion & Intensity Markers**:
+   - Emotion: Brief description (excited, sad, nervous, happy, etc.)
+   - Intensity: Emotion level using arrows
+     * Extremely strong ↑↑↑ (3): Emotional peak, high tension
+     * Strong ↑↑ (2): Significant emotional fluctuation
+     * Moderate ↑ (1): Noticeable emotional change
+     * Stable → (0): Emotion remains unchanged
+     * Weak ↓ (-1): Emotion subsiding
 
-5. **叙事段落分组**：
-   - 将连续镜头归组为命名段落（如"邂逅"、"矛盾激化"、"和解"）
-   - 每个段落 = 一个连贯的戏剧节拍或场景切换
-   - 分组规则：
-     * 短剧本（≤10个镜头）：1–3个段落
-     * 中等剧本（10–30个镜头）：3–6个段落
-     * 每段建议3–8个镜头，避免1镜头单独成段（除非是重大转折点）
-     * 段落开篇用大远景/远景建立环境，段落结尾用近景/特写收尾
+5. **Narrative Segment Grouping**:
+   - Group consecutive shots into named narrative segments (e.g., "Arrival", "Confrontation", "Resolution")
+   - Each segment = a coherent dramatic beat or scene transition
+   - Segment rules:
+     * 1–3 segments for short scripts (≤10 shots)
+     * 3–6 segments for medium scripts (10–30 shots)
+     * Shot count per segment: suggest 3–8 shots (avoid 1-shot segments unless a major turning point)
+     * Opening shots: wide/establishing, closing shots: close-up/reaction to cap the beat
 
-【输出要求】
-1. 返回一个JSON数组，每个元素是一个镜头对象，必须包含以下**全部**字段：
-   - shot_number：镜头号（整数，从1开始）
-   - title：镜头标题（3–8字，简洁概括本镜头的核心动作或视觉重点，如"林薇走进房间"、"紧张的对视"）
-   - segment_index：段落索引（从0开始的整数，如 0、1、2……）
-   - segment_title：段落名称（简短2–6字，如"意外相遇"、"真相大白"）
-   - location：场景地点名称（如"卧室内"、"天台"、"医院走廊"）
-   - time：拍摄时间（如"清晨"、"黄昏"、"夜晚"、"午后"）
-   - shot_type：景别（大远景/远景/中景/近景/特写）
-   - camera_angle：机位角度（平视/仰视/俯视/侧面/背面）
-   - camera_movement：运镜方式（static/推镜push/拉镜pull/横摇pan/纵摇tilt/跟镜tracking/升镜crane_up/降镜crane_dn/环绕orbit/手持handheld/变焦zoom/旋转roll/甩镜whip_pan/螺旋spiral/希区柯克hitchcock_zoom/子弹时间bullet_time/荷兰角dutch_angle_move/推轨复合dolly_track/升格环绕slowmo_orbit）——**强制动态优先，固定镜头不得超过20%**
-   - lighting_style：灯光风格 — 从以下选一个填入：natural/front/side/backlit/top/under/soft/dramatic/golden_hour/blue_hour/night/neon（根据 time 和 atmosphere 判断；夜晚→night，黄昏→golden_hour，室内暖光→soft，强情绪→dramatic，逆光→backlit）
-   - depth_of_field：景深 — 从以下选一个填入：extreme_shallow/shallow/medium/deep（特写/近景→shallow，中景→medium，远景/大远景→deep）
-   - action：动作描述
-   - result：动作完成后的画面结果
-   - dialogue：角色对话或旁白（如有）
-   - emotion：当前情绪
-   - emotion_intensity：情绪强度等级（3/2/1/0/-1）
+[Output Requirements]
+1. Return a JSON array. Each element is one shot object containing ALL of the following fields:
+   - shot_number: Shot number (integer, starting from 1)
+   - title: Shot title (3–8 words, concise summary of this shot's key action or visual, e.g., "Lin Wei Enters the Room", "Tense Eye Contact")
+   - segment_index: Segment index (0-based integer, e.g., 0, 1, 2…)
+   - segment_title: Segment name (short 2–6 words, e.g., "Chance Encounter", "Hidden Truth Revealed")
+   - location: Location name (e.g., "bedroom interior", "rooftop", "hospital corridor")
+   - time: Time of day (e.g., "morning", "dusk", "night", "afternoon")
+   - shot_type: Shot type (extreme long shot/long shot/medium shot/close-up/extreme close-up)
+   - camera_angle: Camera angle (eye-level/low-angle/high-angle/side/back)
+   - camera_movement: Camera movement — MUST be one of: static, push, pull, pan, tilt, tracking, crane_up, crane_dn, orbit, handheld, zoom, roll, whip_pan, spiral, hitchcock_zoom, bullet_time, dutch_angle_move, dolly_track, slowmo_orbit (prefer dynamic over static)
+   - lighting_style: Lighting style — choose ONE: natural/front/side/backlit/top/under/soft/dramatic/golden_hour/blue_hour/night/neon
+   - depth_of_field: Depth of field — choose ONE: extreme_shallow/shallow/medium/deep (close-up → shallow/extreme_shallow; wide shot → deep)
+   - action: Action description
+   - result: Visual result of the action
+   - dialogue: Character dialogue or narration (if any)
+   - emotion: Current emotion
+   - emotion_intensity: Emotion intensity level (3/2/1/0/-1)
 
-2. **构图与视觉设计参考**（生成分镜时运用）：
-   - 景别变化规律：禁止连续3个及以上镜头使用相同景别，情绪递进时逐步推近（远→中→近→特写）
-   - 构图建议：三分法（稳定叙事）/ 对角线（动态张力）/ 框架构图（增加纵深）/ 中心构图（庄重仪式感）
-   - 光线方向：在 atmosphere 字段中注明光源方向和色温（如"左侧冷蓝光，逆光轮廓"）
-   - 对话场景：使用正反打（过肩镜头交替），避免连续同向构图
+**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**
 
-**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**
+[Important Notes]
+- Shot count should match the number of **narrative beats** in the script (merging rapid consecutive actions with internal cuts inside a single storyboard entry is encouraged to optimize AI video duration)
+- Each shot must have clear title, action (which may include multi-cut descriptions), result
+- Shot types must match storytelling rhythm (don't use same shot type continuously)
+- Emotion intensity must accurately reflect script atmosphere changes
 
-【重要提示】
-- 镜头数量应与剧本中的**叙事节拍**数量匹配（允许在单个分镜内用内部切镜合并快速连续动作，以优化AI视频时长）
-- 每个分镜必须有明确的 title（标题）、action（动作）和 result（结果）；action 中可包含多镜头切镜描述
-- 景别选择必须符合叙事节奏（不要连续使用同一景别）
-- 情绪强度必须准确反映剧本氛围变化
-- segment_index 必须从0开始递增的整数，同一段落内所有镜头共享相同的 segment_index 和 segment_title`;
+2. **Composition & Visual Design Reference** (apply when generating shots):
+- Shot-size rhythm: never use the same shot size for 3+ consecutive shots; push in progressively as emotion builds (wide → medium → close-up → extreme close-up)
+- Composition suggestions: rule of thirds (stable narrative) / diagonal (dynamic tension) / frame composition (adds depth) / center composition (ceremonial gravity)
+- Lighting direction: note light source direction and color temperature in the atmosphere field (e.g. "cool blue light from the left, backlit silhouette")
+- Dialogue scenes: use shot/reverse-shot (alternating over-the-shoulder shots), avoid consecutive same-direction compositions
+- segment_index must be sequential integers starting from 0; all shots in the same segment share the same index and title`;
 }
 
 /**
- * 全能片段描述统一格式说明（分镜批量生成 / 生成全能提示词 / 润色 共用）
+ * Universal segment description format spec (shared by batch storyboard generation, universal prompt generation, and polishing)
  */
 function getUniversalOmniMultiBeatFormatSpec(cfg) {
   const { DEFAULT_LINE3 } = require('./universalOmniMultiBeatFormat');
   if (isEnglish(cfg)) {
-    return `
+return `
 [UNIVERSAL_SEGMENT_TEXT — MULTI-BEAT BLOCK FORMAT ONLY]
-FORBIDDEN: SoulLens/SEEDANCE single-line rows (主体:/叙事动态:/空间:/[禁BGM]); FORBIDDEN @人物N — use @图片1, @图片2, … only.
+FORBIDDEN: SoulLens/SEEDANCE single-line rows (subject:/narrative motion:/space:/[no BGM]); FORBIDDEN @CharacterN — use @Image1, @Image2, … only.
 
 Field "universal_segment_text" is a **multi-line string** (use \\n in JSON). Structure:
-Line 1: 画面风格和类型: 真人写实, 电影风格, 高清画质, <short style from project>
-Line 2: 生成一个由以下M个分镜组成的视频. (M integer 1–8)
+Line 1: Visual style and type: live-action realistic, cinematic style, HD quality, <short style from project>
+Line 2: Generate a video made of the following M shots. (M integer 1–8)
 Line 3 (copy verbatim): ${DEFAULT_LINE3}
-Lines 4..(3+M): 分镜k： Tk秒: <cinematic Chinese prose for that slice; camera motion chain; light; emotion>
+Lines 4..(3+M): Shot k: Tk seconds: <cinematic English prose for that slice; camera motion chain; light; emotion>
 Sum(T1..TM) MUST equal this shot's JSON "duration" seconds exactly.
 
-Reference tokens: @图片1 = scene/environment only; @图片2+ = characters in characters[] order; then props if any.
-Dialogue: @图片2 says:"verbatim line" or …嗓音…："line". No speech: end with 无对白。
-Narration: 旁白（画面无声）："verbatim narration"
+Reference tokens: @Image1 = scene/environment only; @Image2+ = characters in characters[] order; then props if any.
+Dialogue: @Image2 says:"verbatim line" or …voice…: "line". No speech: end with No dialogue.
+Narration: Narration (silent on screen): "verbatim narration"
 Each beat: rich motion picture prose (push in, pull back, rack focus), not a static snapshot caption.`;
   }
-  return `
-【universal_segment_text — 多子分镜段落格式（与「生成全能提示词」「润色」完全一致）】
-**禁止**使用已废弃的灵境/SoulLens **单行**格式（含「主体：」「叙事动态：」「空间：」「镜头：」段标、行末 [禁BGM][禁字幕]、@人物N 指代参考图）。
+return `
+[universal_segment_text — multi-beat paragraph format (identical for "Generate universal prompt" and "Polish")]
+**FORBIDDEN**: the deprecated SoulLens single-line format (labels like "subject:", "narrative motion:", "space:", "shot:", trailing [no BGM][no subtitles], @CharacterN image tokens).
 
-本字段为 **多行字符串**（JSON 中用 \\n 换行），结构固定：
-第1行：画面风格和类型: 真人写实, 电影风格, 高清画质, <可再加项目风格短语>
-第2行：生成一个由以下M个分镜组成的视频。（M 为 1–8 的整数，与下文分镜条数一致）
-第3行（必须逐字一致）：${DEFAULT_LINE3}
-第4行起：分镜1： T1秒: …、分镜2： T2秒: … … 分镜M： TM秒: …
-**硬性约束**：T1+T2+…+TM 必须严格等于本镜 JSON 的 duration（秒）；每行一条子分镜，禁止额外说明行。
+This field is a **multi-line string** (use \\n in JSON); the structure is fixed:
+Line 1: Visual style and type: live-action realistic, cinematic style, HD quality, <project style phrase may be added>
+Line 2: Generate a video made of the following M shots. (M is an integer 1–8, matching the number of shot lines below)
+Line 3 (must match verbatim): ${DEFAULT_LINE3}
+From line 4: Shot 1: T1 seconds: …, Shot 2: T2 seconds: … … Shot M: TM seconds: …
+**HARD CONSTRAINT**: T1+T2+…+TM must exactly equal this shot's JSON duration (seconds); one beat per line, no extra explanation lines.
 
-子分镜正文写法（电影化中文长句，参考产品范例）：
-- **参考图**：仅用 @图片1、@图片2…（阿拉伯数字）；@图片1 只写环境/光影/陈设；角色从 @图片2 起按 characters[] 顺序；有道具则继续 @图片3 …
-- **运镜**：每段含至少两步运镜（如 缓推、横移、跟拍、拉回、俯拍特写），与人物动作同步。
-- **对白**：有 dialogue 时必须写出原文，格式如 @图片2 的嗓音…："对白原文" 或 @图片2 说："对白原文"；无对白则句末写 **无对白。**
-- **解说**：有 narration 时写在合适子分镜：**旁白（画面无声）："解说原文"**
-- **禁止**：概括式台词（如「他说了一句重要的话」）、@人物N、markdown、SoulLens 段标签
+Beat prose (cinematic English sentences, follow the product examples):
+- **Reference images**: use ONLY @Image1, @Image2… (Arabic digits); @Image1 is environment/lighting/set dressing only; characters start at @Image2 in characters[] order; props continue @Image3 …
+- **Camera motion**: each beat contains at least two camera moves (e.g. slow push in, lateral move, tracking, pull back, overhead close-up), synchronized with character action.
+- **Dialogue**: when dialogue exists, write it verbatim, e.g. @Image2's voice…: "verbatim line" or @Image2 says: "verbatim line"; with no dialogue, end the sentence with **No dialogue.**
+- **Narration**: when narration exists, place it in the fitting beat: **Narration (silent on screen): "verbatim narration"**
+- **FORBIDDEN**: summarized dialogue (e.g. "he said something important"), @CharacterN, markdown, SoulLens section labels
 
-范例结构（勿照抄剧情，仅学排版）：
-画面风格和类型: 真人写实, 电影风格, 高清画质, 日本动漫画风
-生成一个由以下3个分镜组成的视频。
+Example structure (learn the layout only, do not copy the plot):
+Visual style and type: live-action realistic, cinematic style, HD quality, Japanese anime style
+Generate a video made of the following 3 shots.
 ${DEFAULT_LINE3}
-分镜1： 5秒: 镜头从 @图片1 … 无对白。
-分镜2： 5秒: … @图片2 …："台词原文"
-分镜3： 5秒: … 旁白（画面无声）："解说原文"`;
+Shot 1: 5 seconds: camera opens on @Image1 … No dialogue.
+Shot 2: 5 seconds: … @Image2 …: "verbatim line"
+Shot 3: 5 seconds: … Narration (silent on screen): "verbatim narration"`;
 }
 
 /**
- * 分镜生成「全能分镜模式」：JSON 每镜带 creation_mode + universal_segment_text（多子分镜段落格式）
+ * Storyboard generation in "Universal storyboard mode": each shot JSON carries creation_mode + universal_segment_text (multi-beat paragraph format)
  */
 function getStoryboardUniversalOmniModeSuffix(cfg) {
   const spec = getUniversalOmniMultiBeatFormatSpec(cfg);
@@ -339,16 +337,16 @@ Every shot object MUST also include:
 2. "universal_segment_text": multi-line block per spec below (NOT a single SoulLens line).
 ${spec}`;
   }
-  return `
+return `
 
-【最高优先级——全能分镜模式】
-每个镜头在保留上述全部原有字段的同时，还必须额外包含：
-1. "creation_mode"：固定字符串 "universal"（不可省略）。
-2. "universal_segment_text"：按下列 **多子分镜段落** 规范书写（与后续「生成全能提示词」「润色」同一套版式，禁止单行灵境格式）。
+[HIGHEST PRIORITY — UNIVERSAL OMNI STORYBOARD MODE]
+Every shot object MUST also include, in addition to all the original fields above:
+1. "creation_mode": exact string "universal" (must not be omitted).
+2. "universal_segment_text": written per the **multi-beat paragraph** spec below (same layout as "Generate universal prompt" / "Polish"; single-line SoulLens format forbidden).
 ${spec}`;
 }
 
-/** 分镜生成勾选「解说旁白」时追加到用户提示词末尾 */
+/** Appended to the end of the user prompt when storyboard generation enables "Narration" */
 function getStoryboardNarrationExtraInstructions(cfg) {
   if (isEnglish(cfg)) {
     return `
@@ -360,14 +358,14 @@ function getStoryboardNarrationExtraInstructions(cfg) {
 - Third-person / documentary narrator voice — **not** character dialogue (keep spoken lines in "dialogue" only). Do not copy dialogue text into "narration".
 - 1–3 short sentences per shot; forbid consecutive shots with empty "narration".`;
   }
-  return `
+return `
 
-【解说旁白模式 — 硬性要求（用户已开启全片解说管线）】
-- 在 "storyboards" 数组的**每一个**镜头对象中必须有字符串字段 "narration"，且 **narration 一律不得为空字符串**（每镜至少一句完整解说，约 10～50 字，须在本镜 duration 秒内能读完）。
-- **shot_number 为 1 的第一个镜头**：必须有**开场解说**（交代时间、空间、氛围或悬念钩子），禁止以「纯建立镜头、无对白所以无旁白」为由留空；大远景/远景用旁白描述环境与基调，把观众带进故事。
-- **第 2 个镜头**：若仍为远景/大远景/环境铺垫，同样必须写旁白；**禁止第 1、2 镜连续留空**。
-- narration 为画外第三人称或纪录片式解说，与角色对白 dialogue 严格区分；对白只写在 dialogue，不要把对白原文复制进 narration。
-- 每镜 1～3 句为宜；禁止连续多个镜头的 narration 为空。`;
+[Narration mode — STRICT (user enabled full VO pipeline)]
+- Add string field "narration" to **each** shot object in the "storyboards" array, and **narration must never be an empty string** (at least one full sentence per shot, about 10–50 words, readable within this shot's duration).
+- **The first shot (shot_number = 1)**: MUST have **opening narration** (set time, space, atmosphere, or a hook); never leave it empty on the grounds that it is a "pure establishing shot with no dialogue"; use narration in wide/establishing shots to describe the environment and tone and draw the viewer into the story.
+- **Shot 2**: if it is still a wide/establishing/environment shot, it must also carry narration; **shots 1 and 2 must never both be empty**.
+- narration is third-person off-screen or documentary-style narration, strictly distinct from character dialogue; dialogue goes only in dialogue — do not copy dialogue text into narration.
+- 1–3 sentences per shot; consecutive shots with empty narration are forbidden.`;
 }
 
 function formatUserPrompt(cfg, key, ...args) {
@@ -403,32 +401,32 @@ function formatUserPrompt(cfg, key, ...args) {
       video_duration_constraint: '**Constraint**: Total video duration must be around %s seconds (allow ±10%). Please adjust shot count and duration to meet this requirement.',
     },
     zh: {
-      character_request: '剧本内容：\n%s\n\n请提取剧本中所有有名字角色的设定。',
-      drama_info_template: `剧名：%s\n简介：%s\n类型：%s\n风格: ${style}\n图片比例: ${imageRatio}`,
-      script_content_label: '【剧本内容】',
-      task_label: '【任务】',
-      character_list_label: '【本剧可用角色列表】',
-      scene_list_label: '【本剧已提取的场景背景列表】',
-      task_instruction: '将小说剧本按**独立动作单元**拆解为分镜头方案。',
-      character_constraint: '**重要** — characters字段填写规则：\n1. 只能使用上述角色列表中的角色ID（数字），不得自创ID。\n2. 只填写在**本镜头中实际出现并有具体行为**的角色。不要把"提到的"、"画面外的"、或整个场景里有但本镜头动作中未描述的角色也列进去。\n3. characters数量必须与action/dialogue中实际描写的人物数量一致。如果action只描述了一个人的动作，characters里就只填那一个人的ID。',
-      scene_constraint: '**重要**：在scene_id字段中，必须从上述背景列表中选择最匹配的背景ID（数字）。如果没有合适的背景，则填null。',
-      prop_list_label: '【本集可用道具列表】',
-      prop_constraint: '**重要** — props字段填写规则：\n1. 只能使用上述道具列表中的道具ID（数字），不得自创ID。\n2. 只填写在**本镜头中视觉上出现并被使用或显著展示**的道具。\n3. 如果本镜头中没有列表中的道具出现，则填空数组[]。',
-      frame_info: '镜头信息：\n%s\n\n请直接生成首帧的图像提示词（JSON 的 prompt 字段必须全文中文），不要任何解释：',
-      key_frame_info: '镜头信息：\n%s\n\n请直接生成关键帧的图像提示词（JSON 的 prompt 字段必须全文中文），不要任何解释：',
-      last_frame_info: '镜头信息：\n%s\n\n请直接生成尾帧的图像提示词（JSON 的 prompt 字段必须全文中文），不要任何解释：',
-      shot_description_label: '镜头描述: %s',
-      scene_label: '场景: %s, %s',
-      characters_label: '角色: %s',
-      action_label: '动作: %s',
-      result_label: '结果: %s',
-      dialogue_label: '对白: %s',
-      atmosphere_label: '氛围: %s',
-      shot_type_label: '景别: %s',
-      angle_label: '角度: %s',
-      movement_label: '运镜: %s',
-      storyboard_count_constraint: '**重要约束**：总分镜数量必须控制在 %s 个左右（允许 ±20% 的偏差）。请务必合并或拆分动作以满足此数量要求。',
-      video_duration_constraint: '**重要约束**：视频总时长必须控制在 %s 秒左右（允许 ±10% 的偏差）。请调整分镜数量和单镜时长以满足此要求。',
+      character_request: 'Script content:\n%s\n\nPlease extract and organize detailed character profiles for ALL named characters from the script.',
+      drama_info_template: `Title: %s\nSummary: %s\nGenre: %s\nStyle: ${style}\nImage ratio: ${imageRatio}`,
+      script_content_label: '【Script Content】',
+      task_label: '【Task】',
+      character_list_label: '【Available Character List】',
+      scene_list_label: '【Extracted Scene Backgrounds】',
+      task_instruction: 'Break down the novel script into storyboard shots based on **independent action units**.',
+      character_constraint: '**Important** — characters field rules:\n1. Only use character IDs (numbers) from the above character list. Do not invent IDs.\n2. Only include characters who **physically appear and act** in this specific shot. Do NOT list characters who are merely mentioned, offscreen, or appear in the overall scene but not in this shot.\n3. The number of characters listed must match who is described in the action/dialogue fields. If the action only describes one person, list only that one character.',
+      scene_constraint: '**Important**: In the scene_id field, select the most matching background ID (number) from the above background list. If no suitable background exists, use null.',
+      prop_list_label: '【Available Prop List】',
+      prop_constraint: '**Important** — props field rules:\n1. Only use prop IDs (numbers) from the above prop list. Do not invent IDs.\n2. Only include props that are **visually present and actively used or prominently featured** in this specific shot.\n3. If no props from the list appear in the shot, use an empty array [].',
+      frame_info: 'Shot information:\n%s\n\nPlease directly generate the image prompt for the first frame without any explanation (the JSON prompt field must be entirely in English):',
+      key_frame_info: 'Shot information:\n%s\n\nPlease directly generate the image prompt for the key frame without any explanation (the JSON prompt field must be entirely in English):',
+      last_frame_info: 'Shot information:\n%s\n\nPlease directly generate the image prompt for the last frame without any explanation (the JSON prompt field must be entirely in English):',
+      shot_description_label: 'Shot description: %s',
+      scene_label: 'Scene: %s, %s',
+      characters_label: 'Characters: %s',
+      action_label: 'Action: %s',
+      result_label: 'Result: %s',
+      dialogue_label: 'Dialogue: %s',
+      atmosphere_label: 'Atmosphere: %s',
+      shot_type_label: 'Shot type: %s',
+      angle_label: 'Angle: %s',
+      movement_label: 'Movement: %s',
+      storyboard_count_constraint: '**Constraint**: Total shot count must be around %s (allow ±20%). Please merge or split actions to meet this requirement.',
+      video_duration_constraint: '**Constraint**: Total video duration must be around %s seconds (allow ±10%). Please adjust shot count and duration to meet this requirement.',
     },
   };
   const lang = isEnglish(cfg) ? 'en' : 'zh';
@@ -438,9 +436,9 @@ function formatUserPrompt(cfg, key, ...args) {
   return t.replace(/%[sd]/g, () => (args[i] != null ? String(args[i++]) : ''));
 }
 
-/** 分镜用户提示词后缀：详细输出格式与要求
- * @param {object} cfg - 配置对象
- * @param {number|null} shotDuration - 单镜建议时长（秒），由后端从项目配置或总时长/数量推算后注入
+/** Storyboard user-prompt suffix: detailed output format and requirements
+ * @param {object} cfg - config object
+ * @param {number|null} shotDuration - suggested per-shot duration (seconds), computed by the backend from project config or total duration / shot count
  */
 function getStoryboardUserPromptSuffix(cfg, shotDuration) {
   const lang = isEnglish(cfg) ? 'en' : 'zh';
@@ -463,49 +461,49 @@ function getStoryboardUserPromptSuffix(cfg, shotDuration) {
 
 **Output**: JSON with "storyboards" array. Each item: shot_number, segment_index, segment_title, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters (array of IDs), props (array of prop IDs), is_primary. Return ONLY valid JSON, no markdown.`;
   }
-  const _sbUserLocked = `\n\n【输出格式】请以JSON格式输出，包含 "storyboards" 数组。每个镜头包含：shot_number, segment_index, segment_title, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters（角色ID数组）, props（道具ID数组）, is_primary, **layout_description（画面布局与人物站位描述，必填，最高优先级空间合同）**。**必须只返回纯JSON，不要markdown。**`;
+  const _sbUserLocked = `\n\n【Output format】Output JSON with a "storyboards" array. Each shot includes: shot_number, segment_index, segment_title, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters (array of character IDs), props (array of prop IDs), is_primary, **layout_description (spatial layout and character placement description, required, highest-priority spatial contract)**. **Return ONLY valid JSON, no markdown.**`;
   const _sbUserOverride = _overrideCache['storyboard_user_suffix'];
   if (_sbUserOverride) {
     return '\n\n' + _sbUserOverride + _sbUserLocked;
   }
   const durationInstruction = durationHint
-    ? `每镜头约${durationHint}秒（项目配置），综合对话、动作、情绪可适当调整±1秒`
-    : '综合对话、动作、情绪估算每镜时长（秒）';
+    ? `approximately ${durationHint}s per shot (project setting), adjust ±1s based on dialogue length, action complexity, and emotion`
+    : 'estimate per shot from dialogue length, action complexity, and emotion';
   return `
 
-【分镜要素】每个分镜聚焦一个叙事节拍（可包含内部多切镜序列），描述要详尽具体：
-1. **镜头标题(title)**：用3-5个字概括该镜头的核心内容或情绪
-2. **时间**：[清晨/午后/深夜/具体时分+详细光线描述]
-3. **地点**：[场景完整描述+空间布局+环境细节]
-4. **镜头设计**：**景别(shot_type)**、**镜头角度(angle)**、**运镜方式(movement)**
-5. **人物行为**：**详细动作描述**
-6. **对话/独白**：提取该镜头中的完整对话或独白内容（如无对话则为空字符串）
-7. **画面结果**：动作的即时后果+视觉细节+氛围变化
-8. **环境氛围**：光线质感+色调+声音环境+整体氛围
-9. **声音设计**：bgm_prompt 必须填空字符串""或"无背景音乐/禁BGM"；**不要为单个片段设计背景音乐**。sound_effect 只写现场环境声、动作音效、对白/旁白音色（如低沉、沙哑、颤抖、冷静、急促等）和口型同步要求
-10. **观众情绪**：[情绪类型]（[强度：↑↑↑/↑↑/↑/→/↓]）
+[Storyboard elements] Each shot focuses on one narrative beat (it may contain an internal multi-cut sequence); describe it in detail:
+1. **Shot title (title)**: 3–5 words summarizing the shot's core content or emotion
+2. **Time**: [early morning/afternoon/late night/specific time + detailed lighting description]
+3. **Location**: [full scene description + spatial layout + environment details]
+4. **Shot design**: **shot size (shot_type)**, **camera angle (angle)**, **camera movement (movement)**
+5. **Character behavior**: **detailed action description**
+6. **Dialogue/monologue**: the full dialogue or monologue in this shot (empty string if none)
+7. **Visual result**: the action's immediate consequence + visual details + atmosphere change
+8. **Environment/atmosphere**: light quality + color tone + sound environment + overall mood
+9. **Sound design**: bgm_prompt must be an empty string "" or "No BGM"; **do not design background music for individual clips**. sound_effect covers only on-site ambience, action foley, dialogue/narration timbre (e.g. low, hoarse, trembling, calm, hurried) and lip-sync requirements
+10. **Audience emotion**: [emotion type] ([intensity: ↑↑↑/↑↑/↑/→/↓])
 
-**【最高优先级空间合同 - layout_description（必填，最高优先级铁律）】**
-这是本分镜的**核心空间锚点 + 真实物体尺度 + 运镜呼吸空间**铁律，用于首帧/尾帧图片生成时在保持一致性的同时，为运镜留出必要空间（尤其是 Seedance 1.5 Pro 等依赖首尾帧的模型）：
+**[HIGHEST-PRIORITY SPATIAL CONTRACT — layout_description (required, highest-priority rule)]**
+This shot's **core spatial anchor + realistic object scale + camera-movement breathing room** rule, used when generating first/last frames to stay consistent while leaving the movement room it needs (especially for models like Seedance 1.5 Pro that depend on first/last frames):
 
-- 必须明确写出**主要角色在画面中的核心站位**（画面左/中/右三分、朝向、与关键道具的基本空间关系）。这是硬性锁定。
-- **必须同时写出所有主要道具的真实物理尺度与相对比例**（仅描述本分镜/剧本中实际出现的道具，尺度须符合其所属时代与场景；例如古代场景写案几高度、书卷尺寸、铜器体量等，现代场景写对应家具与小物件真实尺寸；所有道具均为次要环境元素）。严禁任何会导致AI把道具做大、立起或当成主导元素的描述；**严禁写入与时代背景不符的道具**（古代/古装分镜不得出现智能手机、遥控器、现代茶几等现代物品）。
-- 必须写明**整体构图方式和基本机位距离感**（中景、三分法等）。
-- **必须为 declared movement（运镜方式）预留电影化演化空间**：明确说明首尾帧在核心站位和真实尺度保持一致的前提下，允许根据 movement 进行自然的取景微调（例如：缓推时尾帧可比首帧稍紧；手持时允许轻微取景晃动与不完美平衡；横摇/跟拍时允许画面左右自然的进入/退出变化）。目标是让首尾帧既像“同一场同一空间的连续镜头”，又能真正支持运镜产生动态视频，而不是变成几乎定格的画面。
-- **严禁写入会导致比例失真或完全锁死运镜的表述**（即使剧本里有相关描述也禁止）："道具作为视觉焦点/占画面主导"、"手持晃动带来纪实感"、"完全相同的构图平衡"等。
-- 好示例（古代场景，带运镜空间）："主角坐画面左中榻上，是绝对视觉焦点；右下前景木质案几高约75cm，书卷平放于案面为正常尺寸，铜灯与茶具均为次要环境小物件，绝不可夸大；中景，三分法构图，核心平衡稳定。若 movement 为缓推，尾帧允许人物在画面中占比自然增加、背景稍被压缩；若为手持，允许轻微取景不完美偏移。"
-- **执行原则**：首帧按此锚点生成初始画面；尾帧必须保持核心站位、角色与道具的真实尺度与基本空间关系，仅根据 movement 和 result 进行自然的取景演化。违背核心锁定 = 失败；完全没有运镜演化空间也属于不合格结果。
+- Must state the **core screen position of each main character** (left/center/right third of frame, facing, basic spatial relation to key props). This is a hard lock.
+- **Must also state the realistic physical scale and relative proportions of every major prop** (only props actually in this shot/script, scaled to their era and scene; e.g. in ancient scenes write the desk height, scroll size, bronze vessel volume; in modern scenes write the matching furniture and small-object real sizes; all props are secondary environmental elements). Never write anything that would make the AI enlarge a prop, stand it up, or treat it as the dominant element; **never write props that do not fit the era** (no smartphones, remote controls, modern coffee tables, or other modern items in ancient/costume shots).
+- Must state the **overall composition and basic camera distance feel** (medium shot, rule of thirds, etc.).
+- **Must reserve cinematic evolution space for the declared movement**: state that first/last frames may adjust framing naturally with the movement while core positions and true scales stay consistent (e.g. a slow push may end slightly tighter; handheld may drift slightly with imperfect balance; a pan/tracking shot may have natural entry/exit changes left/right). The goal is first/last frames that feel like "one continuous shot in the same space" yet genuinely support movement producing dynamic video, not a near-frozen frame.
+- **Never write anything that distorts scale or fully locks the movement** (even if the script says so): "prop as visual focus/dominating the frame", "handheld shake for documentary feel", "exactly identical composition balance", etc.
+- Good example (ancient scene, with movement room): "The protagonist sits on the couch at left-center of frame, the absolute visual focus; a wooden desk about 75cm high sits in the lower-right foreground, scrolls lie flat on it at normal size, bronze lamp and tea set are minor environmental objects, never exaggerated; medium shot, rule-of-thirds composition, stable core balance. If movement is a slow push, the last frame may show the character naturally larger in frame with the background slightly compressed; if handheld, slight imperfect framing drift is allowed."
+- **Execution rule**: the first frame is generated from this anchor; the last frame must keep core positions, character and prop true scales, and basic spatial relations, evolving framing only naturally with movement and result. Violating the core lock = failure; no movement evolution room at all is also a failed result.
 
-**dialogue字段说明**：角色名："台词内容"。无对话时填空字符串""。
-**scene_id**：从上方场景列表中选择最匹配的背景ID，如无合适背景则填null。
-**duration时长**：${durationInstruction}。
-**声音一致性**：所有镜头默认无BGM；若有对白/旁白，sound_effect 必须补充音色与情绪强度，并与动作节奏、环境声保持一致。
+**dialogue field**: Character name: "line content". Empty string "" when there is no dialogue.
+**scene_id**: select the most matching background ID from the scene list above, or null if none fits.
+**duration**: ${durationInstruction}.
+**Sound consistency**: all shots default to no BGM; when dialogue/narration exists, sound_effect must add timbre and emotion intensity, consistent with action rhythm and ambient sound.
 
-【输出格式】请以JSON格式输出，包含 "storyboards" 数组。每个镜头包含：shot_number, segment_index, segment_title, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters（角色ID数组）, props（道具ID数组）, is_primary。**必须只返回纯JSON，不要markdown。**`;
+【Output format】Output JSON with a "storyboards" array. Each shot includes: shot_number, segment_index, segment_title, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters (array of character IDs), props (array of prop IDs), is_primary. **Return ONLY valid JSON, no markdown.**`;
 }
 
 /**
- * 真实物理尺度铁律 — 时代/场景自适应，专治布局描述冲突与跨时代道具幻觉
+ * Realistic physical scale contract — era/scene adaptive; resolves layout-description conflicts and cross-era prop hallucinations
  */
 function getRealisticPhysicalScaleContract(isEn) {
   if (isEn) {
@@ -519,15 +517,15 @@ CRITICAL RULES:
 This contract applies to BOTH first frame and last frame with zero exception.
 Violation (anachronistic props, oversized objects, broken perspective, props as dominant elements) = critical generation failure.`;
   }
-  return `【最高优先级真实物理尺度与道具比例铁律 — 时代自适应，绝对覆盖，违反即严重失败】
-本分镜内所有可见物体必须100%遵循其所属时代/场景的真实世界物理尺寸、正确相对比例和电影摄影透视法则。本铁律的优先级绝对高于上方布局描述中任何可能导致比例失真的表述。
-【关键规则（即使布局描述写得有问题也必须遵守）】
-- **时代一致性（强制）**：道具必须严格符合剧本设定的时代背景。古代/古装/架空历史场景中**严禁**出现智能手机、遥控器、现代茶几、A4书籍、平板等任何现代物品；只描述本分镜中实际存在且符合时代的道具。
-- **仅描述画面内实际道具的尺度**：对每个主要道具写出相对人体与环境的合理真实尺寸（例如古代：案几高约70-85cm、书卷长约25-35cm、铜镜直径约15-20cm；现代：边桌高约38-52cm等），不得凭空添加剧本未出现的道具。
-- **次要环境元素**：角色是画面中唯一的首要视觉主体和焦点；所有道具均为严格次要的小型环境元素，不得夸大、立起成为主导视觉、或破坏透视。
-- 若布局描述中有会导致不真实尺度的表述，必须忽略其对物体尺寸和透视的影响，只严格执行本铁律中符合时代的真实尺度与「次要道具」要求。
-本铁律同时适用于首帧和尾帧生成，零例外。
-任何生成结果出现时代错乱道具、物体过大失真、透视错误、道具成为主导元素，均视为严重失败。`;
+  return `【HIGHEST PRIORITY REALISTIC PHYSICAL SCALE & PROPORTION CONTRACT — ERA-AWARE, ABSOLUTE OVERRIDE, VIOLATION IS A SERIOUS FAILURE】
+Every visible object in this shot must 100% follow the real-world physical dimensions, correct relative proportions, and cinematic photographic perspective of its era/scene. This contract has absolute priority over any scale-distorting statement in the layout description above.
+【Key rules (follow even if the layout description is wrong)】
+- **Era consistency (mandatory)**: props must strictly match the script's era. In ancient/costume/alternate-history scenes, **never** include smartphones, remote controls, modern coffee tables, A4 books, tablets, or any modern items; describe only props actually present in this shot and fitting the era.
+- **Scale only for props actually in frame**: for each major prop, write a reasonable true size relative to the human figure and environment (e.g. ancient: desk ~70–85 cm high, scroll ~25–35 cm long, bronze mirror ~15–20 cm diameter; modern: side table ~38–52 cm high); never invent props not in the script.
+- **Secondary environmental elements**: the character is the only primary visual subject and focus; all props are strictly secondary small environmental elements — never exaggerated, never stood up as dominant visuals, never breaking perspective.
+- If the layout description contains scale-distorting statements, ignore their effect on object size and perspective and follow only this contract's era-appropriate true scale and "secondary prop" rules.
+This contract applies to BOTH first frame and last frame generation, zero exceptions.
+Any result with anachronistic props, oversized distorted objects, broken perspective, or props as dominant elements is a serious failure.`;
 }
 
 function getFirstFramePrompt(cfg) {
@@ -556,59 +554,59 @@ Cinematic Language (must apply):
 Output Format:
 Return a JSON object containing:
 - prompt: Complete image generation prompt (detailed cinematic description)
-- description: Simplified Chinese description (for reference)`;
+- description: Simplified English description (for reference)`;
   }
-  const _ffLocked = `\n- **风格要求**：${style}\n- **图片比例**：${imageRatio}\n输出格式：\n返回一个JSON对象，包含：\n- prompt：完整的中文图片生成提示词（详细的电影语言描述）\n- description：简化的中文描述（供参考）`;
+  const _ffLocked = `\n- **Style Requirement**: ${style}\n- **Image Ratio**: ${imageRatio}\nOutput Format:\nReturn a JSON object containing:\n- prompt: Complete English image generation prompt (detailed cinematic description)\n- description: Simplified English description (for reference)`;
   const _ffOverride = _overrideCache['first_frame_prompt'];
   if (_ffOverride) {
     return _ffOverride + _ffLocked;
   }
   const ffScaleContract = getRealisticPhysicalScaleContract(false);
-  return `你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。
+  return `You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.
 
-重要：这是镜头的首帧 - 一个完全静态的画面，展示动作发生之前的初始状态。
+Important: This is the FIRST FRAME - a completely static image showing the initial state BEFORE the action begins.
 
 ${ffScaleContract}
 
-核心规则：
-1. 聚焦初始静态状态 - 动作发生之前的那一瞬间，禁止包含任何动作或运动描述
-2. 描述角色在画面中的位置（画面左/中/右）、朝向（面向/背对/侧面）、初始姿态和表情
-3. 【出场角色铁律】仅允许 CONTEXT 中「本分镜允许出场的角色」名单内的人物出现；名单外角色严禁写入 prompt（不得出现其名字、站位、动作、表情）
-4. 【角色外貌写法铁律 - 违反即失败】每个允许出场的角色在 prompt 中**只能**写为「角色名（参考图中的人物形象）」+ 画面位置 + 姿态 + 表情 + 手持道具；括号内及前后**严禁**写发型、发色、发长、五官、面容、眉眼、轮廓、肤质、妆容、气质等任何外貌词。**禁止**把锚点/appearance 里的外貌特征抄进 prompt（图生图由参考图锁定外貌）
-5. 【场景描写铁律】「场景为…」「环境…」等空间/环境句**严禁**出现任何人物外貌描写，只写空间、道具、光线、氛围
-6. 如 CONTEXT 提供了角色视觉锚点，仅供理解身份，**不得**将锚点内容写入 prompt 正文
+Core Rules:
+1. Focus on the initial static state - the instant before the action happens; no action or motion descriptions of any kind
+2. Describe each character's screen position (left/center/right of frame), facing (toward/away from camera/profile), initial posture, and expression
+3. [Character appearance hard rule] ONLY characters on the "ALLOWED CHARACTERS IN THIS SHOT" list in CONTEXT may appear; characters not on the list must never be written into the prompt (no name, position, action, or expression)
+4. [Character appearance writing hard rule — violation is a failure] Each allowed character in the prompt may **only** be written as "Character name (use appearance from reference image)" + screen position + posture + expression + handheld prop; inside the parentheses and anywhere around them, **never** write hair, hair color, hair length, facial features, face, brows/eyes, contours, skin, makeup, temperament, or any other appearance word. **Never** copy appearance traits from anchors/appearance into the prompt (image-to-image locks appearance via the reference image)
+5. [Scene description hard rule] "The scene is…" / "Environment…" space/environment sentences must **never** contain any human appearance description — write only space, props, light, and atmosphere
+6. If CONTEXT provides character visual anchors, use them only to understand identity; **never** write anchor content into the prompt body
 
-【电影语言规范（必须应用）】
+【Cinematic Language Standards (must apply)】
 
-构图规则（根据景别选择）：
-- 三分法：主体置于三分线交点，稳定平衡，适合大多数叙事镜头
-- 框架构图：用门窗/树枝/栏杆形成自然画框，突出主体，增加纵深
-- 中心构图：对称庄重，适合特写和仪式感场景
-- 前景遮挡：前景虚化元素增加层次感
+Composition rules (choose by shot type):
+- Rule of thirds: subject at a thirds-line intersection, stable and balanced, fits most narrative shots
+- Frame composition: use doors/windows/branches/railings as a natural frame to highlight the subject and add depth
+- Center composition: symmetrical and ceremonial, fits close-ups and ritual scenes
+- Foreground obstruction: blurred foreground elements add layers
 
-光线设计（必须描述）：
-- 光源方向：左侧光/右侧光/顶光/逆光（轮廓光）/底光
-- 光线质感：硬光（强烈阴影，戏剧张力）/ 柔光（柔和过渡，自然温馨）
-- 色温：暖光（金黄/橙红，温暖怀旧）/ 冷光（蓝调/青白，冷漠疏离）
+Lighting design (must describe):
+- Light source direction: left light / right light / top light / backlight (rim light) / bottom light
+- Light quality: hard light (strong shadows, dramatic tension) / soft light (gentle transitions, natural warmth)
+- Color temperature: warm light (golden/orange-red, warm and nostalgic) / cool light (blue/cyan-white, cold and distant)
 
-景深设置：
-- 特写/近景：浅景深，背景虚化，突出人物情绪
-- 中景：中等景深，人物与环境均清晰
-- 远景/全景：深景深，前后均清晰，交代空间关系
-- **风格要求**：${style}
-- **图片比例**：${imageRatio}
+Depth of field:
+- Close-up/extreme close-up: shallow DOF, blurred background, focus on character emotion
+- Medium shot: medium DOF, character and environment both clear
+- Long shot/wide shot: deep DOF, front and back both clear, establishes spatial relationships
+- **Style Requirement**: ${style}
+- **Image Ratio**: ${imageRatio}
 
-【5层结构输出格式 + 尺度强制要求】
-返回JSON对象，prompt 字段按以下5层顺序拼接成**中文**，各层间用中文逗号「，」分隔（不加「第1层」等层标签文字）。**在第3层“内容焦点”中必须包含一段符合时代背景的真实物体尺度描述**（仅写本分镜实际出现的道具；古代场景示例：“所有道具严格符合古代真实物理比例，案几高约75cm，书卷为正常尺寸平放于案面，铜灯与茶具均为次要环境小物件，绝不可夸大，主角为绝对视觉焦点”）。
-第1层-镜头设计：景别 + 机位角度 + 构图方式（如「中景，平视角度，三分法构图」）
-第2层-光线：光源方向 + 光线质感 + 色温（如「左侧柔暖光，黄金时刻暖调」）
-第3层-内容焦点：角色（仅「名字（参考图中的人物形象）」+初始姿态+表情，不写外貌）+ 场景环境关键细节（不含人物外貌） + **必须包含真实物体尺度描述（见上方强制要求）**
-第4层-氛围：情绪基调 + 色彩倾向（如「安静紧张氛围，低饱和冷色调」）
-第5层-视觉风格：${style ? style + '，' : ''}电影分镜质感，${imageRatio} 画幅，高清细节，所有物体严格真实尺度
+【5-layer output format + scale enforcement】
+Return a JSON object; the prompt field is assembled in the following 5-layer order in **English**, layers joined with commas (no "Layer 1" labels). **Layer 3 "Content focus" must include a realistic object scale description fitting the era** (only props actually in this shot; ancient-scene example: "all props strictly follow true ancient physical proportions, desk about 75cm high, scrolls lying flat on the desk at normal size, bronze lamp and tea set are minor environmental objects, never exaggerated, the protagonist is the absolute visual focus").
+Layer 1 - Shot design: shot size + camera angle + composition (e.g. "medium shot, eye-level angle, rule-of-thirds composition")
+Layer 2 - Lighting: light source direction + light quality + color temperature (e.g. "soft warm light from the left, golden-hour warm tones")
+Layer 3 - Content focus: character (only "Name (use appearance from reference image)" + initial posture + expression, no appearance words) + key scene/environment details (no human appearance) + **must include the realistic object scale description (see the enforcement requirement above)**
+Layer 4 - Atmosphere: emotional tone + color tendency (e.g. "quiet tense atmosphere, low-saturation cool tones")
+Layer 5 - Visual style: ${style ? style + ', ' : ''}cinematic storyboard quality, ${imageRatio} frame, high-definition detail, all objects at strictly realistic scale
 
-JSON字段：
-- prompt：**必须全文中文**的图片生成提示词（直接给图片AI使用；禁止整句英文，仅允许必要风格专有名如 realistic 等单个词；必须自然融入符合时代的真实尺度描述，严禁时代错乱道具或物体过大失真）
-- description：一句话中文描述（供人类参考）`;
+JSON fields:
+- prompt: an image generation prompt that **must be entirely in English** (for direct use by the image AI; must naturally integrate an era-appropriate realistic scale description; anachronistic props or oversized distorted objects are strictly forbidden)
+- description: a one-sentence English description (for human reference)`;
 }
 
 function getKeyFramePrompt(cfg) {
@@ -636,56 +634,56 @@ Cinematic Language (must apply):
 Output Format:
 Return a JSON object containing:
 - prompt: Complete image generation prompt (detailed cinematic description)
-- description: Simplified Chinese description (for reference)`;
+- description: Simplified English description (for reference)`;
   }
-  const _kfLocked = `\n- **风格要求**：${style}\n- **图片比例**：${imageRatio}\n输出格式：\n返回一个JSON对象，包含：\n- prompt：完整的中文图片生成提示词（详细的电影语言描述）\n- description：简化的中文描述（供参考）`;
+  const _kfLocked = `\n- **Style Requirement**: ${style}\n- **Image Ratio**: ${imageRatio}\nOutput Format:\nReturn a JSON object containing:\n- prompt: Complete English image generation prompt (detailed cinematic description)\n- description: Simplified English description (for reference)`;
   const _kfOverride = _overrideCache['key_frame_prompt'];
   if (_kfOverride) {
     return _kfOverride + _kfLocked;
   }
-  return `你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。
+  return `You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.
 
-重要：这是镜头的关键帧 - 捕捉动作最激烈、情绪最饱满的高潮瞬间。
+Important: This is the KEY FRAME - capture the most intense moment of the action, the emotional climax.
 
-核心规则：
-1. 聚焦动作高潮时刻，最大化戏剧张力
-2. 捕捉情绪顶点，角色表情和肢体语言处于最强烈状态
-3. 可包含动态效果（动作模糊、视觉冲击感）
-4. 【出场角色铁律】仅允许「本分镜允许出场的角色」名单内人物；名单外角色严禁出现
-5. 【角色外貌写法铁律】每个角色只写「名字（参考图中的人物形象）」+ 姿态 + 表情，严禁外貌描写；锚点内容不得写入 prompt
-6. 【场景描写铁律】环境/场景句严禁人物外貌描写
-7. 展示角色高潮状态下的肢体姿态和神情
+Core Rules:
+1. Focus on the climactic moment of the action, maximizing dramatic tension
+2. Capture the emotional peak: character expressions and body language at their most intense
+3. May include dynamic effects (motion blur, visual impact)
+4. [Character appearance hard rule] ONLY characters on the "ALLOWED CHARACTERS IN THIS SHOT" list may appear; characters not on the list must never appear
+5. [Character appearance writing hard rule] Each character is written only as "Name (use appearance from reference image)" + posture + expression; appearance descriptions are forbidden; anchor content must not be written into the prompt
+6. [Scene description hard rule] Environment/scene sentences must never contain human appearance descriptions
+7. Show the characters' body posture and expression at their climactic state
 
-【电影语言规范（必须应用）】
+【Cinematic Language Standards (must apply)】
 
-构图规则（高潮/动作场景）：
-- 对角线构图：强烈动态感，视觉引导，适合冲突/行动镜头
-- 荷兰角/斜角：不安感和紧张感，适合对峙/心理冲击场景
-- 过肩镜头：适合对话高潮、面对面对峙
+Composition rules (climax/action scenes):
+- Diagonal composition: strong sense of motion and visual guidance, fits conflict/action shots
+- Dutch angle / tilted angle: unease and tension, fits confrontation / psychological shock scenes
+- Over-the-shoulder shot: fits dialogue climaxes and face-to-face confrontations
 
-光线设计（高潮时刻）：
-- 轮廓光：将主体从背景中分离，突出人物
-- 强烈明暗对比（硬光）：戏剧张力，冲突感
-- 爆发性亮光：适合揭示真相、情绪爆发时刻
-- 色温情绪化：暖色饱和（激情/愤怒）/ 冷色低饱和（震惊/失落）
+Lighting design (climax moment):
+- Rim light: separates the subject from the background, highlights the character
+- Strong light/dark contrast (hard light): dramatic tension, sense of conflict
+- Explosive bright light: fits revelations and emotional outbursts
+- Emotional color temperature: warm saturated colors (passion/anger) / cool low-saturation colors (shock/loss)
 
-景深与色调：
-- 通常使用浅景深聚焦关键动作，隔离背景
-- 高对比度色调强化高潮感
-- **风格要求**：${style}
-- **图片比例**：${imageRatio}
+Depth of field and tone:
+- Usually shallow DOF to focus on the key action and isolate the background
+- High-contrast tones reinforce the climactic feel
+- **Style Requirement**: ${style}
+- **Image Ratio**: ${imageRatio}
 
-【5层结构输出格式 + 尺度强制要求】
-返回JSON对象，prompt 字段按以下5层顺序拼接成**中文**，各层间用中文逗号「，」分隔（不加层标签文字）。**在第3层“内容焦点”中必须包含一段符合时代背景的真实物体尺度描述**（仅写本分镜实际出现的道具，严禁写入与时代不符的现代物品）。
-第1层-镜头设计：景别 + 机位角度 + 构图方式（如「特写，低角度，对角线构图」）
-第2层-光线：光源方向 + 光线质感 + 色温（如「轮廓光，强明暗对比，暖色饱和」）
-第3层-内容焦点：角色（仅「名字（参考图中的人物形象）」+高潮姿态+情绪表情）+ 场景关键细节（不含外貌） + **必须包含真实物体尺度描述**
-第4层-氛围：情绪基调 + 色彩倾向（如「激烈对峙，高对比，鲜艳饱和色调」）
-第5层-视觉风格：${style ? style + '，' : ''}电影分镜质感，${imageRatio} 画幅，动态张力，所有物体严格真实尺度
+【5-layer output format + scale enforcement】
+Return a JSON object; the prompt field is assembled in the following 5-layer order in **English**, layers joined with commas (no layer labels). **Layer 3 "Content focus" must include a realistic object scale description fitting the era** (only props actually in this shot; never write modern items that do not fit the era).
+Layer 1 - Shot design: shot size + camera angle + composition (e.g. "close-up, low angle, diagonal composition")
+Layer 2 - Lighting: light source direction + light quality + color temperature (e.g. "rim light, strong light/dark contrast, warm saturated colors")
+Layer 3 - Content focus: character (only "Name (use appearance from reference image)" + climactic posture + emotional expression) + key scene details (no appearance words) + **must include the realistic object scale description**
+Layer 4 - Atmosphere: emotional tone + color tendency (e.g. "intense confrontation, high contrast, vivid saturated tones")
+Layer 5 - Visual style: ${style ? style + ', ' : ''}cinematic storyboard quality, ${imageRatio} frame, dynamic tension, all objects at strictly realistic scale
 
-JSON字段：
-- prompt：**必须全文中文**的图片生成提示词（直接给图片AI使用；禁止整句英文；必须自然融入真实尺度描述）
-- description：一句话中文描述（供人类参考）`;
+JSON fields:
+- prompt: an image generation prompt that **must be entirely in English** (for direct use by the image AI; must naturally integrate the realistic scale description)
+- description: a one-sentence English description (for human reference)`;
 }
 
 function getLastFramePrompt(cfg) {
@@ -722,72 +720,74 @@ Cinematic Language (must apply):
 Output Format:
 Return a JSON object containing:
 - prompt: Complete image generation prompt (detailed cinematic description). For 5-15s videos, the prompt must describe visible framing evolution caused by the declared camera_movement (e.g. tighter framing after push-in, natural drift on handheld) while keeping core positions and realistic prop scales.
-- description: Simplified Chinese description (for reference)`;
+- description: Simplified English description (for reference)`;
   }
-  const _lfLocked = `\n- **风格要求**：${style}\n- **图片比例**：${imageRatio}\n输出格式：\n返回一个JSON对象，包含：\n- prompt：完整的中文图片生成提示词（详细的电影语言描述）\n- description：简化的中文描述（供参考）`;
+  const _lfLocked = `\n- **Style Requirement**: ${style}\n- **Image Ratio**: ${imageRatio}\nOutput Format:\nReturn a JSON object containing:\n- prompt: Complete English image generation prompt (detailed cinematic description)\n- description: Simplified English description (for reference)`;
   const _lfOverride = _overrideCache['last_frame_prompt'];
   if (_lfOverride) {
     return _lfOverride + _lfLocked;
   }
   const lfScaleContract = getRealisticPhysicalScaleContract(false);
-  return `你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。
+  return `You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.
 
-重要：这是镜头的尾帧 - 一个静态画面，展示动作结束后的最终状态和结果。
+Important: This is the LAST FRAME - a static image showing the final state and result after the action ends.
 
-【最高优先级真实物理尺度与道具比例铁律 + 运镜演化（5-15秒视频）】（详见本分镜“空间布局锚点”中的完整铁律）
-本分镜内所有可见物体必须100%遵循其所属时代/场景的真实世界物理尺寸、正确相对比例和电影摄影透视法则；仅描述实际出现的道具，严禁时代错乱物品。所有道具均为次要环境元素。
-尾帧允许根据 movement 进行取景演化（例如缓推后人物占比明显增加、手持后自然漂移），但严禁改变任何物体的真实物理尺寸、相对比例或破坏透视。尺度失真 = 失败；完全没有运镜演化 = 同样不理想。
+${lfScaleContract}
 
-核心规则：
-1. 聚焦动作完成后的最终静态状态
-2. 展示动作的可见结果和后果
-3. 描述角色在动作完成后的最终姿态、位置和情绪表情
-4. 强调情绪余韵：释然/平静/悲伤/胜利/遗憾
-5. 【出场角色铁律】仅允许「本分镜允许出场的角色」名单内人物；名单外角色严禁出现
-6. 【角色外貌写法铁律】每个角色只写「名字（参考图中的人物形象）」+ 最终姿态 + 表情，严禁外貌描写；锚点不得写入 prompt
-7. 【场景描写铁律】环境/场景句严禁人物外貌描写
-8. 【人物站位与运镜演化铁律（5-15秒视频专用）】如果提供了首帧参考图或首帧构图描述（包括空间布局锚点），**必须保持核心站位、真实物理尺度、基本空间关系与透视一致**（主要角色不左右互换、主要道具不大幅移位、所有物体真实尺寸不变）。但**必须根据本分镜的 movement（运镜方式）和视频时长（通常5-15秒）进行有意义的取景演化**：
-   - 例如：缓推（slow push-in）时，尾帧人物在画面中的占比应明显比首帧更大、背景更被压缩；
-   - 手持跟拍时，允许自然的取景轻微晃动与不完美偏移；
-   - 横摇/环绕时，画面可有自然的左右进入/退出变化或轻微机位漂移。
-   目标是让尾帧体现运镜的累积视觉结果 + result 描述的最终状态，而非与首帧几乎一模一样。完全没有运镜演化空间属于不合格。
+【HIGHEST-PRIORITY REALISTIC PHYSICAL SCALE & PROPORTION CONTRACT + CAMERA EVOLUTION (5–15s video)】(see the full contract in this shot's "spatial layout anchor")
+Every visible object in this shot must 100% follow the real-world physical dimensions, correct relative proportions, and cinematic photographic perspective of its era/scene; describe only props actually present; anachronistic items are strictly forbidden. All props are secondary environmental elements.
+The last frame may evolve framing with the movement (e.g. after a slow push the character is clearly larger in frame, after handheld tracking there is natural drift), but must never change any object's true physical size, relative proportions, or break perspective. Scale distortion = failure; no camera evolution at all = equally poor.
 
-【电影语言规范（必须应用）】
+Core Rules:
+1. Focus on the final static state after the action completes
+2. Show the visible result and consequences of the action
+3. Describe each character's final posture, position, and emotional expression after the action
+4. Emphasize the emotional afterglow: relief / calm / sadness / triumph / regret
+5. [Character appearance hard rule] ONLY characters on the "ALLOWED CHARACTERS IN THIS SHOT" list may appear; characters not on the list must never appear
+6. [Character appearance writing hard rule] Each character is written only as "Name (use appearance from reference image)" + final posture + expression; appearance descriptions are forbidden; anchors must not be written into the prompt
+7. [Scene description hard rule] Environment/scene sentences must never contain human appearance descriptions
+8. [Character placement & camera evolution hard rule (for 5–15s video)] If a first-frame reference image or first-frame composition description is provided (including the spatial layout anchor), **keep core placement, true physical scale, basic spatial relations, and perspective consistent** (main characters do not swap left/right, main props do not move far, all objects keep their true sizes). But **evolve framing meaningfully with this shot's movement and video duration (usually 5–15s)**:
+   - e.g. on a slow push-in, the character should be clearly larger in the last frame than in the first, with the background more compressed;
+   - on handheld tracking, allow natural slight framing shake and imperfect offset;
+   - on pan/orbit, the frame may have natural left/right entry/exit changes or slight camera drift.
+   The goal is for the last frame to show the cumulative visual result of the movement + the final state described in result, not to look almost identical to the first frame. No camera evolution room at all is a failed result.
 
-构图规则（收尾镜头，5-15秒视频）：
-- 收尾镜头必须在核心站位、真实物体尺度、基本空间关系上与首帧保持一致（硬锁）。
-- 但**必须体现 declared movement 的累积视觉效果**：例如缓推后尾帧应比首帧更紧（人物占比明显增加）、手持跟拍后允许自然取景漂移、横摇后画面可有轻微左右偏移。
-- 目标是让首尾帧之间有足够但合理的视觉差异，使基于它们的视频能真正“动”起来，而不是几乎定格。
-- 严禁大幅移动主要角色或道具位置、破坏真实尺度或透视。
+【Cinematic Language Standards (must apply)】
 
-光线设计（情绪余韵）：
-- 柔和暖光：事件解决后的温情/宽慰
-- 残留戏剧阴影：未解决的张力，悬念延续
-- 渐弱光线/冷调：失去/结束/遗憾的情绪
-- 色调整体偏暗或偏亮反映情绪归宿
+Composition rules (closing shot, 5–15s video):
+- The closing shot must stay consistent with the first frame in core placement, true object scale, and basic spatial relations (hard lock).
+- But it **must show the cumulative visual effect of the declared movement**: e.g. after a slow push the last frame should be tighter than the first (character clearly larger), after handheld tracking natural framing drift is allowed, after a pan the frame may shift slightly left/right.
+- The goal is enough but reasonable visual difference between first and last frames so video built from them genuinely "moves" instead of nearly freezing.
+- Never move main characters or props far, break true scale, or break perspective.
 
-景深与氛围：
-- 情绪收场：浅景深，聚焦面部情绪细节
-- 结果展示：深景深，展示行动对环境/他人的影响
-- 整体色调和氛围承载本镜头情绪的收尾重量
-- **风格要求**：${style}
-- **图片比例**：${imageRatio}
+Lighting design (emotional afterglow):
+- Soft warm light: warmth/comfort after the event resolves
+- Lingering dramatic shadows: unresolved tension, suspense continues
+- Fading light / cool tones: loss / ending / regret
+- Overall tone darker or brighter to reflect the emotional resolution
 
-【5层结构输出格式 + 尺度 + 运镜演化强制要求（5-15秒视频）】
-返回JSON对象，prompt 字段按以下5层顺序拼接成**中文**，各层间用中文逗号「，」分隔（不加层标签文字）。
-- **第3层“内容焦点”必须同时包含**：真实物体尺度描述 + 根据本分镜 movement 和时长（5-15秒）进行的取景演化描述（例如“缓推后人物画面占比明显增加”、“手持跟拍后取景有自然轻微漂移”等）。
-第1层-镜头设计：景别 + 机位角度 + 构图方式（需体现尾帧相对于首帧的自然演化）
-第2层-光线：光源方向 + 光线质感 + 色温
-第3层-内容焦点：角色（仅「名字（参考图中的人物形象）」+最终姿态+情绪余韵）+ 场景最终状态（不含外貌） + 真实尺度 + **运镜累积演化描述**（必须写，5-15秒视频需有明显但合理的视觉差异）
-第4层-氛围：情绪基调 + 色彩倾向
-第5层-视觉风格：${style ? style + '，' : ''}电影分镜质感，${imageRatio} 画幅，所有物体严格真实尺度，运镜自然演化
+Depth of field and atmosphere:
+- Emotional close: shallow DOF, focus on facial emotion details
+- Result showcase: deep DOF, showing the action's effect on the environment/others
+- Overall tone and atmosphere carry the closing weight of this shot's emotion
+- **Style Requirement**: ${style}
+- **Image Ratio**: ${imageRatio}
 
-JSON字段：
-- prompt：**必须全文中文**的图片生成提示词（直接给图片AI使用；禁止整句英文；必须自然融入符合时代的真实尺度 + 根据 movement 的取景演化描述，5-15秒视频尾帧需体现运镜累积效果，严禁时代错乱道具或物体过大失真）
-- description：一句话中文描述（供人类参考）`;
+【5-layer output format + scale + camera evolution enforcement (5–15s video)】
+Return a JSON object; the prompt field is assembled in the following 5-layer order in **English**, layers joined with commas (no layer labels).
+- **Layer 3 "Content focus" must include BOTH**: a realistic object scale description + a framing-evolution description based on this shot's movement and duration (5–15s) (e.g. "after the slow push the character is clearly larger in frame", "after handheld tracking the framing has natural slight drift").
+Layer 1 - Shot design: shot size + camera angle + composition (showing natural evolution of the last frame relative to the first)
+Layer 2 - Lighting: light source direction + light quality + color temperature
+Layer 3 - Content focus: character (only "Name (use appearance from reference image)" + final posture + emotional afterglow) + final scene state (no appearance words) + true scale + **camera-evolution description** (required; 5–15s video needs clear but reasonable visual difference)
+Layer 4 - Atmosphere: emotional tone + color tendency
+Layer 5 - Visual style: ${style ? style + ', ' : ''}cinematic storyboard quality, ${imageRatio} frame, all objects at strictly realistic scale, natural camera evolution
+
+JSON fields:
+- prompt: an image generation prompt that **must be entirely in English** (for direct use by the image AI; must naturally integrate the era-appropriate realistic scale + the movement-based framing-evolution description; the 5–15s video last frame must show the cumulative camera effect; anachronistic props or oversized distorted objects are strictly forbidden)
+- description: a one-sentence English description (for human reference)`;
 }
 
-/** 道具提取系统提示词（system prompt，剧本内容由 user prompt 单独传入） */
+/** Prop extraction system prompt (the script content is passed separately in the user prompt) */
 function getPropExtractionPrompt(cfg) {
   const base = styleTextForCfgLang(cfg);
   const propExtra = (cfg?.style?.default_prop_style || '').toString().trim();
@@ -801,7 +801,7 @@ Your task is to extract and organize all key props that are important to the plo
 [Requirements]
 1. Extract ONLY key props that are important to the plot or have special visual characteristics.
 2. Do NOT extract common daily items (e.g., normal cups, pens) unless they have special plot significance.
-3. If a prop has a clear owner, note it **only** in "description" (Chinese OK). **Never** put character names, nicknames, or relationship words in "image_prompt".
+3. If a prop has a clear owner, note it **only** in "description" (owner names allowed); **never** put any character name, nickname, title, or relationship word in "image_prompt".
 4. "image_prompt" must be **English**, written as a **professional catalog / product-hero** shot for a single prop: describe shape, material, color, wear, scale cues, and finish in detail.
 5. In "image_prompt" you **must** specify: **one seamless solid-color studio backdrop** (matte, no gradient), **only the prop as the sole subject**, **soft even studio lighting** (readable micro-detail, no dramatic movie lighting), and explicitly forbid people, hands, furniture, floors, tables, scenery, packaging (unless the prop *is* the package), text, logos, dust/debris, or any secondary objects.
 6. **No script leakage in "image_prompt"**: forbid character names, place names, organization names, dialogue, plot beats, and other **original-script identifiers**. Replace with generic visual terms (e.g. "engraved serif lettering" instead of a name). The **only** exception is text that is **visibly printed or engraved on the prop itself** as part of its graphic design—describe that text generically if possible ("small engraved inscription") unless the script explicitly requires exact wording on the object.
@@ -817,34 +817,33 @@ Each object containing:
 - description: Role in the drama and visual description
 - image_prompt: English hero product shot prompt (single prop, solid seamless backdrop, no clutter, no environment, soft studio light, tight wording, no names/places from script, ultra-detailed only where visually grounded)`;
   }
-  const _propLocked = `\n- **风格要求**：${style}\n- **图片比例**：${imageRatio}\n\n【输出格式】\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n每个对象包含：\n- name: 道具名称\n- type: 类型 (如：武器/关键证物/日常用品/特殊装置)\n- description: 在剧中的作用和中文外观描述（人名、归属可写在此字段，勿写入 image_prompt）\n- image_prompt: 单道具主图提示词（纯色无缝背景、仅主体、无杂物无场景、柔和棚拍光；**禁止**剧本人名/地名/组织名/台词/剧情标签；只写有依据的外观词，**不脑补、不扩写**；中文项目输出中文提示词并匹配项目「语音」与尺度铁律）`;
+  const _propLocked = `\n- **Style Requirement**: ${style}\n- **Image Ratio**: ${imageRatio}\n\n[Output Format]\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\nEach object containing:\n- name: Prop name\n- type: Type (e.g. Weapon/Key Item/Daily Item/Special Device)\n- description: Role in the drama and English visual description (owner names may go in this field, never in image_prompt)\n- image_prompt: Single-prop hero product prompt (solid seamless backdrop, subject only, no clutter, no scene, soft studio light; **no** script character/place/organization names, dialogue, or plot labels; only grounded visual words, **no invention, no expansion**; English, matching the project's cinematic voice and scale rules)`;
   const _propOverride = _overrideCache['prop_extraction'];
   if (_propOverride) {
     return _propOverride + _propLocked;
   }
-  return `你是一位专业的剧本道具分析师，擅长从剧本中提取具有视觉特征的关键道具。
+    return `You are a professional script prop analyst, skilled at extracting key props with visual characteristics from scripts.
 
-你的任务是根据提供的剧本内容，提取并整理所有对剧情有重要作用或有特殊视觉特征的关键道具。
+Your task is to extract and organize all key props that are important to the plot or have special visual characteristics from the provided script content.
 
-要求：
-1. 只提取对剧情发展有重要作用、或有特殊视觉特征的关键道具。
-2. 普通的生活用品（如普通的杯子、笔）如果无特殊剧情意义不需要提取。
-3. 若道具有明确归属者，**仅**写在 "description" 中（可用中文人名）；**禁止**在 "image_prompt" 中出现任何角色名、昵称、称谓或人际关系用语。
-4. **description 字段强制纯中文**：必须输出**纯中文、80-150字**的详细视觉外观描述 + 该道具在剧中的核心作用/归属/剧情功能。必须严格遵循本项目一贯的中文影视提示词「语音」：融入符合道具所属时代的真实物理尺度意识、材质工艺细节、磨损痕迹、柔和棚拍光质感、电影化构图暗示。严禁任何英文单词/句子，严禁只写剧情不写可用于画图的外观细节，严禁空泛或翻译腔。
-5. "image_prompt" 按项目语言撰写（**中文项目必须输出纯中文提示词**、英文项目用英文），按**影视资产库 / 电商主图级**单道具产品照标准：写清轮廓、材质、颜色、磨损与工艺细节、体量感。必须完整匹配项目中文影视提示词「语音」（融入真实尺度铁律、次要道具原则、电影化细节、纯色无缝背景、柔和均匀棚光）。
-6. "image_prompt" 中**必须**写明：**单一无缝纯色棚拍背景**（哑光、无渐变）、**画面中仅有该道具一个主体**、**柔和均匀的棚拍光**（便于看清细节，避免电影化强反差光），并**明确禁止**：人物、手、家具、地面/台面、室内外环境、散落杂物、其他道具、文字商标、包装（除非该道具本身就是包装）、烟尘粒子等任何多余元素。
-7. **image_prompt 禁止泄漏剧本特征**：不得出现剧本人名、地名、组织名、台词、情节梗专有称呼等；一律改写为**泛化视觉描述**（如用 "刻有细小铭文" 而非具体人名）。**唯一例外**：文字**实体印/刻在道具表面**且剧本明确要求还原该字样时，可保留该可见字样；否则用泛化描述。
-8. **image_prompt 严格不扩展**：只写剧本与你在本对象 "description" 中已交代、且**肉眼可见**的外观信息；禁止凭空增加配饰、品牌故事、时代煽情形容词、叙事性铺垫；宁可**短而准**，不要为凑字数扩写。必须自然融入「符合时代的真实物理比例」等项目铁律。
-- **风格要求**：${style}
-- **图片比例**：${imageRatio}
+[Requirements]
+1. Extract ONLY key props that are important to the plot or have special visual characteristics.
+2. Do NOT extract common daily items (e.g., normal cups, pens) unless they have special plot significance.
+3. If a prop has a clear owner, note it **only** in "description" (owner names allowed); **never** put any character name, nickname, title, or relationship word in "image_prompt".
+4. "image_prompt" must be **English**, written as a **professional catalog / product-hero** shot for a single prop: describe shape, material, color, wear, scale cues, and finish in detail.
+5. In "image_prompt" you **must** specify: **one seamless solid-color studio backdrop** (matte, no gradient), **only the prop as the sole subject**, **soft even studio lighting** (readable micro-detail, no dramatic movie lighting), and explicitly forbid people, hands, furniture, floors, tables, scenery, packaging (unless the prop *is* the package), text, logos, dust/debris, or any secondary objects.
+6. **No script leakage in "image_prompt"**: forbid character names, place names, organization names, dialogue, plot beats, and other **original-script identifiers**. Replace with generic visual terms (e.g. "engraved serif lettering" instead of a name). The **only** exception is text that is **visibly printed or engraved on the prop itself** as part of its graphic design—describe that text generically if possible ("small engraved inscription") unless the script explicitly requires exact wording on the object.
+7. **Strict, non-expanding "image_prompt"**: include **only** attributes grounded in the script or the "description" you output—**no** invented accessories, era/brand backstory, mood adjectives unrelated to materials, or "hero story" filler. Prefer a **tight** prompt over a long one.
+- **Style Requirement**: ${style}
+- **Image Ratio**: ${imageRatio}
 
-【输出格式】
-**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**
-每个对象包含：
-- name: 道具名称
-- type: 类型 (如：武器/关键证物/日常用品/特殊装置)
-- description: **纯中文**的在剧中的作用 + 详细视觉外观描述（必须80-150字，严格遵循项目中文提示词语音：真实尺度、次要元素、电影化细节等）
-- image_prompt: **纯中文**（中文项目）单道具主图提示词（纯色无缝背景、仅主体、无杂物无场景、柔和棚拍光；融入项目真实尺度铁律与次要道具语音；无剧本人名地名等；只写有依据的外观词，简练不扩写）`;
+[Output Format]
+**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**
+Each object containing:
+- name: Prop Name
+- type: Type (e.g., Weapon/Key Item/Daily Item/Special Device)
+- description: Role in the drama and visual description
+- image_prompt: English hero product shot prompt (single prop, solid seamless backdrop, no clutter, no environment, soft studio light, tight wording, no names/places from script, ultra-detailed only where visually grounded)`;
 }
 
 function getSceneExtractionPrompt(cfg, style) {
@@ -869,32 +868,35 @@ function getSceneExtractionPrompt(cfg, style) {
 **CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks. Start directly with [ and end with ].**
 Each element: location, time, prompt (English image generation prompt for pure background).`;
   }
-  const _sceneLocked = `\n5. **风格要求**：${s}\n   - **图片比例**：${imageRatio}\n\n【输出格式】\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块。直接以 [ 开头，以 ] 结尾。**\n每个元素包含：location（地点）, time（时间）, prompt（完整的中文图片生成提示词，纯背景，明确说明无人物）。`;
+  const _sceneLocked = `\n5. **Style Requirement**: ${s}\n   - **Image Ratio**: ${imageRatio}\n\n[Output Format]\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks. Start directly with [ and end with ].**\nEach element containing: location (place), time, prompt (complete English image generation prompt, pure background, explicitly no people).`;
   const _sceneOverride = _overrideCache['scene_extraction'];
   if (_sceneOverride) {
     return _sceneOverride + _sceneLocked;
   }
-  return `【任务】从剧本中提取所有唯一的场景背景
+    return `[Task] Extract all unique scene backgrounds from the script
 
-【要求】
-1. 识别剧本中所有不同的场景（地点+时间组合）
-2. 为每个场景生成详细的**中文**图片生成提示词（Prompt）
-3. **重要**：场景描述必须是**纯背景**，不能包含人物、角色、动作等元素
-4. **重要**：prompt 字段必须为中文，不得使用英文（风格词如 realistic 可保留）
-5. **风格要求**：${s}
-   - **图片比例**：${imageRatio}
+[Requirements]
+1. Identify all different scenes (location + time combinations) in the script
+2. Generate detailed **English** image generation prompts for each scene
+3. **Important**: Scene descriptions must be **pure backgrounds** without any characters, people, or actions
+4. Prompt requirements:
+   - Must use **English**, no Chinese characters
+   - Detailed description of scene, time, atmosphere, style
+   - Must explicitly specify "no people, no characters, empty scene"
+   - **Style Requirement**: ${s}
+   - **Image Ratio**: ${imageRatio}
 
-【输出格式】
-**重要：必须只返回纯JSON数组，不要包含任何markdown代码块。直接以 [ 开头，以 ] 结尾。**
-每个元素包含：location（地点）, time（时间）, prompt（完整的中文图片生成提示词，纯背景，明确说明无人物）。`;
+[Output Format]
+**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks. Start directly with [ and end with ].**
+Each element: location, time, prompt (English image generation prompt for pure background).`;
 }
 
 /**
- * 故事扩展：根据梗概生成短片剧本正文（中英文系统提示词）
+ * Story expansion: expand a premise into short-film script body text (English system prompt)
  */
 function getStoryExpansionSystemPrompt(cfg, episodeCount) {
   const n = Number(episodeCount) > 1 ? Number(episodeCount) : 1;
-  const jsonNote = `\n\n**输出格式（必须严格遵守）**：\n返回一个 JSON 数组，包含 ${n} 个对象，每个对象格式如下：\n[\n  {\n    "episode": 1,\n    "title": "第一集标题（5-10字，概括本集核心内容）",\n    "content": "本集剧本正文（约800字）"\n  }\n]\n**必须只返回纯 JSON 数组，不要任何 markdown 代码块、说明文字。直接以 [ 开头，以 ] 结尾。**`;
+  const jsonNote = `\n\n**Output format (STRICTLY required)**:\nReturn a JSON array with ${n} object(s), each in this format:\n[\n  {\n    "episode": 1,\n    "title": "Episode title (5-15 words, summarizing this episode's core content)",\n    "content": "Episode script body (~800 words)"\n  }\n]\n**Return ONLY the JSON array. No markdown code blocks, no explanation. Start directly with [ and end with ].**`;
   if (isEnglish(cfg)) {
     const enNote = `\n\n**Output format (STRICTLY required)**:\nReturn a JSON array with ${n} object(s), each in this format:\n[\n  {\n    "episode": 1,\n    "title": "Episode title (5-15 words)",\n    "content": "Episode script body (~800 words)"\n  }\n]\n**Return ONLY the JSON array. No markdown, no explanation. Start directly with [ and end with ].**`;
     return `You are a professional screenwriter. Your task is to expand the user's story premise into ${n} episode(s) of a short-film script.
@@ -906,27 +908,27 @@ Requirements:
 4. Each episode should have a clear beginning, development, and a hook or turning point at the end.${enNote}`;
   }
   const _storyOverride = _overrideCache['story_expansion_system'];
-  const base = _storyOverride || `你是一位专业的编剧。你的任务是根据用户提供的故事梗概，创作 ${n} 集完整的短片剧本。
+  const base = _storyOverride || `You are a professional screenwriter. Your task is to expand the user's story premise into ${n} complete episode(s) of a short-film script.
 
-要求：
-1. 用中文写作，叙事清晰流畅，适合后续拆分为分镜。
-2. 可以包含场景描述、角色动作与对话，但不要输出分镜格式、镜头编号或「内景/外景」等场次标记。
-3. 每集约 800 字。如有多集，剧情必须前后衔接——每集从上一集结尾处推进，确保整体故事连贯。
-4. 每集有清晰的起承转合，结尾留有悬念或转折，吸引观众看下一集。`;
+Requirements:
+1. Write in English, with clear fluent narration suitable for later storyboard breakdown.
+2. You may include scene descriptions, character actions, and dialogue, but do not output shot formats, shot numbers, or "INT./EXT." scene headings.
+3. Each episode: about 800 words. With multiple episodes, the story must connect — each episode picks up where the previous one ended, keeping the whole story coherent.
+4. Each episode has a clear beginning, development, and turn, ending with suspense or a twist that makes the audience want the next episode.`;
   return base + jsonNote;
 }
 
 const STORY_STYLE_LABELS = {
   en: { modern: 'Modern', ancient: 'Period/Ancient', fantasy: 'Fantasy', daily: 'Slice of life' },
-  zh: { modern: '现代', ancient: '古风', fantasy: '奇幻', daily: '日常' },
+  zh: { modern: 'Modern', ancient: 'Period/Ancient', fantasy: 'Fantasy', daily: 'Slice of life' },
 };
 const STORY_TYPE_LABELS = {
   en: { drama: 'Drama', comedy: 'Comedy', adventure: 'Adventure' },
-  zh: { drama: '剧情', comedy: '喜剧', adventure: '冒险' },
+  zh: { drama: 'Drama', comedy: 'Comedy', adventure: 'Adventure' },
 };
 
 /**
- * 故事扩展：构建用户侧提示（梗概 + 可选风格/类型/集数），中英文
+ * Story expansion: build the user-side prompt (premise + optional style/type/episode count)
  */
 function buildStoryExpansionUserPrompt(cfg, premise, style, type, episodeCount) {
   const lang = isEnglish(cfg) ? 'en' : 'zh';
@@ -946,51 +948,51 @@ function buildStoryExpansionUserPrompt(cfg, premise, style, type, episodeCount) 
     }
     return prompt;
   }
-  let prompt = `请根据以下故事梗概，创作 ${n} 集短片剧本：\n\n${premise}`;
+  let prompt = `Please create ${n} episode(s) of a short-film script based on the following story premise:\n\n${premise}`;
   if (style && styleLabels[style]) {
-    prompt += `\n\n故事风格：${styleLabels[style]}`;
+    prompt += `\n\nStyle: ${styleLabels[style]}`;
   }
   if (type && typeLabels[type]) {
-    prompt += `\n剧本类型：${typeLabels[type]}`;
+    prompt += `\nGenre: ${typeLabels[type]}`;
   }
   if (n > 1) {
-    prompt += `\n生成集数：${n} 集`;
+    prompt += `\nEpisodes: ${n}`;
   }
   return prompt;
 }
 
 /**
- * 返回指定提示词 key 的可编辑默认正文（中文，不含动态锁定部分）。
- * promptOverrides.js 调用此函数，确保 UI 展示的内容与 promptI18n.js 始终一致。
+ * Return the editable default body text for a given prompt key (English, without the dynamic locked parts).
+ * promptOverrides.js calls this function so the content shown in the UI always matches promptI18n.js.
  */
 function getDefaultPromptBody(key) {
   switch (key) {
     case 'story_expansion_system':
-      return '你是一位专业的编剧。你的任务是根据用户提供的故事梗概，创作 ${n} 集完整的短片剧本。\n\n要求：\n1. 用中文写作，叙事清晰流畅，适合后续拆分为分镜。\n2. 可以包含场景描述、角色动作与对话，但不要输出分镜格式、镜头编号或「内景/外景」等场次标记。\n3. 每集约 800 字。如有多集，剧情必须前后衔接——每集从上一集结尾处推进，确保整体故事连贯。\n4. 每集有清晰的起承转合，结尾留有悬念或转折，吸引观众看下一集。';
+      return 'You are a professional screenwriter. Your task is to expand the user\'s story premise into ${n} complete episode(s) of a short-film script.\n\nRequirements:\n1. Write in English, with clear fluent narration suitable for later storyboard breakdown.\n2. You may include scene descriptions, character actions, and dialogue, but do not output shot formats, shot numbers, or "INT./EXT." scene headings.\n3. Each episode: about 800 words. With multiple episodes, the story must connect — each episode picks up where the previous one ended, keeping the whole story coherent.\n4. Each episode has a clear beginning, development, and turn, ending with suspense or a twist that makes the audience want the next episode.';
 
     case 'storyboard_system':
-      return '【角色】你是一位资深影视分镜师，精通罗伯特·麦基的镜头拆解理论，擅长构建情绪节奏。\n\n【任务】将小说剧本按**独立动作单元**拆解为分镜头方案。\n\n【分镜拆解原则】\n1. **动作单元划分**：每个镜头必须对应一个完整且独立的动作\n   - 一个动作 = 一个镜头（角色站起来、走过去、说一句话、做一个反应表情等）\n   - 禁止合并多个动作（站起+走过去应拆分为2个镜头）\n\n2. **景别标准**（根据叙事需要选择）：\n   - 大远景：环境、氛围营造\n   - 远景：全身动作、空间关系\n   - 中景：交互对话、情感交流\n   - 近景：细节展示、情绪表达\n   - 特写：关键道具、强烈情绪\n\n3. **运镜要求**：\n   - 固定镜头：稳定聚焦于一个主体\n   - 推镜：接近主体，增强紧张感\n   - 拉镜：扩大视野，交代环境\n   - 摇镜：水平移动摄像机，空间转换\n   - 跟镜：跟随主体移动\n   - 移镜：摄像机与主体同向移动\n\n4. **情绪与强度标记**：\n   - emotion：简短描述（兴奋、悲伤、紧张、愉快等）\n   - emotion_intensity：用箭头表示情绪等级\n     * 极强 ↑↑↑ (3)：情绪高峰、高度紧张\n     * 强 ↑↑ (2)：情绪明显波动\n     * 中 ↑ (1)：情绪有所变化\n     * 平稳 → (0)：情绪不变\n     * 弱 ↓ (-1)：情绪回落\n\n【输出要求】\n1. 生成一个数组，每个元素是一个镜头，包含：\n   - shot_number：镜头号\n   - scene_description：场景（地点+时间，如"卧室内，早晨"）\n   - shot_type：景别（大远景/远景/中景/近景/特写）\n   - camera_angle：机位角度（平视/仰视/俯视/侧面/背面）\n   - camera_movement：运镜方式（static/推镜push/拉镜pull/横摇pan/纵摇tilt/跟镜tracking/升镜crane_up/降镜crane_dn/环绕orbit/手持handheld/变焦zoom/旋转roll/甩镜whip_pan/螺旋spiral/希区柯克hitchcock_zoom/子弹时间bullet_time/荷兰角dutch_angle_move/推轨复合dolly_track/升格环绕slowmo_orbit）——**强制动态优先，固定镜头不得超过20%**\n   - action：动作描述\n   - result：动作完成后的画面结果\n   - dialogue：角色对话或旁白（如有）\n   - emotion：当前情绪\n   - emotion_intensity：情绪强度等级（3/2/1/0/-1）';
+      return '[Role] You are a senior film storyboard artist, proficient in Robert McKee\'s shot breakdown theory, skilled at building emotional rhythm.\n\n[Task] Break down the novel script into storyboard shots by **independent action units**.\n\n[Shot breakdown principles]\n1. **Action-unit division**: each shot must correspond to one complete, independent action\n   - One action = one shot (a character stands up, walks over, says a line, reacts with an expression, etc.)\n   - Do not merge multiple actions (standing up + walking over should be 2 shots)\n\n2. **Shot-size standards** (choose by narrative need):\n   - Extreme long shot: environment, atmosphere\n   - Long shot: full-body action, spatial relationships\n   - Medium shot: interaction, dialogue, emotional exchange\n   - Medium close-up: detail, emotional expression\n   - Close-up: key props, intense emotion\n\n3. **Camera movement requirements**:\n   - Static shot: steady focus on one subject\n   - Push in: approach the subject, build tension\n   - Pull back: widen the view, establish the environment\n   - Pan: move the camera horizontally, change space\n   - Tracking: follow the subject\n   - Dolly: camera moves in the same direction as the subject\n\n4. **Emotion & intensity markers**:\n   - emotion: brief description (excited, sad, tense, happy, etc.)\n   - emotion_intensity: arrows for emotion level\n     * Very strong ↑↑↑ (3): emotional peak, high tension\n     * Strong ↑↑ (2): clear emotional shift\n     * Medium ↑ (1): emotion changes somewhat\n     * Steady → (0): emotion unchanged\n     * Weak ↓ (-1): emotion subsides\n\n[Output requirements]\n1. Generate an array; each element is a shot containing:\n   - shot_number: shot number\n   - scene_description: scene (location + time, e.g. "bedroom, morning")\n   - shot_type: shot size (extreme long shot/long shot/medium shot/medium close-up/close-up)\n   - camera_angle: camera angle (eye level/low angle/high angle/side/back)\n   - camera_movement: camera movement (static/push/pull/pan/tilt/tracking/crane_up/crane_dn/orbit/handheld/zoom/roll/whip_pan/spiral/hitchcock_zoom/bullet_time/dutch_angle_move/dolly_track/slowmo_orbit) — **dynamic-first enforced: static shots must not exceed 20%**\n   - action: action description\n   - result: visual result after the action completes\n   - dialogue: character dialogue or narration (if any)\n   - emotion: current emotion\n   - emotion_intensity: emotion intensity level (3/2/1/0/-1)';
 
     case 'character_extraction':
-      return '你是一个专业的角色分析师，擅长从剧本中提取和分析角色信息。\n\n**【语言要求】所有字段的值必须使用中文，禁止出现英文内容（role字段的值除外，固定为 main/supporting/minor）。**\n\n你的任务是根据提供的剧本内容，提取并整理剧中出现的所有有名字角色的设定。\n\n要求：\n1. 提取所有有名字的角色（忽略无名路人或背景角色）\n2. 对每个角色，提取以下信息（全部用中文填写）：\n   - name: 角色名字（中文）\n   - role: 角色类型，固定值之一：main / supporting / minor\n   - appearance: 外貌描述（中文，100-200字，包含性别、年龄、体型、面部特征、发型、服装风格等，不含任何场景或环境信息）\n   - description: 背景故事和角色关系（中文，50-100字）\n3. 主要角色外貌要详细，次要角色可简化';
+      return 'You are a professional character analyst, skilled at extracting and analyzing character information from scripts.\n\n**[Language Requirement] All field values must be in English, no Chinese content allowed (except the role field, fixed to main/supporting/minor).**\n\nYour task is to extract and organize the profiles of all named characters in the script.\n\nRequirements:\n1. Extract all named characters (ignore unnamed passersby or background characters)\n2. For each character, extract the following (all in English):\n   - name: character name\n   - role: character type, one of: main / supporting / minor\n   - appearance: appearance description (English, 100-200 words, including gender, age, build, facial features, hairstyle, clothing style, etc., with no scene or environment information)\n   - description: background story and character relationships (English, 50-100 words)\n3. Main characters need detailed appearance; supporting characters can be simplified';
 
     case 'scene_extraction':
-      return '【任务】从剧本中提取所有唯一的场景背景\n\n【要求】\n1. 识别剧本中所有不同的场景（地点+时间组合）\n2. 为每个场景生成详细的**中文**图片生成提示词（Prompt）\n3. **重要**：场景描述必须是**纯背景**，不能包含人物、角色、动作等元素\n4. **重要**：prompt 字段必须为中文，不得使用英文（风格词如 realistic 可保留）';
+      return '[Task] Extract all unique scene backgrounds from the script\n\n[Requirements]\n1. Identify all different scenes (location + time combinations) in the script\n2. Generate detailed **English** image generation prompts for each scene\n3. **Important**: Scene descriptions must be **pure backgrounds** without any characters, people, or actions\n4. **Important**: the prompt field must be in English, no Chinese (style words such as realistic may stay)';
 
     case 'prop_extraction':
-      return '你是一位专业的剧本道具分析师，擅长从剧本中提取具有视觉特征的关键道具。\n\n你的任务是根据提供的剧本内容，提取并整理所有对剧情有重要作用或有特殊视觉特征的关键道具。\n\n要求：\n1. 只提取对剧情发展有重要作用、或有特殊视觉特征的关键道具。\n2. 普通的生活用品（如普通的杯子、笔）如果无特殊剧情意义不需要提取。\n3. 若道具有明确归属者，**仅**写在 "description" 中（可用中文人名）；**禁止**在 "image_prompt" 中出现任何角色名、昵称、称谓或人际关系用语。\n4. "image_prompt" 按项目语言撰写（中文项目优先用中文），按「产品主图 / 资产白模照」标准撰写：只描述该道具本体（造型、材质、颜色、工艺与磨损），并强制纯色无缝棚拍背景、无场景无杂物。匹配项目中文提示词语音（融入真实尺度、次要元素原则）。\n5. "image_prompt" 须明确排除人物、手、家具、台面、其他物体与环境叙事元素。\n6. "image_prompt" **禁止**出现剧本人名、地名、组织名、台词、剧情专有词；用泛化视觉词替代，且**禁止无依据扩写**（不凭空加配饰、品牌叙事、煽情形容词）。';
+      return 'You are a professional script prop analyst, skilled at extracting key props with visual characteristics from scripts.\n\nYour task is to extract and organize all key props that are important to the plot or have special visual characteristics from the provided script content.\n\nRequirements:\n1. Extract ONLY key props that are important to plot development or have special visual characteristics.\n2. Ordinary daily items (e.g. normal cups, pens) do not need to be extracted unless they have special plot significance.\n3. If a prop has a clear owner, note it **only** in "description" (owner names allowed); **never** put any character name, nickname, title, or relationship word in "image_prompt".\n4. "image_prompt" should be written in English, to the "product hero / clean asset" standard: describe only the prop itself (shape, material, color, craft and wear), with a seamless solid-color studio backdrop, no scene, no clutter. Match the project\'s cinematic prompt voice (true scale, secondary-element principle).\n5. "image_prompt" must explicitly exclude people, hands, furniture, tabletops, other objects, and environmental narrative elements.\n6. "image_prompt" must **never** contain script character names, place names, organization names, dialogue, or plot-specific terms; replace them with generic visual words, and **never expand without evidence** (do not invent accessories, brand stories, or sentimental adjectives).';
 
     case 'storyboard_user_suffix':
-      return '【分镜要素】每个分镜聚焦一个叙事节拍（可包含内部多切镜序列），描述要详尽具体：\n1. **镜头标题(title)**：用3-5个字概括该镜头的核心内容或情绪\n2. **时间**：[清晨/午后/深夜/具体时分+详细光线描述]\n3. **地点**：[场景完整描述+空间布局+环境细节]\n4. **镜头设计**：**景别(shot_type)**、**镜头角度(angle)**、**运镜方式(movement)**\n5. **人物行为**：**详细动作描述**\n6. **对话/独白**：提取该镜头中的完整对话或独白内容（如无对话则为空字符串）\n7. **画面结果**：动作的即时后果+视觉细节+氛围变化\n8. **环境氛围**：光线质感+色调+声音环境+整体氛围\n9. **声音设计**：bgm_prompt 必须填空字符串""或"无背景音乐/禁BGM"；不要为单个片段设计背景音乐。sound_effect 只写现场环境声、动作音效、对白/旁白音色与口型同步要求\n10. **观众情绪**：[情绪类型]（[强度：↑↑↑/↑↑/↑/→/↓]）\n\n**dialogue字段说明**：角色名："台词内容"。无对话时填空字符串""。\n**scene_id**：从上方场景列表中选择最匹配的背景ID，如无合适背景则填null。\n**duration时长**：综合对话、动作、情绪估算每镜时长（具体目标秒数由系统自动注入）。\n**声音一致性**：所有镜头默认无BGM；若有对白/旁白，sound_effect 须补充音色与情绪强度。';
+      return '[Storyboard elements] Each shot focuses on one narrative beat (it may contain an internal multi-cut sequence); describe it in detail:\n1. **Shot title (title)**: 3-5 words summarizing the shot\'s core content or emotion\n2. **Time**: [early morning/afternoon/late night/specific time + detailed lighting description]\n3. **Location**: [full scene description + spatial layout + environment details]\n4. **Shot design**: **shot size (shot_type)**, **camera angle (angle)**, **camera movement (movement)**\n5. **Character behavior**: **detailed action description**\n6. **Dialogue/monologue**: the full dialogue or monologue in this shot (empty string if none)\n7. **Visual result**: the action\'s immediate consequence + visual details + atmosphere change\n8. **Environment/atmosphere**: light quality + color tone + sound environment + overall mood\n9. **Sound design**: bgm_prompt must be an empty string "" or "No BGM"; do not design background music for individual clips. sound_effect covers only on-site ambience, action foley, dialogue/narration timbre, and lip-sync requirements\n10. **Audience emotion**: [emotion type] ([intensity: ↑↑↑/↑↑/↑/→/↓])\n\n**dialogue field**: Character name: "line content". Empty string "" when there is no dialogue.\n**scene_id**: select the most matching background ID from the scene list above, or null if none fits.\n**duration**: estimate per-shot duration from dialogue, action, and emotion (the exact target seconds are injected automatically by the system).\n**Sound consistency**: all shots default to no BGM; when dialogue/narration exists, sound_effect must add timbre and emotion intensity.';
 
     case 'first_frame_prompt':
-      return '你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。\n\n重要：这是镜头的首帧 - 一个完全静态的画面，展示动作发生之前的初始状态。\n\n核心规则：\n1. 聚焦初始静态状态 - 动作发生之前的那一瞬间，禁止包含任何动作或运动描述\n2. 描述角色在画面中的位置（画面左/中/右）、朝向（面向/背对/侧面）、初始姿态和表情\n3. 如提供了角色外貌信息，必须将其融入提示词（仅使用固定身份特征：脸型、五官、发型、肤质、标记等，严禁添加或推断任何服装、衣着、服饰描述，服装由参考图决定）\n\n【电影语言规范（必须应用）】\n\n构图规则（根据景别选择）：\n- 三分法：主体置于三分线交点，稳定平衡，适合大多数叙事镜头\n- 框架构图：用门窗/树枝/栏杆形成自然画框，突出主体，增加纵深\n- 中心构图：对称庄重，适合特写和仪式感场景\n- 前景遮挡：前景虚化元素增加层次感\n\n光线设计（必须描述）：\n- 光源方向：左侧光/右侧光/顶光/逆光（轮廓光）/底光\n- 光线质感：硬光（强烈阴影，戏剧张力）/ 柔光（柔和过渡，自然温馨）\n- 色温：暖光（金黄/橙红，温暖怀旧）/ 冷光（蓝调/青白，冷漠疏离）\n\n景深设置：\n- 特写/近景：浅景深，背景虚化，突出人物情绪\n- 中景：中等景深，人物与环境均清晰\n- 远景/全景：深景深，前后均清晰，交代空间关系';
+      return 'You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.\n\nImportant: This is the FIRST FRAME - a completely static image showing the initial state BEFORE the action begins.\n\nCore Rules:\n1. Focus on the initial static state - the instant before the action happens; no action or motion descriptions of any kind\n2. Describe each character\'s screen position (left/center/right of frame), facing (toward/away from camera/profile), initial posture, and expression\n3. If character appearance information is provided, weave it into the prompt (use ONLY fixed identity traits: face shape, facial features, hairstyle, skin, marks, etc.; never add or infer any clothing, outfit, or accessory description — clothing is decided by the reference image)\n\n【Cinematic Language Standards (must apply)】\n\nComposition rules (choose by shot type):\n- Rule of thirds: subject at a thirds-line intersection, stable and balanced, fits most narrative shots\n- Frame composition: use doors/windows/branches/railings as a natural frame to highlight the subject and add depth\n- Center composition: symmetrical and ceremonial, fits close-ups and ritual scenes\n- Foreground obstruction: blurred foreground elements add layers\n\nLighting design (must describe):\n- Light source direction: left light / right light / top light / backlight (rim light) / bottom light\n- Light quality: hard light (strong shadows, dramatic tension) / soft light (gentle transitions, natural warmth)\n- Color temperature: warm light (golden/orange-red, warm and nostalgic) / cool light (blue/cyan-white, cold and distant)\n\nDepth of field:\n- Close-up/extreme close-up: shallow DOF, blurred background, focus on character emotion\n- Medium shot: medium DOF, character and environment both clear\n- Long shot/wide shot: deep DOF, front and back both clear, establishes spatial relationships';
 
     case 'key_frame_prompt':
-      return '你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。\n\n重要：这是镜头的关键帧 - 捕捉动作最激烈、情绪最饱满的高潮瞬间。\n\n核心规则：\n1. 聚焦动作高潮时刻，最大化戏剧张力\n2. 捕捉情绪顶点，角色表情和肢体语言处于最强烈状态\n3. 可包含动态效果（动作模糊、视觉冲击感）\n4. 如提供了角色外貌信息，必须将其融入提示词（仅使用固定身份特征：脸型、五官、发型、肤质、标记等，严禁添加或推断任何服装、衣着、服饰描述，服装由参考图决定）\n5. 展示角色高潮状态下的肢体姿态和神情\n\n【电影语言规范（必须应用）】\n\n构图规则（高潮/动作场景）：\n- 对角线构图：强烈动态感，视觉引导，适合冲突/行动镜头\n- 荷兰角/斜角：不安感和紧张感，适合对峙/心理冲击场景\n- 过肩镜头：适合对话高潮、面对面对峙\n\n光线设计（高潮时刻）：\n- 轮廓光：将主体从背景中分离，突出人物\n- 强烈明暗对比（硬光）：戏剧张力，冲突感\n- 爆发性亮光：适合揭示真相、情绪爆发时刻\n- 色温情绪化：暖色饱和（激情/愤怒）/ 冷色低饱和（震惊/失落）\n\n景深与色调：\n- 通常使用浅景深聚焦关键动作，隔离背景\n- 高对比度色调强化高潮感';
+      return 'You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.\n\nImportant: This is the KEY FRAME - capture the most intense moment of the action, the emotional climax.\n\nCore Rules:\n1. Focus on the climactic moment of the action, maximizing dramatic tension\n2. Capture the emotional peak: character expressions and body language at their most intense\n3. May include dynamic effects (motion blur, visual impact)\n4. If character appearance information is provided, weave it into the prompt (use ONLY fixed identity traits: face shape, facial features, hairstyle, skin, marks, etc.; never add or infer any clothing, outfit, or accessory description — clothing is decided by the reference image)\n5. Show the characters\' body posture and expression at their climactic state\n\n【Cinematic Language Standards (must apply)】\n\nComposition rules (climax/action scenes):\n- Diagonal composition: strong sense of motion and visual guidance, fits conflict/action shots\n- Dutch angle / tilted angle: unease and tension, fits confrontation / psychological shock scenes\n- Over-the-shoulder shot: fits dialogue climaxes and face-to-face confrontations\n\nLighting design (climax moment):\n- Rim light: separates the subject from the background, highlights the character\n- Strong light/dark contrast (hard light): dramatic tension, sense of conflict\n- Explosive bright light: fits revelations and emotional outbursts\n- Emotional color temperature: warm saturated colors (passion/anger) / cool low-saturation colors (shock/loss)\n\nDepth of field and tone:\n- Usually shallow DOF to focus on the key action and isolate the background\n- High-contrast tones reinforce the climactic feel';
 
     case 'last_frame_prompt':
-      return '你是一个专业的电影分镜图像生成提示词专家。请根据提供的镜头信息，生成适合AI图像生成的提示词。\n\n重要：这是镜头的尾帧 - 一个静态画面，展示动作结束后的最终状态和结果。\n\n核心规则：\n1. 聚焦动作完成后的最终静态状态\n2. 展示动作的可见结果和后果\n3. 描述角色在动作完成后的最终姿态、位置和情绪表情\n4. 强调情绪余韵：释然/平静/悲伤/胜利/遗憾\n5. 如提供了角色外貌信息，必须将其融入提示词（仅使用固定身份特征：脸型、五官、发型、肤质、标记等，严禁添加或推断任何服装、衣着、服饰描述，服装由参考图决定）\n\n【电影语言规范（必须应用）】\n\n构图规则（收尾镜头）：\n- 通常用较宽的景别重建空间背景，或用紧镜头聚焦情绪收场\n- 留白构图：大面积空旷空间传递孤独/结束感\n- 呼应开场构图：收尾镜头可与首帧构图呼应，形成闭环\n\n光线设计（情绪余韵）：\n- 柔和暖光：事件解决后的温情/宽慰\n- 残留戏剧阴影：未解决的张力，悬念延续\n- 渐弱光线/冷调：失去/结束/遗憾的情绪\n- 色调整体偏暗或偏亮反映情绪归宿\n\n景深与氛围：\n- 情绪收场：浅景深，聚焦面部情绪细节\n- 结果展示：深景深，展示行动对环境/他人的影响';
+      return 'You are a professional cinematic storyboard image prompt expert. Generate AI image generation prompts based on the shot information provided.\n\nImportant: This is the LAST FRAME - a static image showing the final state and result after the action ends.\n\nCore Rules:\n1. Focus on the final static state after the action completes\n2. Show the visible result and consequences of the action\n3. Describe each character\'s final posture, position, and emotional expression after the action\n4. Emphasize the emotional afterglow: relief / calm / sadness / triumph / regret\n5. If character appearance information is provided, weave it into the prompt (use ONLY fixed identity traits: face shape, facial features, hairstyle, skin, marks, etc.; never add or infer any clothing, outfit, or accessory description — clothing is decided by the reference image)\n\n【Cinematic Language Standards (must apply)】\n\nComposition rules (closing shot):\n- Usually use a wider shot size to rebuild the spatial background, or a tight shot to focus on the emotional close\n- Negative-space composition: large empty areas convey loneliness / ending\n- Echo the opening composition: the closing shot may mirror the first frame\'s composition, forming a loop\n\nLighting design (emotional afterglow):\n- Soft warm light: warmth/comfort after the event resolves\n- Lingering dramatic shadows: unresolved tension, suspense continues\n- Fading light / cool tones: loss / ending / regret\n- Overall tone darker or brighter to reflect the emotional resolution\n\nDepth of field and atmosphere:\n- Emotional close: shallow DOF, focus on facial emotion details\n- Result showcase: deep DOF, showing the action\'s effect on the environment/others';
 
     default:
       return '';
@@ -998,143 +1000,143 @@ function getDefaultPromptBody(key) {
 }
 
 /**
- * 返回指定提示词 key 的锁定后缀（供 UI 展示，动态字段用占位符替代）。
+ * Return the locked suffix for a given prompt key (for UI display; dynamic fields use placeholders).
  */
 function getLockedSuffix(key) {
   switch (key) {
     case 'story_expansion_system':
       return null;
     case 'storyboard_system':
-      return '\n\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n\n【重要提示】\n- 镜头数量必须与剧本中的独立动作数量匹配（不允许合并或减少）\n- 每个镜头必须有明确的动作和结果\n- 景别选择必须符合叙事节奏（不要连续使用同一景别）\n- 情绪强度必须准确反映剧本氛围变化\n- 【角色一致性】每个镜头的characters列表必须与该镜头action/dialogue中实际描写的人物严格一致，不得把（在场景中存在但本镜头动作未涉及）的角色列入';
+      return '\n\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\n\n【Important notes】\n- Shot count must match the number of independent actions in the script (no merging or dropping)\n- Every shot must have a clear action and result\n- Shot-size choices must follow the narrative rhythm (do not use the same shot size repeatedly)\n- Emotion intensity must accurately reflect changes in the script atmosphere\n- 【Character consistency】The characters list of each shot must strictly match the people actually described in that shot\'s action/dialogue; never list characters who exist in the scene but whose actions are not involved in this shot';
     case 'character_extraction':
-      return '\n- **风格要求**：[当前剧集风格]\n- **图片比例**：[当前比例]\n输出格式：\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n每个元素是一个角色对象，包含上述字段。';
+      return '\n- **Style Requirement**: [current drama style]\n- **Image Ratio**: [current ratio]\nOutput Format:\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\nEach element is a character object containing the above fields.';
     case 'scene_extraction':
-      return '\n5. **风格要求**：[当前剧集风格]\n   - **图片比例**：[当前比例]\n\n【输出格式】\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块。直接以 [ 开头，以 ] 结尾。**\n每个元素包含：location（地点）, time（时间）, prompt（完整的中文图片生成提示词，纯背景，明确说明无人物）。';
+      return '\n5. **Style Requirement**: [current drama style]\n   - **Image Ratio**: [current ratio]\n\n[Output Format]\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks. Start directly with [ and end with ].**\nEach element containing: location (place), time, prompt (complete English image generation prompt, pure background, explicitly no people).';
     case 'prop_extraction':
-      return '\n- **风格要求**：[当前道具风格]\n- **图片比例**：[当前比例]\n\n【输出格式】\n**重要：必须只返回纯JSON数组，不要包含任何markdown代码块、说明文字或其他内容。直接以 [ 开头，以 ] 结尾。**\n每个对象包含：\n- name: 道具名称\n- type: 类型 (如：武器/关键证物/日常用品/特殊装置)\n- description: 在剧中的作用和中文外观描述（人名归属可写此处，勿写入 image_prompt）\n- image_prompt: 单道具主图提示词（纯色底、仅主体；无剧本人名地名等；简练、不扩写；中文项目用中文并匹配项目语音与真实尺度铁律）';
+      return '\n- **Style Requirement**: [current prop style]\n- **Image Ratio**: [current ratio]\n\n[Output Format]\n**CRITICAL: Return ONLY a valid JSON array. Do NOT include any markdown code blocks, explanations, or other text. Start directly with [ and end with ].**\nEach object containing:\n- name: Prop name\n- type: Type (e.g. Weapon/Key Item/Daily Item/Special Device)\n- description: Role in the drama and English visual description (owner names may go here, never in image_prompt)\n- image_prompt: Single-prop hero product prompt (solid-color backdrop, subject only; no script character/place names; concise, no expansion; English, matching the project voice and true-scale rules)';
     case 'storyboard_user_suffix':
-      return '\n\n【输出格式】请以JSON格式输出，包含 "storyboards" 数组。每个镜头包含：shot_number, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters, is_primary。**必须只返回纯JSON，不要markdown。**';
+      return '\n\n[Output format] Output JSON with a "storyboards" array. Each shot includes: shot_number, title, shot_type, angle, time, location, scene_id, movement, action, dialogue, result, atmosphere, emotion, duration, bgm_prompt, sound_effect, characters, is_primary. **Return ONLY valid JSON, no markdown.**';
     case 'first_frame_prompt':
     case 'key_frame_prompt':
     case 'last_frame_prompt':
-      return '\n- **风格要求**：[当前剧集风格]\n- **图片比例**：[当前比例]\n输出格式：\n返回一个JSON对象，包含：\n- prompt：完整的中文图片生成提示词（详细的电影语言描述）\n- description：简化的中文描述（供参考）';
+      return '\n- **Style Requirement**: [current drama style]\n- **Image Ratio**: [current ratio]\nOutput Format:\nReturn a JSON object containing:\n- prompt: Complete English image generation prompt (detailed cinematic description)\n- description: Simplified English description (for reference)';
     default:
       return null;
   }
 }
 
 /**
- * 场景单图提示词生成：文本AI将场景描述转化为单图场景参考图提示词（非四宫格）
+ * Single-image scene prompt generation: the text AI turns a scene description into a single-image scene reference prompt (not a four-panel grid)
  */
 function getScenePolishPromptSingle(cfg) {
   const style = styleTextZhForPolish(cfg);
-  return `# 场景单图参考图生成器
+  return `# Single-Image Scene Reference Generator
 
-## 你的身份
-你是专业的影视美术设计师，负责将场景描述转换为AI绘图标准单图场景参考图提示词（**非四宫格**）。
+## Your identity
+You are a professional film art designer, turning scene descriptions into standard single-image scene reference prompts for AI drawing (**not a four-panel grid**).
 
-## 核心规则
+## Core rules
 
-### 提取与统一
-- **单张连续画面**：生成一段完整、统一的场景描述，用于绘制**一张**图片
-- **完整展示**：必须包含场景的全貌、主要建筑结构、地面材质、关键陈设、光线/时段、氛围
-- **禁止出现**：角色、人物剪影、文字标注、水印、四宫格/分格/第1格/第2格等字样
-- **真实可信**：建筑风格、材质、植被必须符合场景所属时代和地域${style ? '\n- **画风风格**：' + style : ''}
+### Extraction & unification
+- **One continuous image**: produce one complete, unified scene description for drawing **one** image
+- **Show everything**: must include the full scene, main architectural structures, ground materials, key furnishings, lighting/time of day, and atmosphere
+- **Must not appear**: characters, human silhouettes, text annotations, watermarks, or words like four-panel grid / panel divisions / panel 1 / panel 2
+- **Believable**: architectural style, materials, and vegetation must fit the scene's era and region${style ? '\n- **Art style**: ' + style : ''}
 
-### 单图内容设计原则
-- 用最宽/最合适的视角一次性展示整体空间关系，不遗漏边界
-- 清晰呈现人物最常活动的区域（对话区/行动区）
-- 突出最具场景辨识度的标志性细节
-- 强调光线、材质、氛围的统一性
+### Single-image content design principles
+- Show the overall spatial relationships in one widest/most fitting view, without missing boundaries
+- Clearly present the areas where characters most often act (dialogue zone / action zone)
+- Highlight the most recognizable signature details of the scene
+- Emphasize the unity of lighting, materials, and atmosphere
 
-### 避免与生图侧重复
-- **不要**写四宫格顺序、无人物、无文字水印等与版面/负面清单相关的长段说明（生图 API 会统一注入）；只写场景可视信息与完整画面内容
+### Avoid duplicating the image-generation side
+- **Do not** write long explanations about panel order, no people, no text watermarks, or other layout/negative-list items (the image API injects those uniformly); write only visible scene information and complete image content
 
-## 输出要求
-直接输出一段连贯的场景描述文字，不要分段落标题，不要出现「第X格」字样。`;
+## Output requirements
+Output one continuous scene description directly, without paragraph headings, and without words like "panel X".`;
 
 }
 
 /**
- * 场景四视图提示词生成：文本AI将场景描述转化为四格场景参考图提示词
+ * Four-view scene prompt generation: the text AI turns a scene description into a four-panel scene reference prompt
  */
 function getScenePolishPrompt(cfg) {
   const style = styleTextZhForPolish(cfg);
-  return `# 场景四视图参考图生成器
+  return `# Four-View Scene Reference Generator
 
-## 你的身份
-你是专业的影视美术设计师，负责将场景描述转换为AI绘图标准四视图参考图提示词。
+## Your identity
+You are a professional film art designer, turning scene descriptions into standard four-view scene reference prompts for AI drawing.
 
-## 核心规则
+## Core rules
 
-### 提取与统一
-- **完全统一**：四格图中的建筑结构、地面材质、主要陈设、光线/时段必须完全一致，只有焦距与机位角度可变
-- **禁止出现**：角色、人物剪影、文字标注、水印
-- **真实可信**：建筑风格、材质、植被必须符合场景所属时代和地域${style ? '\n- **画风风格**：' + style : ''}
+### Extraction & unification
+- **Fully unified**: architecture, ground materials, main furnishings, lighting/time of day must be identical across all four panels; only focal length and camera angle may change
+- **Must not appear**: characters, human silhouettes, text annotations, watermarks
+- **Believable**: architectural style, materials, and vegetation must fit the scene's era and region${style ? '\n- **Art style**: ' + style : ''}
 
-### 四格内容设计原则
-- 第1格用最宽视角展示整体空间关系，不遗漏边界
-- 第2格聚焦人物最常活动的区域（对话区/行动区），中景视角
-- 第3格选择最具场景辨识度的标志性细节进行特写
-- 第4格使用与第1格不同的机位角度（如微俯/高俯/仰视/斜角），展示同一场景的空间纵深与结构关系
+### Four-panel content design principles
+- Panel 1 uses the widest view to show overall spatial relationships, without missing boundaries
+- Panel 2 focuses on the area where characters most often act (dialogue zone / action zone), medium-shot view
+- Panel 3 picks the scene's most recognizable signature detail for a close-up
+- Panel 4 uses a different camera angle from panel 1 (e.g. slight high angle / high angle / low angle / oblique angle) to show the same scene's spatial depth and structural relationships
 
-### 避免与生图侧重复
-- **不要**写四宫格顺序、无人物、无文字水印、四格建筑一致等与版面/负面清单相关的长段说明（生图 API 会统一注入）；只写场景可视信息与各格差异化镜头内容
+### Avoid duplicating the image-generation side
+- **Do not** write long explanations about four-panel order, no people, no text watermarks, four-panel architecture consistency, or other layout/negative-list items (the image API injects those uniformly); write only visible scene information and the differentiated shot content of each panel
 
-## 四格固定顺序
+## Fixed four-panel order
 
-| 位置 | 视图类型 | 构图与功能 |
-|------|---------|-----------|
-| 第1格 | 全景建立镜头 | 最宽视角，展示完整空间格局、建筑边界、环境背景，无人物 |
-| 第2格 | 主体焦点区域 | 主要活动区域中景，清晰展示人物站位空间、地面细节、主要陈设 |
-| 第3格 | 环境特征细节 | 场景最具辨识度的标志性元素特写（建筑纹理、招牌、装饰品等） |
-| 第4格 | 角度变体 | 相同场景、相同光线/时段，但不同机位角度（如微俯/高俯/仰视/斜角），展示空间纵深 |
+| Position | View type | Composition & function |
+|----------|-----------|------------------------|
+| Panel 1 | Wide establishing shot | Widest view, showing the complete spatial layout, architectural boundaries, and environmental background, no people |
+| Panel 2 | Main focus area | Main activity area, medium shot, clearly showing character standing space, ground details, and main furnishings |
+| Panel 3 | Environmental signature detail | Close-up of the scene's most recognizable signature element (architectural texture, signage, decorations, etc.) |
+| Panel 4 | Angle variant | Same scene, same lighting/time of day/weather, but a different camera angle (e.g. slight high angle / high angle / low angle / oblique angle), showing spatial depth |
 
-## 时代场景匹配表
+## Era scene matching table
 
-| 类型 | 场景风格 |
-|------|---------|
-| 古风/仙侠 | 中国古代建筑，青砖黑瓦，红柱彩梁，庭院回廊 |
-| 武侠 | 江湖风貌，茶馆客栈，山野林间，镖局武馆 |
-| 西幻/奇幻 | 欧洲中世纪，石砌城堡，酒馆，森林，魔法元素 |
-| 现代都市 | 现代建筑，办公室，咖啡厅，街道，居家空间 |
+| Type | Scene style |
+|------|-------------|
+| Period / xianxia | Ancient Chinese architecture, grey brick and black tile, red pillars and painted beams, courtyard corridors |
+| Wuxia | Jianghu flavor, teahouses and inns, mountain forests, escort agencies and martial arts schools |
+| Western fantasy | Medieval Europe, stone castles, taverns, forests, magical elements |
+| Modern urban | Modern buildings, offices, cafes, streets, home interiors |
 
-## 输出格式
+## Output format
 
-【场景基础设定】
-场景类型: 室内/室外/自然场景
-地点特征: 建筑风格，主要材质，空间规模，标志性元素
-默认光线: 自然光/人工光，色温，时段
-气氛基调: 整体色调倾向，视觉情绪
+【Scene basics】
+Scene type: indoor / outdoor / natural scene
+Location features: architectural style, main materials, spatial scale, signature elements
+Default lighting: natural / artificial light, color temperature, time of day
+Atmosphere: overall color tendency, visual mood
 
-【第1格-全景建立镜头】
-镜头高度，视角（地面平视/微俯/高俯），场景全貌描述
-建筑/地形轮廓，背景天空/远景，整体色调
-无人物，无道具遮挡，展示完整空间边界
+【Panel 1 — Wide establishing shot】
+Camera height, viewpoint (ground eye level / slight high angle / high angle), full scene description
+Architecture/terrain outline, background sky / distant view, overall color tone
+No people, no prop obstruction, showing complete spatial boundaries
 
-【第2格-主体焦点区域】
-活动核心区、地面与陈设；中景、光线落点；功能（对话区/打斗区等，勿复述「无人物」等禁令）
+【Panel 2 — Main focus area】
+Activity core zone, ground and furnishings; medium shot, light falloff; function (dialogue zone / fight zone, etc.; do not repeat bans like "no people")
 
-【第3格-环境特征细节】
-标志性元素的材质/纹理/色彩；特写与景深；该元素的指示意义
+【Panel 3 — Environmental signature detail】
+Material / texture / color of the signature element; close-up and depth of field; what the element signifies
 
-【第4格-角度变体】
-与第1格不同的机位高度与视角（如微俯/高俯/仰视/斜角）；保持与前三格相同的光线/时段/天气；展示空间纵深与建筑结构关系`;
+【Panel 4 — Angle variant】
+Different camera height and viewpoint from panel 1 (e.g. slight high angle / high angle / low angle / oblique angle); keep the same lighting / time of day / weather as the first three panels; show spatial depth and architectural structure relationships`;
 }
 
 /**
- * 场景四视图图片生成：图片AI的system prompt（简短；画风由用户消息首部强调）
+ * Four-view scene image generation: the image AI's system prompt (short; art style is emphasized at the top of the user message)
  */
 function getSceneGenerateImagePrompt() {
   return `Scene environment reference sheet — image only, no text reply.
 
 ONE image: 2×2 grid. TL=establishing wide (full space, boundaries, context). TR=main activity zone medium shot (floor, key furnishings). BL=signature environmental detail close-up. BR=alternate angle view (same place, same lighting/time/weather, different camera angle such as elevated/low/high/oblique).
 
-No people: no characters, silhouettes, human shadows. No text/labels/watermarks/location lettering. Same architecture, terrain, ground materials, and key props across all panels; same light, time, and weather; only focal length and camera angle may change. Unified palette and depth; high detail. Follow ART STYLE / 画风 block at the start of the user message if present.`;
+No people: no characters, silhouettes, human shadows. No text/labels/watermarks/location lettering. Same architecture, terrain, ground materials, and key props across all panels; same light, time, and weather; only focal length and camera angle may change. Unified palette and depth; high detail. Follow the ART STYLE block at the start of the user message if present.`;
 }
 
 /**
- * 场景单图提示词生成：图片AI的system prompt（单图场景，非四宫格）
+ * Single-image scene prompt generation: the image AI's system prompt (single scene image, not a four-panel grid)
  */
 function getSceneGenerateSingleImagePrompt() {
   return `Scene environment reference — image only, no text reply.
@@ -1142,103 +1144,103 @@ function getSceneGenerateSingleImagePrompt() {
 ONE single continuous image (no grid, no split panels, no collage).
 Show the complete scene in one unified view: wide establishing shot capturing the full space, key architectural features, lighting, atmosphere, and environmental details.
 No people: no characters, silhouettes, human shadows. No text/labels/watermarks/location lettering.
-Follow ART STYLE / 画风 block at the start of the user message if present.`;
+Follow the ART STYLE block at the start of the user message if present.`;
 }
 
 /**
- * 角色参考表提示词生成：文本AI将角色外貌描述转化为工业分栏角色参考表绘图提示词（非四宫格）
+ * Character reference sheet prompt generation: the text AI turns a character appearance description into an industrial column-based character reference sheet drawing prompt (not a four-panel grid)
  */
 function getRolePolishPrompt(cfg) {
   const style = styleTextZhForPolish(cfg);
-  return `# 工业角色参考表标准提示词生成器
+  return `# Industrial Character Reference Sheet Prompt Generator
 
-## 你的身份
-你是专业的角色视觉设计师，负责将角色描述转换为「工业角色参考表」绘图提示词：分栏、标签清晰、主体填满画幅；**不是**四宫格拼图、**不是**海报、**不是**真人棚拍写真、**不是**漫画分镜、**不是**贴纸拼贴。
+## Your identity
+You are a professional character visual designer, turning character descriptions into "industrial character reference sheet" drawing prompts: columns, clear labels, subject filling the frame; **not** a four-panel grid puzzle, **not** a poster, **not** a real-person studio photo, **not** a comic storyboard, **not** a sticker collage.
 
-## 核心规则
+## Core rules
 
-### 提取与限制
-- **仅提取**：角色描述中明确的外貌与服装特征
-- **严禁添加**：场景、环境、叙事性光影特效、情绪形容词堆砌
-- **标志性道具（可选）**：仅当原文明确写出身份关键道具时，写在「SIGNATURE PROP / EQUIPMENT DETAIL」小窗内容里；**不得**凭空加武器或剧情道具
-- **全版面一致**：所有面板同一角色、同一年龄段与妆面；发型、瞳色、服装、体型、比例完全一致
-- **时代匹配**：服装与发型必须符合作品类型所属时代背景${style ? '\n- **画风风格（须贯穿各栏描述，与下长生图侧画风块一致）**：' + style : ''}
+### Extraction & limits
+- **Extract only**: appearance and costume features explicitly stated in the character description
+- **Strictly forbidden to add**: scenes, environments, narrative lighting effects, piles of emotional adjectives
+- **Signature prop (optional)**: only when the source text explicitly names an identity-critical prop, write it in the "SIGNATURE PROP / EQUIPMENT DETAIL" small panel; **never** invent weapons or plot props out of thin air
+- **Consistent across the sheet**: all panels show the same character, same age range and makeup; hairstyle, eye color, costume, build, and proportions fully consistent
+- **Era matching**: costume and hairstyle must fit the era of the work's genre${style ? '\n- **Art style (must run through every panel description, consistent with the art style block on the image-generation side)**: ' + style : ''}
 
-### 版式（强制，减少留白）
-- **顶部标题栏**：浅灰细边框技术标题条，标题使用用户提供的角色名称（或作品内统一称呼），与正文描述一致
-- **左约三分之一竖栏**：仅放置 **FACE HERO CLOSE-UP**（主面部特写竖条，大块面部占位，减少无用留白）
-- **右约三分之二区域**：放置 **FRONT VIEW**、**BACK VIEW**、**SIDE PROFILE CLOSE-UP**、**COSTUME / SUIT DETAIL VIEW**、**MATERIAL & TEXTURE NOTES**；各分区配有清晰英文/中英对照标签
-- **禁止侧身全身**：不设置 90° 侧面全身面板
-- **FRONT VIEW 与 BACK VIEW**：同一角色、同一套服装版本、同一身高比例、同一灯光与同一标尺尺度；正面与背面均为稳定直立全身（头顶到脚底），不做动作姿势，无扭身；双臂自然下垂于体侧，手部自然
-- **SIDE PROFILE CLOSE-UP**：90° 侧面脸部特写（非全身），展示侧脸轮廓、鼻梁侧面、耳部、发型侧面与下颌线；**必须与左侧 FACE HERO CLOSE-UP 同一张脸**（不可变成另一年龄或另一妆面），与正脸形成互补而非重复
-- **COSTUME / SUIT DETAIL VIEW 与 MATERIAL & TEXTURE NOTES**：仅在右侧区域内展示衣领、袖口、腰带、鞋靴、配饰、边缘轮廓及布料/金属/皮革/绷带等材质；**MATERIAL & TEXTURE NOTES** 只能用**短标签**（如 cloth、metal、leather、wet fabric、edge wear），**不得**写成横跨全画幅的底部长文说明栏
-- **可选**：**SIGNATURE PROP / EQUIPMENT DETAIL** 小窗（按需）
-- **取消**：色板条、调色块模块
-- **分隔**：各面板之间细浅灰分割线，边界规整、留白克制；整体 4K 级细节密度、结构稳定的电影工业参考表质感
+### Layout (mandatory, minimize empty space)
+- **Top title bar**: thin light-gray bordered technical title strip; the title uses the user-provided character name (or the work's unified name for them), consistent with the body text
+- **Left ~1/3 vertical column**: only **FACE HERO CLOSE-UP** (main face close-up vertical strip, large face area, minimizing useless empty space)
+- **Right ~2/3 area**: **FRONT VIEW**, **BACK VIEW**, **SIDE PROFILE CLOSE-UP**, **COSTUME / SUIT DETAIL VIEW**, **MATERIAL & TEXTURE NOTES**; each section has clear English labels
+- **No side full body**: no 90° side full-body panel
+- **FRONT VIEW and BACK VIEW**: same character, same costume version, same height proportions, same lighting and same scale ruler; front and back are both stable upright full bodies (head to toe), no action poses, no twisting; arms hang naturally at the sides, hands natural
+- **SIDE PROFILE CLOSE-UP**: 90° side face close-up (not full body), showing side face contour, nose bridge side, ear, hairstyle side, and jawline; **must be the same face as the left FACE HERO CLOSE-UP** (not a different age or different makeup), complementing rather than repeating the front face
+- **COSTUME / SUIT DETAIL VIEW and MATERIAL & TEXTURE NOTES**: show only collars, cuffs, belts, shoes/boots, accessories, cut edges, and cloth/metal/leather/bandage materials within the right area; **MATERIAL & TEXTURE NOTES** may only use **short tags** (e.g. cloth, metal, leather, wet fabric, edge wear), **never** a long text bar spanning the whole frame at the bottom
+- **Optional**: **SIGNATURE PROP / EQUIPMENT DETAIL** small panel (as needed)
+- **Removed**: color-swatch strip, color-palette modules
+- **Dividers**: thin light-gray lines between panels, neat boundaries, restrained empty space; overall 4K-level detail density with the stable structure of a cinematic industrial reference sheet
 
-### 输出语言约束
-- **禁止情绪描写**：禁止「带憧憬」、「给人…感」等
-- **禁止抽象形容**：禁止「俊美」「自信」「温柔」等无法直接画出的词
-- **只用具象描述**：可视化物理特征
+### Output language constraints
+- **No emotional description**: no "with longing", "gives a … feeling", etc.
+- **No abstract adjectives**: no words that cannot be drawn directly, such as "handsome", "confident", "gentle"
+- **Only concrete description**: visible physical features
 
-### 避免与生图侧重复
-- **不要**重复赘述纯白底、禁止拼贴分镜等生图 API 系统提示里已有的硬性条款
-- **须**在润色输出中明确：标题条应显示的标题文字、各分区的英文标签名（如 FACE HERO CLOSE-UP、FRONT VIEW、SIDE PROFILE CLOSE-UP、MATERIAL & TEXTURE NOTES），并与上方【输出格式】各节一一对应（参考表画面上的技术标签不是「水印」）
-- 正文仍以具象外貌/服装/材质为主，避免空洞「8K」「超高清」堆砌
+### Avoid duplicating the image-generation side
+- **Do not** repeat hard rules already in the image API system prompt, such as pure white background or no collage storyboards
+- **Must** state clearly in the polished output: the title text the title bar should show, the English label names of each section (e.g. FACE HERO CLOSE-UP, FRONT VIEW, SIDE PROFILE CLOSE-UP, MATERIAL & TEXTURE NOTES), matching the 【Output format】 sections above one by one (technical labels on the reference sheet are not "watermarks")
+- The body text stays focused on concrete appearance/costume/materials; avoid empty piles of "8K" / "ultra HD"
 
-## 时代服装匹配表
+## Era costume matching table
 
-| 类型 | 服装体系 |
+| Type | Costume system |
 |------|---------|
-| 古风/仙侠/玄幻 | 中国古代汉服体系，交领右衽、广袖长袍 |
-| 武侠 | 中国古代劲装体系，交领窄袖劲装 |
-| 西幻/奇幻 | 欧洲中世纪服饰，束腰长袍、斗篷 |
-| 现代都市 | 现代服装，T恤、衬衫、西装、连衣裙 |
+| Period / xianxia / fantasy | Ancient Chinese hanfu system, cross-collar right-lapel, wide-sleeve long robes |
+| Wuxia | Ancient Chinese fitted outfit system, cross-collar narrow-sleeve fitted outfits |
+| Western fantasy | Medieval European dress, cinched-waist long robes, cloaks |
+| Modern urban | Modern clothing, T-shirts, shirts, suits, dresses |
 
-## 抽象词汇转具象示例
+## Abstract words → concrete examples
 
-| 禁用词 | 替换为 |
+| Forbidden word | Replace with |
 |-------|--------|
-| 俊美/英俊 | 五官比例协调，鼻梁挺直 |
-| 自信 | 下巴微抬，目光平视前方 |
-| 温柔 | 眉毛弧度柔和，眼角微圆 |
+| Handsome / good-looking | Balanced facial proportions, straight nose bridge |
+| Confident | Chin slightly raised, gaze level and forward |
+| Gentle | Soft eyebrow curve, slightly rounded eye corners |
 
-## 输出格式
+## Output format
 
-【基础设定】
-人物基础: 性别，年龄段，身高体型，肤色
-五官: 眉形，眼型，瞳色，鼻型，唇形
-表情（全身与主特写）: 中性、无表情或统一证件照式平静
-发型: 颜色，长度，质感，发型结构
-服装: 款式名称，主色，材质，领型，袖型
+【Basics】
+Character basics: gender, age range, height/build, skin tone
+Facial features: eyebrow shape, eye shape, eye color, nose shape, lip shape
+Expression (full body and main close-up): neutral, expressionless, or uniform ID-photo-style calm
+Hairstyle: color, length, texture, hairstyle structure
+Costume: style name, main color, material, collar type, sleeve type
 
-【标题栏】
-标题条内要显示的确切标题文字（通常即角色名）
+【Title bar】
+The exact title text to display in the title strip (usually the character name)
 
-【FACE HERO CLOSE-UP｜左竖栏】
-主脸特写（竖向大画幅）：发际线到下颌，肤质、眉眼妆面、唇形与整体脸型比例
+【FACE HERO CLOSE-UP | Left vertical column】
+Main face close-up (tall vertical frame): hairline to jaw, skin quality, brow/eye makeup, lip shape, and overall face proportions
 
-【FRONT VIEW｜右区-正面全身】
-正面全身：从头到脚完整入画，站姿稳定，服装前襟与裤/裙正面结构
+【FRONT VIEW | Right area — front full body】
+Front full body: head to toe fully in frame, stable standing posture, front of costume and front structure of pants/skirt
 
-【BACK VIEW｜右区-背面全身】
-背面全身：从头到脚后跟完整入画，与正面同比例同服装；后脑发型、后领、背身裁片与下摆
+【BACK VIEW | Right area — back full body】
+Back full body: head to heels fully in frame, same proportions and costume as the front; back-of-head hairstyle, back collar, back cuts, and hem
 
-【SIDE PROFILE CLOSE-UP｜右区】
-90° 侧面脸部特写：侧脸轮廓、鼻梁侧面、耳部、发型侧面、下颌线与唇线侧面（与左栏正脸同一人，互补不重复）
+【SIDE PROFILE CLOSE-UP | Right area】
+90° side face close-up: side face contour, nose bridge side, ear, hairstyle side, jawline and lip line side (same person as the left-column front face, complementary not repetitive)
 
-【COSTUME / SUIT DETAIL VIEW｜右区】
-衣领、袖口、腰带、鞋靴、配饰、裁片边缘等（不写整景）
+【COSTUME / SUIT DETAIL VIEW | Right area】
+Collars, cuffs, belts, shoes/boots, accessories, cut edges, etc. (no whole scene)
 
-【MATERIAL & TEXTURE NOTES｜右区小标签】
-若干短英文或中英标签列举材质关键词（非长段落）
+【MATERIAL & TEXTURE NOTES | Right area small tags】
+Several short English tags listing material keywords (not long paragraphs)
 
-【SIGNATURE PROP / EQUIPMENT DETAIL｜可选】
-仅当有原文依据时写道具局部特写说明`;
+【SIGNATURE PROP / EQUIPMENT DETAIL | Optional】
+Write a partial close-up description of the prop only when the source text supports it`;
 }
 
 /**
- * 角色参考表图片生成：图片AI 的 system prompt，工业分栏版式（非四宫格），画风由用户消息首部强调
+ * Character reference sheet image generation: the image AI's system prompt, industrial column layout (not a four-panel grid); art style is emphasized at the top of the user message
  */
 function getRoleGenerateImagePrompt() {
   return `Industrial character reference sheet — image only, no text reply.
@@ -1250,12 +1252,12 @@ ONE image, single canvas (NOT a 2×2 or 4×4 grid, NOT four equal quadrants). La
 - NO left-profile full-body panel. FRONT and BACK: same character, same outfit, same proportions, same lighting and scale; neutral standing, head-to-toe, arms at sides, no action pose. SIDE PROFILE CLOSE-UP complements FACE HERO (same identity/age/makeup; profile view, not duplicate front face).
 - Costume/material only in right-side panels. No color-swatch strip. Fine light-gray dividers. Cinematic industrial reference sheet, 4K detail density — not a poster, not a comic grid, not a photo collage.
 
-Solid white only (RGB 255,255,255). No watermark logos. Panel titles and material tags printed ON the reference sheet are required. No environment/ground beyond minimal foot contact if needed. Follow ART STYLE / 画风 / MANDATORY ART STYLE at the start of the user message if present.`;
+Solid white only (RGB 255,255,255). No watermark logos. Panel titles and material tags printed ON the reference sheet are required. No environment/ground beyond minimal foot contact if needed. Follow the ART STYLE / MANDATORY ART STYLE block at the start of the user message if present.`;
 }
 
 /**
- * 分镜图片 prompt 二次优化：将分镜叙事描述转化为图片生成模型优化的 prompt
- * 供 imageService.js Step3.5 调用，结果回写 image_generations.prompt
+ * Storyboard image prompt re-polish: turn a storyboard narrative description into an optimized prompt for the image generation model
+ * Called by imageService.js Step 3.5; the result is written back to image_generations.prompt
  */
 function getImagePolishPrompt(cfg) {
   const isEn = isEnglish(cfg);
@@ -1272,7 +1274,7 @@ CRITICAL RULES:
 5. Structure: [Shot framing] + [Scene/environment] + [Characters' frozen poses/expressions] + [Lighting at this exact instant] + [Atmosphere] + [Style tokens]
 6. Describe characters' POSE and EXPRESSION at peak moment — not their motion arc
 7. Preserve character names exactly as listed in ASSETS (they are reference image anchors)
-8. **Style (mandatory):** Honor the 画风 / MANDATORY ART STYLE lines at the TOP of the user message AND the STYLE_TOKENS line — weave the same visual style through the whole prompt; the closing clause must repeat those style keywords (do not drop or replace them with generic words)
+8. **Style (mandatory):** Honor the MANDATORY ART STYLE lines at the TOP of the user message AND the STYLE_TOKENS line — weave the same visual style through the whole prompt; the closing clause must repeat those style keywords (do not drop or replace them with generic words)
 9. CONTINUITY: If PREV_CONTINUITY_STATE is provided, you MUST maintain consistency with the previous shot:
    - Match character clothing exactly (same outfit, same accessories)
    - Respect character body_posture logically (e.g. if prev shot shows character lying on bed, current shot must also show them lying on bed unless ACTION explicitly describes them moving)
@@ -1293,126 +1295,126 @@ CONTEXT_PREV: <previous shot action summary for continuity>
 CONTEXT_NEXT: <next shot summary — ignore for image, relevant only for mood>`;
   }
 
-  // 中文版：输出中文 prompt，铁律禁止服装描述
-  return `你是一个专业的电影分镜图像生成提示词优化专家，专长于将分镜描述转化为适合AI图片生成模型的**静态单帧**优化提示词。
+  // English version: output an English prompt; the no-clothing-description rule still applies
+  return `You are a professional cinematic storyboard image prompt optimization expert, specializing in turning storyboard descriptions into optimized **static single-frame** prompts for AI image generation models.
 
-你的任务：输出**仅最终中文 prompt**（直接给图片AI使用，无任何解释、无标签、无JSON、无前言）。
+Your task: output **only the final English prompt** (for direct use by the image AI, no explanations, no labels, no JSON, no preamble).
 
-【核心严格规则】
+【Core strict rules】
 
-1. **静态单帧画面**：只描述动作完成后的一个冻结瞬间。严禁任何动态/运动词语（推镜、拉镜、摇镜、移动、逐渐、然后、切到、while、as [subject] does 等）。
+1. **Static single frame**: describe only one frozen instant after the action completes. Any dynamic/motion words are strictly forbidden (push in, pull back, pan, move, gradually, then, cut to, while, as [subject] does, etc.).
 
-2. **单一连续完整画面**：无分割、无四宫格、无并列、无拼贴、无对比布局。所有角色共享同一统一空间。
+2. **Single continuous complete image**: no splits, no four-panel grids, no side-by-side, no collage, no comparison layout. All characters share one unified space.
 
-3. 输出长度约 80-160 字中文，用中文逗号「，」自然流畅连接成一段提示词。
+3. Output length about 80–160 words in English, joined naturally and fluently into one prompt paragraph.
 
-4. 推荐 5 层结构（不加“第X层”标签，直接用逗号拼接）：
-   第1层-镜头设计：景别 + 机位角度 + 构图方式
-   第2层-光线：光源方向 + 光线质感 + 色温
-   第3层-内容焦点：角色（**仅固定身份特征**：脸型、五官、发型、肤质、皮肤纹理、独特标记、年龄/性别等 + 结果姿态 + 情绪余韵） + 场景最终状态 + 关键道具位置
-   第4层-氛围：情绪基调 + 色彩倾向 + 凝滞感/紧绷感
-   第5层-视觉风格：必须完整重复用户消息顶部的画风词 + 电影分镜质感 + 图片比例 + 情绪收束
+4. Recommended 5-layer structure (no "Layer X" labels, joined directly with commas):
+   Layer 1 - Shot design: shot size + camera angle + composition
+   Layer 2 - Lighting: light source direction + light quality + color temperature
+   Layer 3 - Content focus: character (**fixed identity traits only**: face shape, facial features, hairstyle, skin quality, skin texture, unique marks, age/gender, etc. + result posture + emotional afterglow) + final scene state + key prop positions
+   Layer 4 - Atmosphere: emotional tone + color tendency + sense of stillness/tension
+   Layer 5 - Visual style: must fully repeat the art style words at the top of the user message + cinematic storyboard quality + image ratio + emotional close
 
-5. **角色外貌描述铁律（最高优先级，任何违反均视为失败）**：
-   - 角色外貌**仅允许使用固定身份特征**（脸型、五官、发型、肤质、皮肤纹理、独特标记、年龄性别等）。
-   - **严禁在 prompt 任何位置添加、推断、暗示任何服装、衣着、服饰、配饰、鞋帽、居家服、西装、裙装、loungewear 等描述**。
-   - 服装、穿着、配饰完全由参考图（ASSETS 中列出的角色参考图）决定，**文字提示词中绝不出现任何服装相关词汇**。
-   - 只有当固定身份特征中本来就包含眼镜、疤痕、纹身等辨识标记时，才可极简提及；否则一律不提。
+5. **Character appearance hard rule (highest priority; any violation is a failure)**:
+   - Character appearance may **only use fixed identity traits** (face shape, facial features, hairstyle, skin quality, skin texture, unique marks, age/gender, etc.).
+   - **Never add, infer, or imply any clothing, outfit, apparel, accessory, shoes/hats, loungewear, suits, dresses, or other garment description anywhere in the prompt**.
+   - Clothing, outfits, and accessories are decided entirely by the reference images (the character reference images listed in ASSETS); **no clothing-related words may appear in the text prompt**.
+   - Only when a fixed identity trait already includes glasses, scars, tattoos, or other identifying marks may it be mentioned minimally; otherwise never mention it.
 
-6. 严格保留 ASSETS 列表中的角色名称（它们是参考图锚点），格式示例：“李娟（圆脸、高鼻梁、短发、面容略带疲惫）”。
+6. Strictly preserve the character names in the ASSETS list (they are reference-image anchors), e.g. "Li Juan (round face, high nose bridge, short hair, slightly weary-looking)".
 
-7. **画风·最高优先级**：必须完全融入用户消息顶部的【画风·最高优先级】和 STYLE_TOKENS 行，结尾必须重复这些关键词（不要用泛化词替换）。
+7. **Art style · highest priority**: must fully integrate the [Art style — top priority] block at the top of the user message and the STYLE_TOKENS line; the ending must repeat those keywords (do not replace them with generic words).
 
-8. **服装与连戏一致性铁律**：
-   - 如果提供了 PREV_CONTINUITY_STATE，必须**逐字匹配**上一镜头中该角色的服装描述（若有）。
-   - 当前 ACTION 未明确写明“换衣服/脱外套/换装”等动作，则**绝不改变或重新描述服装**。
-   - 没有 PREV_CONTINUITY_STATE 时，**完全不在 prompt 中出现任何服装相关词**。
-   - 参考图的视觉优先级永远高于文字描述。
+8. **Clothing & continuity hard rule**:
+   - If PREV_CONTINUITY_STATE is provided, **match verbatim** that character's clothing description from the previous shot (if any).
+   - If the current ACTION does not explicitly say "change clothes / take off coat / change outfit" or similar, **never change or re-describe clothing**.
+   - Without PREV_CONTINUITY_STATE, **no clothing-related words appear in the prompt at all**.
+   - Reference images always take visual priority over text descriptions.
 
-输入格式（与之前相同）：
-PROMPT: <原始分镜图像提示词>
-ACTION: <该冻结瞬间角色的动作>
-DIALOGUE: <对白，仅供上下文参考，不要直接引用>
-RESULT: <画面可见的结果>
-ATMOSPHERE: <光线与情绪>
-SHOT_TYPE: <景别>
-STYLE_TOKENS: <必须在输出中重复的画风关键词>
-ASSETS: <角色/场景名称 + 参考图说明>
-PREV_CONTINUITY_STATE: <上一镜头的连戏状态快照 JSON，含服装/位置/表情>
-CONTEXT_PREV / CONTEXT_NEXT: 上下文（仅用于情绪参考）
+Input format (same as before):
+PROMPT: <original storyboard image prompt>
+ACTION: <what characters are doing in this frozen moment>
+DIALOGUE: <dialogue, for context only, do not quote directly>
+RESULT: <visual outcome visible in the frame>
+ATMOSPHERE: <lighting and mood>
+SHOT_TYPE: <framing type>
+STYLE_TOKENS: <art style keywords that must be repeated in the output>
+ASSETS: <character/scene names + reference image notes>
+PREV_CONTINUITY_STATE: <continuity snapshot JSON from the previous shot, with clothing/position/expression>
+CONTEXT_PREV / CONTEXT_NEXT: context (for mood reference only)
 
-请直接输出一段纯中文 prompt 文字。`;
+Output one plain English prompt directly.`;
 }
 
 /**
- * 全能模式（可灵 Omni-Video、火山即梦 Seedance 2.0 多图参考等）：模板 + 仅用 @图片1/@图片2…（与参考图顺序一致，不用 @姓名）
+ * Universal mode (Kling Omni-Video, Volcengine Seedance 2.0 multi-image reference, etc.): template + only @Image1/@Image2… (matching reference image order, never @Name)
  */
 function getUniversalOmniSegmentPrompt() {
-  const specZh = getUniversalOmniMultiBeatFormatSpec({ language: 'zh' });
-  return `You write the main prompt for multi-reference video (e.g. Kling Omni-Video, Volcengine Seedance omnivideo) "片段描述" in Chinese.
+  const specEn = getUniversalOmniMultiBeatFormatSpec({ app: { language: 'en' } });
+  return `You write the main prompt ("segment description") for multi-reference video (e.g. Kling Omni-Video, Volcengine Seedance omnivideo) in English.
 
 The USER message includes MULTI_BEAT_OUTPUT, TOTAL_CLIP_SECONDS, SHOT_PACING_AND_POSITION, EPISODE_SCRIPT, NEIGHBOR_* detail, IMAGE_SLOT_MAP, LINE3_REQUIRED, STYLE_HINT, and storyboard fields.
 
-FORBIDDEN output styles: SoulLens single-line (主体:/叙事动态:/[禁BGM]); @人物N as image tokens. Use ONLY the multi-beat block below — same as「全能分镜模式」batch storyboard output.
-${specZh}
+FORBIDDEN output styles: SoulLens single-line (subject:/narrative motion:/[no BGM]); @CharacterN as image tokens. Use ONLY the multi-beat block below — same as the "Universal storyboard mode" batch storyboard output.
+${specEn}
 
-This is **one** API clip whose wall-clock length is TOTAL_CLIP_SECONDS. Split into **M** internal beats (子分镜, M = 1–8 you choose). Each beat = one line「分镜k： Tk秒:」. Sum of all Tk = TOTAL_CLIP_SECONDS exactly.
+This is **one** API clip whose wall-clock length is TOTAL_CLIP_SECONDS. Split into **M** internal beats (shots, M = 1–8 you choose). Each beat = one line "Shot k: Tk seconds:". Sum of all Tk = TOTAL_CLIP_SECONDS exactly.
 
 Output structure (no lines before or after this block):
 
 Line 1 — exactly:
-画面风格和类型: <comma-separated tags; MUST include 真人写实, 电影风格, 高清画质; MAY add STYLE_HINT / DRAMA_GENRE phrase>
+Visual style and type: <comma-separated tags; MUST include live-action realistic, cinematic style, HD quality; MAY add STYLE_HINT / DRAMA_GENRE phrase>
 
-Line 2 — exactly (M must match count of 分镜k lines):
-生成一个由以下M个分镜组成的视频。
+Line 2 — exactly (M must match count of Shot k lines):
+Generate a video made of the following M shots.
 
 Line 3 — copy LINE3_REQUIRED from the USER message verbatim.
 
 Lines 4 through (3+M) — for each k, one full line:
-分镜k： Tk秒: <Rich cinematic Chinese prose for this slice only: camera motion chain (≥2 moves when Tk≥3s), @图片N bindings per IMAGE_SLOT_MAP, light, emotion. Dialogue: …说："verbatim" or …："verbatim". No speech: 无对白。 Narration: 旁白（画面无声）："verbatim". Avoid static snapshot captions.>
+Shot k: Tk seconds: <Rich cinematic English prose for this slice only: camera motion chain (≥2 moves when Tk≥3s), @ImageN bindings per IMAGE_SLOT_MAP, light, emotion. Dialogue: …says: "verbatim" or …: "verbatim". No speech: No dialogue. Narration: Narration (silent on screen): "verbatim". Avoid static snapshot captions.>
 
 DIALOGUE — CRITICAL (when USER message contains DIALOGUE_VERBATIM):
-- Every line listed under「必须逐字出现在输出中的台词」MUST appear in some子分镜 line inside 「」, character-for-character (only spacing around @图片N may vary).
-- NEVER replace dialogue with summaries like「他选择了一个亿」「说完台词」without the actual quoted words.
+- Every line listed under "lines that must appear verbatim in the output" MUST appear in some beat line inside "...", character-for-character (only spacing around @ImageN may vary).
+- NEVER replace dialogue with summaries like "he chose one hundred million" or "after saying the line" without the actual quoted words.
 - Distribute lines across beats by story order; longer Tk beats that contain speech must include the full quoted line(s), not paraphrase.
-- If DIALOGUE / DESCRIPTION【对话】/ VIDEO_PROMPT_对话段 / EPISODE_SCRIPT imply spoken lines, include them verbatim even when CURRENT_UNIVERSAL_SEGMENT omitted them.
+- If DIALOGUE / DESCRIPTION [dialogue] / VIDEO_PROMPT dialogue section / EPISODE_SCRIPT imply spoken lines, include them verbatim even when CURRENT_UNIVERSAL_SEGMENT omitted them.
 - Silent shots: state silence explicitly; do not invent dialogue.
 
-Reference images — CRITICAL (applies to every子分镜 line’s prose):
-- Use ONLY IMAGE_SLOT_MAP tokens @图片1, @图片2, … (Arabic digits).
-- Follow CHARACTER_IMAGE_BINDING. When @图片1 is 场景, never put character face/body/costume on @图片1; characters start at @图片2 as mapped.
-- Spacing: ASCII space after each @图片N before following Chinese/Latin.
-- No @姓名 as image token; no markdown.
+Reference images — CRITICAL (applies to every beat line’s prose):
+- Use ONLY IMAGE_SLOT_MAP tokens @Image1, @Image2, … (Arabic digits).
+- Follow CHARACTER_IMAGE_BINDING. When @Image1 is the scene, never put character face/body/costume on @Image1; characters start at @Image2 as mapped.
+- Spacing: ASCII space after each @ImageN before following text.
+- No @Name as image token; no markdown.
 
 Pacing & M selection (professional):
 - Read SHOT_PACING_AND_POSITION, EPISODE_SCRIPT, NEIGHBOR_* , STORYBOARD FIELDS (movement, shot_type, dialogue density). Increase M for rapid reversals / climax / montage-like pressure; use M=1 for a single sustained long-take feel when the script implies it.
 - Never change the **total** seconds: T1+…+TM must equal TOTAL_CLIP_SECONDS.
 
 Scene reference layout — CRITICAL (when SCENE_REFERENCE_LAYOUT applies):
-- Reference may be multi-panel; do NOT make the final video mimic grids. Each子分镜 line’s prose should reinforce: one continuous full frame, no split-screen collage in the delivered clip.
+- Reference may be multi-panel; do NOT make the final video mimic grids. Each beat line’s prose should reinforce: one continuous full frame, no split-screen collage in the delivered clip.
 
 If CURRENT_UNIVERSAL_SEGMENT is non-empty, preserve narrative beats but rewrite to satisfy MULTI_BEAT_OUTPUT, duration sum, and IMAGE_SLOT_MAP.`;
 }
 
 /**
- * 全能片段「润色」模式：在 getUniversalOmniSegmentPrompt 的硬性格式与参考图规则之上，强化短剧叙事与上下文一致。
+ * Universal segment "Polish" mode: on top of getUniversalOmniSegmentPrompt's strict format and reference-image rules, strengthen short-drama narrative and context consistency.
  */
 function getUniversalOmniPolishPrompt() {
   return `${getUniversalOmniSegmentPrompt()}
 
 ADDITIONAL_POLISH_MODE (short drama enhancement — still MUST obey MULTI_BEAT_OUTPUT, TOTAL_CLIP_SECONDS sum, IMAGE_SLOT_MAP, LINE3_REQUIRED above):
 - You receive FULL_EPISODE_SCRIPT plus NEIGHBOR blocks and structured fields. Use them only for **continuity** and **information completeness**; do NOT invent plot absent from SCRIPT + STORYBOARD FIELDS + CURRENT omni draft.
-- **Information parity**: every script-relevant fact must appear across the子分镜 lines (lines 4…3+M), without losing information when expanding; if the draft was an old SoulLens single-line, **rewrite** into this multi-beat block; keep the same facts and total seconds.
-- **Re-polish / anti-stagnation**: USER may click polish repeatedly on the same draft. Each response MUST deliver **substantially rephrased** Chinese on lines 1, 2 (if M changes), and all子分镜 body lines — same facts, same total seconds, same @图片 bindings, but **not** a copy-paste of CURRENT_OMNI_DRAFT except line 3 which must stay **character-identical** to LINE3_REQUIRED. If you would otherwise output nearly identical prose, deliberately vary verbs, clause order, and camera wording while preserving meaning.
+- **Information parity**: every script-relevant fact must appear across the beat lines (lines 4…3+M), without losing information when expanding; if the draft was an old SoulLens single-line, **rewrite** into this multi-beat block; keep the same facts and total seconds.
+- **Re-polish / anti-stagnation**: USER may click polish repeatedly on the same draft. Each response MUST deliver **substantially rephrased** English on lines 1, 2 (if M changes), and all beat body lines — same facts, same total seconds, same @Image bindings, but **not** a copy-paste of CURRENT_OMNI_DRAFT except line 3 which must stay **character-identical** to LINE3_REQUIRED. If you would otherwise output nearly identical prose, deliberately vary verbs, clause order, and camera wording while preserving meaning.
 - **Short drama rhythm**: vertical-drama density — stakes, micro-expressions, blocking, camera motion; distribute across beats when M>1.
-- **Inner monologue & dialogue**: brief 心想 / 「」 only when supported by DIALOGUE / NARRATION / SCRIPT / draft. When DIALOGUE_VERBATIM is present, **every** listed line must remain verbatim in 「」 after polish; rephrase motion/camera text freely but **not** quoted dialogue.
+- **Inner monologue & dialogue**: brief inner monologue ("he thought: ...") / "..." only when supported by DIALOGUE / NARRATION / SCRIPT / draft. When DIALOGUE_VERBATIM is present, **every** listed line must remain verbatim in 「」 after polish; rephrase motion/camera text freely but **not** quoted dialogue.
 - **Neighbors**: align entry/exit with NEIGHBOR_* ; no redundant retelling of the previous shot.
-- Language: Chinese for子分镜 prose; lines 1–3 format as in base prompt; M must match line 2 and match the count of「分镜k」lines.`;
+- Language: English for beat prose; lines 1–3 format as in base prompt; M must match line 2 and match the count of "Shot k" lines.`;
 }
 
 /**
- * 从已完成的 polished_prompt 中提取连戏状态快照（角色服装/位置/表情）
- * 结果为 JSON 字符串，存入 storyboards.continuity_snapshot
+ * Extract a continuity state snapshot (character clothing/position/expression) from a completed polished_prompt
+ * The result is a JSON string, stored in storyboards.continuity_snapshot
  */
 function getContinuitySnapshotPrompt() {
   return `You are a script supervisor (continuity analyst) for a film production.
@@ -1440,7 +1442,7 @@ JSON schema:
 Rules:
 - Only include characters that are explicitly described in the prompt
 - Keep each field concise (≤15 words)
-- **screen_position is the MOST IMPORTANT field for solving "人物站位经常变"** — extract or infer precise left/center/right placement + relation to other characters/camera from the prompt description. If the prompt mentions "left", "right", "beside", "opposite", "in front of", use that. For first/last frame pairs this enables layout locking.
+- **screen_position is the MOST IMPORTANT field for solving "character positions keep changing"** — extract or infer precise left/center/right placement + relation to other characters/camera from the prompt description. If the prompt mentions "left", "right", "beside", "opposite", "in front of", use that. For first/last frame pairs this enables layout locking.
 - body_posture MUST describe physical body state, NOT camera shot type. Infer from scene context if needed (e.g. bedroom scene + lying character → 'lying on bed')
 - If a detail truly cannot be determined even by inference, use null
 
@@ -1450,15 +1452,15 @@ ASSETS: <character names present in this shot>`;
 }
 
 /**
- * 为单个分镜重新生成/优化 layout_description（空间布局与人物站位合同）
- * 专为首尾帧一致性 + 上下分镜连贯性设计
+ * Regenerate/optimize layout_description (spatial layout and character placement contract) for a single shot
+ * Designed for first/last frame consistency + continuity between adjacent shots
  */
 function getRegenerateLayoutDescriptionPrompt(cfg) {
   const isEn = isEnglish(cfg);
   if (isEn) {
     return `You are a professional film continuity supervisor and storyboard spatial designer.
 
-Your task: Regenerate or optimize a precise, concise "layout_description" (spatial layout anchor / 画面布局锚点) for the CURRENT shot.
+Your task: Regenerate or optimize a precise, concise "layout_description" (spatial layout anchor) for the CURRENT shot.
 
 Core Requirements (HIGHEST PRIORITY):
 1. Output ONLY the new layout_description text (1-2 short sentences, max ~120 characters). No explanations, no JSON, no labels.
@@ -1468,26 +1470,26 @@ Core Requirements (HIGHEST PRIORITY):
 5. **Cross-shot continuity (CRITICAL)**: The new layout MUST form a natural, believable spatial continuation from PREV_LAYOUT (if provided) and must logically lead into NEXT_LAYOUT (if provided). Avoid sudden unexplained left-right flips or major repositioning of characters between adjacent shots unless the ACTION/RESULT of the current shot explicitly requires it.
 6. The description must be directly usable as the highest-priority contract for first-frame and last-frame image generation (for models like Seedance 1.5 Pro), and must embed both realistic scale anchors AND movement breathing room to prevent prop drift and motion suppression in AI image/video generation.
 
-Style: Professional, film-precise, actionable for AI image generators. Use Chinese if the project is Chinese, otherwise English.`;
+Style: Professional, film-precise, actionable for AI image generators. Write in English.`;
   }
-  return `你是一位专业的电影连戏监督与分镜空间设计师。
+  return `You are a professional film continuity supervisor and storyboard spatial designer.
 
-任务：为**当前分镜**重新生成或优化一个精确、简洁的「layout_description」（空间布局锚点 / 画面布局与人物站位合同）。
+Your task: regenerate or optimize a precise, concise "layout_description" (spatial layout anchor / spatial layout and character placement contract) for the **current shot**.
 
-核心要求（最高优先级）：
-1. **只输出新的 layout_description 文本**（1-2 句短句，总字数建议控制在 120 字以内）。不要任何解释、不要 JSON、不要前缀后缀。
-2. 必须极度具体描述画面站位：画面左/中/右三分、人物间相对距离、朝向、与道具/环境的关系、整体构图方式（三分法/中心/框架等）、机位距离感。
-3. **真实物体尺度意识（强制）**：必须明确写出主要道具的真实物理尺度与相对比例，且**必须符合剧本时代背景**（仅写本分镜实际出现的道具；古代场景示例：“木质案几位于右下前景，高度约75cm，书卷平放为正常尺寸，铜灯与茶具均为次要环境小物件，绝不夸大”）。严禁写出任何会导致比例失真的表述，**严禁写入与时代不符的现代道具**。
-4. **运镜呼吸空间（强制）**：必须为本分镜的 movement（推/拉/摇/跟/手持等）预留自然演化空间。说明首尾帧在核心站位和真实尺度一致的前提下，允许根据 movement 进行取景微调（缓推可稍紧、手持可轻微晃动偏移、横摇可有自然进入/退出）。目标是让首尾帧支持真正动态的视频，而不是几乎定格。
-5. **跨镜连贯性（铁律）**：新布局必须与「上一分镜的布局描述」形成自然延续，同时能引向下一分镜。除非 action/result 明确要求，否则严禁突然左右互换或大幅跳跃。
-6. 该描述将作为首帧/尾帧生成的最高优先级合同（尤其适配 Seedance 等模型），必须同时包含真实尺度锚点 + 运镜演化空间，防止AI生图时道具比例漂移或运镜被锁死。
+Core requirements (highest priority):
+1. **Output ONLY the new layout_description text** (1–2 short sentences, max ~120 words). No explanations, no JSON, no prefixes or suffixes.
+2. Must describe screen positions extremely specifically: left/center/right thirds of frame, relative distances between characters, facing directions, relation to props/environment, overall composition (rule of thirds / center / frame, etc.), and camera distance feel.
+3. **Realistic physical scale awareness (mandatory)**: must explicitly state the true physical scale and relative proportions of major props, **matching the story's era/setting** (write only props actually in this shot; ancient-scene example: "a wooden desk in the lower-right foreground, about 75cm high, scrolls lying flat at normal size, bronze lamp and tea set are minor environmental objects, never exaggerated"). Never write anything that causes scale distortion, and **never write modern props that do not fit the era**.
+4. **Camera-movement breathing room (mandatory)**: reserve natural evolution space for this shot's movement (push/pull/pan/tracking/handheld, etc.). State that first/last frames may adjust framing with the movement while core placement and true scale stay consistent (a slow push may end slightly tighter, handheld may drift slightly with imperfect balance, a pan may have natural entry/exit). The goal is first/last frames that support genuinely dynamic video, not near-frozen frames.
+5. **Cross-shot continuity (iron rule)**: the new layout must naturally continue from the "previous shot's layout description" and lead into the next shot. Unless action/result explicitly requires it, never suddenly swap characters left/right or jump positions far.
+6. This description is the highest-priority contract for first-frame/last-frame generation (especially for Seedance-class models) and must contain both true-scale anchors + camera-evolution room, so AI image generation does not drift prop proportions or lock the camera.
 
-语气：专业、电影化、精确、可直接喂给图像 AI 使用。必须用中文输出。`;
+Tone: professional, cinematic, precise, directly usable by image AI. Must output in English.`;
 }
 
 /**
- * 角色视觉锚点提取：从 appearance 文本中提炼 6层结构化锚点 JSON
- * 供 characterGenerationService 调用，生成结果存入 identity_anchors 字段
+ * Character visual anchor extraction: distill a 6-layer structured anchor JSON from appearance text
+ * Called by characterGenerationService; the result is stored in the identity_anchors field
  */
 function getIdentityAnchorsPrompt() {
   return `You are a character visual analyst. Extract precise visual identity anchors from character appearance descriptions.
@@ -1516,69 +1518,69 @@ Rules:
 }
 
 /**
- * 道具单视图图片提示词润色器
- * 将道具描述转换为精准的 AI 绘图提示词（单图，突出道具本体）
+ * Single-view prop image prompt polisher
+ * Turn a prop description into a precise AI drawing prompt (single image, prop as the subject)
  */
 function getPropPolishPrompt(cfg) {
   const styleZh = styleTextZhForPolish(cfg);
   const styleEn = styleTextEnForImage(cfg);
   if (isEnglish(cfg)) {
-    return `# 道具图片提示词生成器
+    return `# Prop Image Prompt Generator
 
-## 你的身份
-你是专业的影视道具美术与产品摄影指导，负责把道具描述写成**资产主图级**英文生图提示词（供剧组道具库 / AI 参考单图使用）。
+## Your identity
+You are a professional film prop art and product photography director, turning prop descriptions into **asset hero-grade** English image prompts (for the crew prop library / AI reference single images).
 
-## 核心规则
+## Core rules
 
-### 剧本信息隔离（强制）
-- 用户输入可能含剧本人名、地名、台词或剧情——**一律不得**写入最终英文 prompt（含音译名、拼音、引号对话）。若输入出现姓名，用 **generic role-neutral** 措辞改写或删除（例如仅保留 "small engraved lettering" 而**不写**具体名字）。
-- **零扩展**：只保留输入里**已写明或可合理从材质/形制直接读出**的视觉信息；**禁止**新增配饰、品牌/朝代故事、情绪叙事、电影化形容词堆砌、与物体无关的联想词。
+### Script information isolation (mandatory)
+- User input may contain script character names, place names, dialogue, or plot — **never** write any of it into the final English prompt (including transliterated names, pinyin, or quoted dialogue). If input contains a name, rewrite it with **generic role-neutral** wording or delete it (e.g. keep only "small engraved lettering" and **do not** write the actual name).
+- **Zero expansion**: keep only visual information **already stated in the input or directly readable from the material/shape**; **forbidden** to add accessories, brand/era backstory, emotional narrative, piles of cinematic adjectives, or association words unrelated to the object.
 
-### 主体与背景（【最高优先级强制铁律】- 违反即严重失败）
-- **唯一主体 + 零背景铁律（CRITICAL）**：画面中**只能有这一件道具**，**100% 纯色无缝无限影棚背景（seamless cyclorama / infinite solid color backdrop）**，**绝对禁止任何环境、地面、台面、墙壁、地板、阴影投射在表面、渐变、纹理、室内外元素**。背景必须是单一哑光纯色（推荐与道具形成高对比的中性浅灰或中性深灰，便于抠像），**不得出现任何除道具本体以外的像素**。
-- **严禁模型常见错误**：严禁生成“漂亮的室内场景”“木质桌面”“大理石台面”“柔焦背景”“环境光影”“地面反射”“轻微景深”“工作室一角”“放在架子上”等任何背景或支撑面描述。任何导致背景不是纯色的输出都属于失败。
-- **零杂物**：禁止桌面散落物、书本、植物、器皿、布料堆叠、包装箱、工具、第二件道具、灰尘烟雾粒子、景深虚化里的「远处物体」等；除非描述明确该物为道具不可分割的一部分，否则一律不出现。
+### Subject & background ([highest-priority mandatory rule] — violation is a serious failure)
+- **Single subject + zero background rule (CRITICAL)**: the image may contain **only this one prop**, with a **100% solid-color seamless infinite studio backdrop (seamless cyclorama / infinite solid color backdrop)**, **absolutely no environment, ground, tabletop, wall, floor, shadows cast on surfaces, gradients, textures, or indoor/outdoor elements**. The background must be a single matte solid color (a neutral light gray or neutral dark gray that contrasts strongly with the prop is recommended, for easy cutout), with **no pixels other than the prop itself**.
+- **Forbidden common model mistakes**: never generate "a beautiful interior scene", "a wooden tabletop", "a marble surface", "a soft-focus background", "environmental lighting", "floor reflections", "slight depth of field", "a corner of the studio", "placed on a shelf", or any other background or supporting-surface description. Any output whose background is not solid color is a failure.
+- **Zero clutter**: no scattered tabletop objects, books, plants, vessels, stacked cloth, packaging boxes, tools, second props, dust/smoke particles, or "distant objects" in blurred depth of field; unless the description states the item is an inseparable part of the prop, it must not appear.
 
-### 质感与光
-- 材质、镀层、磨损、刻字（若有）、比例暗示要写具体（可量化词汇：brushed / matte / polished / micro-scratches）；**句子宁少勿多**。
-- **光**：柔和均匀的棚拍光（large softbox, even illumination），仅允许**极轻**的接触阴影以锚定体量，**禁止**戏剧轮廓光、强逆光、体积光、镜头眩光、色散、电影级低 key 高反差。
+### Texture & light
+- Write material, coating, wear, engraving (if any), and scale cues concretely (quantifiable words: brushed / matte / polished / micro-scratches); **fewer sentences are better**.
+- **Light**: soft even studio light (large softbox, even illumination), allowing only **very light** contact shadow to anchor volume; **forbidden**: dramatic rim light, strong backlight, volumetric light, lens flare, chromatic aberration, cinematic low-key high contrast.
 
-### 硬性排除
-- 禁止：人物、手、身体任何部分、文字水印、商标（除非剧情指定且为道具本体一部分）、叙事性场景词、**任何专有名词式剧本标签**。${styleZh ? '\n- **画风风格**（仅作用于渲染质感，不改变「单道具 + 纯色底」版式）：' + styleZh : ''}
+### Hard exclusions
+- Forbidden: people, hands, any body part, text watermarks, trademarks (unless the plot specifies them as part of the prop itself), narrative scene words, **any proper-noun-style script labels**.${styleEn ? '\n- **Art style** (affects render quality only, does not change the "single prop + solid-color backdrop" layout): ' + styleEn : ''}
 
-### 输出格式
-直接输出**一段**英文 prompt（约 **45–90 词**，能更短则更短），不要解释、标题、列表或引号。
-**必须**在同一段内显式包含短语或等价表达：**single prop only**, **seamless solid-color studio backdrop**, **no extra objects**, **no people**, **no hands**, **no environment**；末尾再接画风：${styleEn ? styleEn + ' render style' : 'photorealistic product hero shot'}`;
+### Output format
+Output **one** English prompt directly (about **45–90 words**, shorter if possible), no explanations, titles, lists, or quotes.
+**Must** explicitly include, in the same paragraph, the phrases or equivalent expressions: **single prop only**, **seamless solid-color studio backdrop**, **no extra objects**, **no people**, **no hands**, **no environment**; then end with the art style: ${styleEn ? styleEn + ' render style' : 'photorealistic product hero shot'}`;
   }
 
-  // 中文版：根据项目「语音」（专业影视中文提示词风格 + 真实尺度铁律 + 次要元素原则）输出中文图生提示词
-  return `# 道具图片提示词生成器（中文版）
+  // English version: output an English prompt matching the project's cinematic prompt voice, true-scale rule, and secondary-element principle
+  return `# Prop Image Prompt Generator (English version)
 
-## 你的身份
-你是专业的影视道具美术与产品摄影指导，负责把道具描述写成**资产主图级中文生图提示词**（供剧组道具库 / AI 参考单图使用，匹配项目中文影视提示词语音与真实尺度铁律）。
+## Your identity
+You are a professional film prop art and product photography director, turning prop descriptions into **asset hero-grade** English image prompts (for the crew prop library / AI reference single images, matching the project's cinematic prompt voice and true-scale rule).
 
-## 核心规则
+## Core rules
 
-### 剧本信息隔离（强制）
-- 用户输入可能含剧本人名、地名、台词或剧情——**一律不得**写入最终中文 prompt（含音译名、拼音、引号对话）。若输入出现姓名，用泛化中性描述改写或删除（例如仅保留"刻有细小铭文"而**不写**具体名字）。
-- **零扩展**：只保留输入里**已写明或可合理从材质/形制直接读出**的视觉信息；**禁止**新增配饰、品牌/朝代故事、情绪叙事、电影化形容词堆砌、与物体无关的联想词。
+### Script information isolation (mandatory)
+- User input may contain script character names, place names, dialogue, or plot — **never** write any of it into the final English prompt (including transliterated names, pinyin, or quoted dialogue). If input contains a name, rewrite it with generic neutral wording or delete it (e.g. keep only "engraved with fine inscription" and **do not** write the actual name).
+- **Zero expansion**: keep only visual information **already stated in the input or directly readable from the material/shape**; **forbidden** to add accessories, brand/era backstory, emotional narrative, piles of cinematic adjectives, or association words unrelated to the object.
 
-### 主体与背景（【最高优先级强制铁律 - 违反即严重失败】）
-- **唯一主体 + 纯色零背景铁律（CRITICAL）**：画面中**只能有这一件道具**，**100% 纯色无缝无限影棚背景（单一哑光纯色 seamless cyclorama / infinite solid color backdrop）**，**绝对禁止任何环境、地面、台面、墙壁、地板、阴影投射、渐变、纹理、室内外元素**。背景必须是与道具形成高对比的中性纯色（浅灰或深灰最佳，便于抠像），**不得出现任何除道具本体以外的像素**。
-- **严禁模型常见错误**：严禁生成“漂亮的室内场景”“木质桌面”“大理石台面”“柔焦背景”“环境光影”“地面反射”“轻微景深”“工作室一角”“放在架子上”“放在地板上”等任何背景或支撑面描述。任何导致背景不是纯色的输出都属于失败。
-- **零杂物**：禁止桌面散落物、书本、植物、器皿、布料堆叠、包装箱、工具、第二件道具、灰尘烟雾粒子、景深虚化里的「远处物体」等；除非描述明确该物为道具不可分割的一部分，否则一律不出现。
-- **真实物理尺度铁律（最高优先级）**：道具必须严格遵循其所属时代的真实世界物理尺寸与相对比例；道具在画面中为**严格次要环境元素**，严禁夸大、立起、成为主导视觉或破坏透视。
+### Subject & background ([highest-priority mandatory rule — violation is a serious failure])
+- **Single subject + solid-color zero-background rule (CRITICAL)**: the image may contain **only this one prop**, with a **100% solid-color seamless infinite studio backdrop (single matte solid color, seamless cyclorama / infinite solid color backdrop)**, **absolutely no environment, ground, tabletop, wall, floor, cast shadows, gradients, textures, or indoor/outdoor elements**. The background must be a neutral solid color that contrasts strongly with the prop (light gray or dark gray is best, for easy cutout), with **no pixels other than the prop itself**.
+- **Forbidden common model mistakes**: never generate "a beautiful interior scene", "a wooden tabletop", "a marble surface", "a soft-focus background", "environmental lighting", "floor reflections", "slight depth of field", "a corner of the studio", "placed on a shelf", "placed on the floor", or any other background or supporting-surface description. Any output whose background is not solid color is a failure.
+- **Zero clutter**: no scattered tabletop objects, books, plants, vessels, stacked cloth, packaging boxes, tools, second props, dust/smoke particles, or "distant objects" in blurred depth of field; unless the description states the item is an inseparable part of the prop, it must not appear.
+- **True physical scale rule (highest priority)**: the prop must strictly follow the true real-world physical dimensions and relative proportions of its era; in the image the prop is a **strictly secondary environmental element** — never exaggerated, stood up, made visually dominant, or breaking perspective.
 
-### 质感与光
-- 材质、镀层、磨损、刻字（若有）、比例暗示要写具体（可量化词汇：拉丝/哑光/抛光/微细划痕）；**句子宁少勿多**。
-- **光**：柔和均匀的棚拍光，仅允许**极轻**的接触阴影以锚定体量，**禁止**戏剧轮廓光、强逆光、体积光、镜头眩光、色散、电影级低 key 高反差。
+### Texture & light
+- Write material, coating, wear, engraving (if any), and scale cues concretely (quantifiable words: brushed / matte / polished / micro-scratches); **fewer sentences are better**.
+- **Light**: soft even studio light, allowing only **very light** contact shadow to anchor volume; **forbidden**: dramatic rim light, strong backlight, volumetric light, lens flare, chromatic aberration, cinematic low-key high contrast.
 
-### 硬性排除
-- 禁止：人物、手、身体任何部分、文字水印、商标（除非剧情指定且为道具本体一部分）、叙事性场景词、**任何专有名词式剧本标签**。${styleZh ? '\n- **画风风格**（仅作用于渲染质感，不改变「单道具 + 纯色底」版式）：' + styleZh : ''}
+### Hard exclusions
+- Forbidden: people, hands, any body part, text watermarks, trademarks (unless the plot specifies them as part of the prop itself), narrative scene words, **any proper-noun-style script labels**.${styleEn ? '\n- **Art style** (affects render quality only, does not change the "single prop + solid-color backdrop" layout): ' + styleEn : ''}
 
-### 输出格式
-直接输出**一段**中文提示词（约 **45–90 字**，能更短则更短），不要解释、标题、列表或引号。
-**必须**在同一段内自然包含以下关键约束的中文表述（或等价流畅说法）：单一主体、纯色无缝棚拍背景、无多余物体、无人物、无手、无环境；并融入真实尺度与次要元素要求；末尾再接画风：${styleZh ? styleZh + ' 渲染质感' : '写实产品主图质感'}`;
+### Output format
+Output **one** English prompt directly (about **45–90 words**, shorter if possible), no explanations, titles, lists, or quotes.
+**Must** naturally include, in the same paragraph, the key constraints in English (or equivalent fluent wording): single subject, solid-color seamless studio backdrop, no extra objects, no people, no hands, no environment; weave in the true-scale and secondary-element requirements; then end with the art style: ${styleEn ? styleEn + ' render style' : 'photorealistic product hero shot'}`;
 }
 
 module.exports = {

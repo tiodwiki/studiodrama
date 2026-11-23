@@ -1,31 +1,31 @@
-// 与 Go PropService.ExtractPropsFromScript + processPropExtraction 对齐：从剧本提取道具
+// Aligned with Go PropService.ExtractPropsFromScript + processPropExtraction: extract props from the script
 const taskService = require('./taskService');
 const aiClient = require('./aiClient');
 const promptI18n = require('./promptI18n');
 const propService = require('./propService');
 const { safeParseAIJSON, extractFirstArray } = require('../utils/safeJson');
-let _cfg = null; // 由 extractPropsForEpisode 注入，供异步任务使用
+let _cfg = null; // Injected by extractPropsForEpisode for async tasks to use
 
 async function processPropExtraction(db, log, taskId, episodeId) {
-  taskService.updateTaskStatus(db, taskId, 'processing', 0, '正在分析剧本...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 0, 'Analysing the script...');
 
   const episode = db.prepare(
     'SELECT id, drama_id, script_content FROM episodes WHERE id = ? AND deleted_at IS NULL'
   ).get(Number(episodeId));
   if (!episode) {
-    taskService.updateTaskError(db, taskId, '剧集不存在');
+    taskService.updateTaskError(db, taskId, 'Episode does not exist');
     return;
   }
 
   const scriptContent = episode.script_content;
   if (!scriptContent || !String(scriptContent).trim()) {
-    taskService.updateTaskError(db, taskId, '剧本内容为空');
+    taskService.updateTaskError(db, taskId, 'Script content is empty');
     return;
   }
 
   const loadConfig = require('../config').loadConfig;
   let cfg = loadConfig();
-  // 用项目的 aspect_ratio 和 style 覆盖全局配置，使 image_prompt 使用正确比例和风格
+  // Override the global config with the project's aspect_ratio and style so image_prompt uses the right ratio and style
   try {
     const dramaRow = db.prepare('SELECT style, metadata FROM dramas WHERE id = ? AND deleted_at IS NULL').get(episode.drama_id);
     if (dramaRow) {
@@ -42,7 +42,7 @@ async function processPropExtraction(db, log, taskId, episodeId) {
     }
   } catch (_) {}
   const systemPrompt = promptI18n.getPropExtractionPrompt(cfg);
-  const contentLabel = promptI18n.isEnglish(cfg) ? '[Script Content]\n' : '【剧本内容】\n';
+  const contentLabel = promptI18n.isEnglish(cfg) ? '[Script Content]\n' : '[Script Content]\n';
   const prompt = contentLabel + String(scriptContent).trim();
 
   let response;
@@ -54,7 +54,7 @@ async function processPropExtraction(db, log, taskId, episodeId) {
     });
   } catch (err) {
     log.error('Prop extraction AI failed', { error: err.message, task_id: taskId });
-    taskService.updateTaskError(db, taskId, 'AI 提取失败: ' + (err.message || '未知错误'));
+    taskService.updateTaskError(db, taskId, 'AI extraction failed: ' + (err.message || 'Unknown error'));
     return;
   }
 
@@ -63,11 +63,11 @@ async function processPropExtraction(db, log, taskId, episodeId) {
     const parsed = safeParseAIJSON(response, log);
     extractedProps = extractFirstArray(parsed) || [];
   } catch (_) {
-    taskService.updateTaskError(db, taskId, '解析 AI 返回的 JSON 失败');
+    taskService.updateTaskError(db, taskId, 'Failed to parse the JSON returned by the AI');
     return;
   }
 
-  taskService.updateTaskStatus(db, taskId, 'processing', 50, '正在保存道具...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 50, 'Saving props...');
 
   propService.softDeletePropsByEpisodeId(db, log, episodeId);
 
@@ -80,7 +80,7 @@ async function processPropExtraction(db, log, taskId, episodeId) {
       'SELECT id FROM props WHERE drama_id = ? AND name = ? AND deleted_at IS NULL'
     ).get(dramaId, name);
     if (existing) {
-      // 重新提取时更新描述和提示词（保留已有图片）
+      // On re-extraction, update the description and prompts (keep existing images)
       const now = new Date().toISOString();
       db.prepare(
         'UPDATE props SET type = ?, description = ?, prompt = ?, updated_at = ? WHERE id = ?'
@@ -106,11 +106,11 @@ async function processPropExtraction(db, log, taskId, episodeId) {
     });
     if (prop) {
       createdProps.push(prop);
-      // 若提取时没有生成 prompt，异步后台补生成
+      // If no prompt was generated during extraction, generate it async in the background
       if (!prop.prompt && _cfg) {
         setImmediate(() => {
           propService.generatePropPromptOnly(db, log, _cfg, prop.id, undefined, undefined).catch((err) => {
-            log.warn('[提取道具] 预生成提示词失败', { prop_id: prop.id, error: err.message });
+            log.warn('[Prop extraction] Pre-generating the prompt failed', { prop_id: prop.id, error: err.message });
           });
         });
       }
@@ -137,7 +137,7 @@ function extractPropsForEpisode(db, log, episodeId, cfg) {
   ).get(Number(episodeId));
   if (!episode) throw new Error('episode not found');
   if (!episode.script_content || !String(episode.script_content).trim()) {
-    throw new Error('剧集剧本内容为空，无法提取道具');
+    throw new Error('The episode script is empty, cannot extract props');
   }
 
   const task = taskService.createTask(db, log, 'prop_extraction', String(episodeId));

@@ -1,40 +1,40 @@
 /**
- * 媒体生成「画幅/比例」官方参数说明与归一化（图片 + 视频）
+ * Official aspect-ratio parameters and normalization for media generation (images + video)
  *
  * ┌──────────────────────────────────────────────────────────────────────────┐
- * │ Google Gemini 图片 generateContent（generationConfig）                     │
- * │   官方字段：aspectRatio（camelCase，字符串枚举）                             │
- * │   枚举：GEMINI_IMAGE_ASPECT_RATIOS                                         │
- * │   文档：https://ai.google.dev/gemini-api/docs/image-generation             │
+ * │ Google Gemini image generateContent（generationConfig）                     │
+ * │   Official field: aspectRatio (camelCase, string enum)                             │
+ * │   Enum: GEMINI_IMAGE_ASPECT_RATIOS                                         │
+ * │   Docs: https://ai.google.dev/gemini-api/docs/image-generation             │
  * ├──────────────────────────────────────────────────────────────────────────┤
- * │ Google Gemini 视频 Veo predictLongRunning（parameters）                    │
- * │   官方字段：aspectRatio（camelCase）                                        │
- * │   文档：与所用 Veo 模型版本说明一致                                          │
+ * │ Google Gemini video Veo predictLongRunning（parameters）                    │
+ * │   Official field: aspectRatio (camelCase)                                        │
+ * │   Docs: match the Veo model version in use                                          │
  * ├──────────────────────────────────────────────────────────────────────────┤
  * │ Vidu POST /ent/v2/text2video | img2video                                   │
- * │   官方字段：aspect_ratio（snake，如 "16:9"）                                │
- * │            resolution（"540p"|"720p"|"1080p"，依模型/时长）                  │
- * │   文档：https://platform.vidu.com/docs/text-to-video                       │
+ * │   Official field: aspect_ratio (snake_case, e.g. "16:9")                                │
+ * │            resolution ("540p"|"720p"|"1080p", depending on model / duration)                  │
+ * │   Docs: https://platform.vidu.com/docs/text-to-video                       │
  * ├──────────────────────────────────────────────────────────────────────────┤
  * │ OpenAI Images POST /v1/images/generations                                  │
- * │   官方字段：size（如 DALL·E 3："1024x1024","1792x1024","1024x1792"）        │
- * │   无标准顶层 aspect_ratio；部分 OpenAI 兼容中转会额外识别 aspect_ratio       │
+ * │   Official field: size (e.g. DALL·E 3: "1024x1024","1792x1024","1024x1792")        │
+ * │   No standard top-level aspect_ratio; some OpenAI-compatible relays also recognise aspect_ratio       │
  * ├──────────────────────────────────────────────────────────────────────────┤
- * │ 本项目火山/OpenAI 风格视频（contents + ratio）                              │
- * │   当前使用：ratio；部分网关同时识别 aspect_ratio                             │
+ * │ This project's Volcano/OpenAI-style video (contents + ratio)                              │
+ * │   Currently used: ratio; some gateways also recognise aspect_ratio                             │
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-/** Gemini 图片官方枚举（与 Google 文档一致的可选 aspectRatio） */
+/** Gemini image official enum (the aspectRatio options matching Google's docs) */
 const GEMINI_IMAGE_ASPECT_RATIOS = new Set([
   '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9',
 ]);
 
-/** Vidu 文生视频文档列出的 aspect_ratio（21:9 以项目 UI 为准，官方文挡以接口返回为准） */
+/** The aspect_ratio values listed in Vidu's text-to-video docs (for 21:9 the project UI wins; the official docs follow the API response) */
 const VIDU_ASPECT_RATIOS = new Set(['16:9', '9:16', '3:4', '4:3', '1:1', '21:9']);
 
 /**
- * 将任意比例标签限制在 Gemini 图片官方枚举内（未知则 16:9）
+ * Clamp any ratio label to the Gemini image official enum (unknown values become 16:9)
  */
 function clampToGeminiImageAspectRatio(ratio) {
   const r = String(ratio || '').trim();
@@ -43,7 +43,7 @@ function clampToGeminiImageAspectRatio(ratio) {
 }
 
 /**
- * 将比例限制在 Vidu 常见枚举内（未知则 16:9）
+ * Clamp the ratio to the common Vidu enum (unknown values become 16:9)
  */
 function clampToViduAspectRatio(ratio) {
   const r = String(ratio || '').trim();
@@ -52,7 +52,7 @@ function clampToViduAspectRatio(ratio) {
 }
 
 /**
- * 从 "2560x1440" / "1440*2560" 推断比例标签（与 imageClient.geminiAspectRatio 桶一致，供 OpenAI 兼容层附加 aspect_ratio）
+ * Infer the ratio label from "2560x1440" / "1440*2560" (same buckets as imageClient.geminiAspectRatio, for the OpenAI-compatible layer to attach aspect_ratio)
  */
 function aspectRatioLabelFromPixelSize(size) {
   if (!size || typeof size !== 'string') return '16:9';
@@ -75,7 +75,7 @@ function aspectRatioLabelFromPixelSize(size) {
 }
 
 /**
- * Vidu resolution 归一化；img2video + q2 系模型官方常见仅 720p/1080p（540p 易报错则抬到 720p）
+ * Vidu resolution normalization; for img2video + q2-series models the official common values are only 720p/1080p (raise 540p to 720p since it often errors)
  */
 function pickViduResolutionParam(resolution, modelName, hasImage) {
   let r = String(resolution || '').trim().toLowerCase();

@@ -1,3 +1,3 @@
--- scenes 表新增单图完整图片提示词
--- polished_prompt_single: 经文字AI润色后的单图提示词，可由用户编辑，单图生图时直接使用
+-- Add a single-image complete image prompt to the scenes table
+-- polished_prompt_single: the single-image prompt polished by the text AI; editable by the user and used directly for single-image generation
 ALTER TABLE scenes ADD COLUMN polished_prompt_single TEXT;

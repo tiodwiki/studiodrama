@@ -1,4 +1,4 @@
-// 与 Go pkg/image + ImageGenerationService 对齐：调用图片生成 API，更新 image_generations 与角色头像
+// Aligned with Go pkg/image + ImageGenerationService: call the image generation API, update image_generations and character avatars
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -11,10 +11,10 @@ const { postJSONWithTimeout } = require('./aiClient');
 const { flattenModelIds, pickModelId } = require('./modelId');
 const seedance2AssetGuards = require('../utils/seedance2AssetGuards');
 
-/** 图生 POST 使用 Node http(s)，默认 10 分钟，避免 undici fetch 大包体/慢链路下模糊失败 */
+/** Image-gen POST uses Node http(s), default 10 minutes, to avoid vague undici fetch failures on large bodies / slow links */
 const IMAGE_HTTP_TIMEOUT_MS = 600000;
 
-// 多参考图时注入到所有支持 negative_prompt 的模型，防止生成分割/拼贴布局；同时加入安全词以减少敏感拦截
+// When there are multiple reference images, inject into all models that support negative_prompt to prevent split/collage layouts; also add safety words to reduce sensitive-content blocks
 const ANTI_SPLIT_NEGATIVE_PROMPT = 'nsfw, nudity, naked, violence, blood, gore, sensitive content, split panels, side-by-side layout, collage, diptych, triptych, grid layout, multiple panels, comparison view, composite image, two images in one frame';
 
 function mergeNegativePromptFragments(auto, user) {
@@ -24,14 +24,14 @@ function mergeNegativePromptFragments(auto, user) {
   return a || u || '';
 }
 
-/** 角色/场景/道具资产生图：请求里显式传入 model 且资产上存有负面词时，与自动负面片段合并后传给图生 API */
+/** Character/scene/prop asset image generation: when the request explicitly passes model and the asset has stored negative words, merge them with the automatic negative snippet and pass to the image-gen API */
 function resolveAssetUserNegativeForApi(explicitModelName, storedNegative) {
   const hasModel = explicitModelName != null && String(explicitModelName).trim().length > 0;
   const neg = storedNegative != null ? String(storedNegative).trim() : '';
   return hasModel && neg ? neg : '';
 }
 
-// sharp 惰性加载（参考图压缩用，sharp 已在 package.json 中声明）
+// sharp lazy load (for reference image compression; sharp is declared in package.json)
 let _sharp = null;
 function getSharp() {
   if (!_sharp) {
@@ -41,9 +41,9 @@ function getSharp() {
 }
 
 /**
- * 压缩单张参考图 buffer，目标 ≤ targetKB（默认 2048KB=2MB）
- * 用 JPEG 递减质量压缩直到达标或质量降到最低阈值。
- * 若 sharp 不可用或压缩后更大，返回原始 buffer。
+ * Compress a single reference image buffer, target ≤ targetKB (default 2048KB=2MB)
+ * Compress with decreasing JPEG quality until the target is met or quality hits the minimum threshold.
+ * If sharp is unavailable or the compressed result is larger, return the original buffer.
  */
 async function compressImageBuffer(buffer, mimeType, targetKB = 2048, log = null) {
   const sharp = getSharp();
@@ -58,7 +58,7 @@ async function compressImageBuffer(buffer, mimeType, targetKB = 2048, log = null
       compressed = await sharp(buffer).jpeg({ quality }).toBuffer();
     }
     if (compressed.length < buffer.length) {
-      if (log) log.info('[参考图压缩] 压缩完成', {
+      if (log) log.info('[Reference image compression] Compression done', {
         original_kb: Math.round(buffer.length / 1024),
         compressed_kb: Math.round(compressed.length / 1024),
         quality,
@@ -66,12 +66,12 @@ async function compressImageBuffer(buffer, mimeType, targetKB = 2048, log = null
       return { buffer: compressed, mimeType: 'image/jpeg' };
     }
   } catch (e) {
-    if (log) log.warn('[参考图压缩] sharp 压缩失败，使用原图', { error: e.message });
+    if (log) log.warn('[Reference image compression] sharp compression failed, using the original image', { error: e.message });
   }
   return { buffer, mimeType };
 }
 
-// 惰性加载配置，避免循环依赖与启动顺序问题
+// Lazily load config to avoid circular dependencies and startup-order issues
 let _appConfig = null;
 function getAppConfig() {
   if (!_appConfig) {
@@ -80,14 +80,14 @@ function getAppConfig() {
   return _appConfig;
 }
 
-/** 从配置读取图床 URL 有效期（小时），默认 23h 留出余量 */
+/** Read the image-host URL validity period (hours) from config, default 23h to leave margin */
 function getProxyExpireHours() {
   return Number(getAppConfig()?.image_proxy?.expire_hours ?? 23);
 }
 
 /**
- * 根据 provider 名推断接口规范（api_protocol 未设置时的兜底逻辑）
- * 已明确设置 api_protocol 的配置不会走此函数。
+ * Infer the API spec from the provider name (fallback when api_protocol is not set)
+ * Configs with api_protocol explicitly set do not go through this function.
  */
 function inferProtocol(provider, model) {
   const p = String(provider || '').toLowerCase();
@@ -103,12 +103,12 @@ function inferProtocol(provider, model) {
 }
 
 /**
- * 获取默认图片配置：优先使用前端勾选的「默认」配置（is_default），同类型内按优先级（priority）排序；
- * 可选按 preferredProvider / preferredModel 进一步筛选。
+ * Get the default image config: prefer the frontend-checked "default" config (is_default), sorted by priority within the same type;
+ * Optionally filter further by preferredProvider / preferredModel.
  * @param {object} db
- * @param {string} [preferredModel] - 指定模型名时，在匹配到的配置中选含该模型的
- * @param {string} [preferredProvider] - 指定供应商（如 openai / dashscope），只在该 provider 的配置中选
- * @param {string} [imageServiceType] - 'image' 文本生成图片（角色/场景/道具），'storyboard_image' 分镜图片生成（支持参考图）；缺省为 'image'
+ * @param {string} [preferredModel] - when a model name is given, pick the matching config that contains that model
+ * @param {string} [preferredProvider] - specify a provider (e.g. openai / dashscope); only select from that provider's configs
+ * @param {string} [imageServiceType] - 'image' for text-to-image (character/scene/prop), 'storyboard_image' for storyboard image generation (supports reference images); defaults to 'image'
  */
 function getDefaultImageConfig(db, preferredModel, preferredProvider, imageServiceType) {
   const serviceType = imageServiceType || 'image';
@@ -129,13 +129,13 @@ function getDefaultImageConfig(db, preferredModel, preferredProvider, imageServi
       if (models.includes(preferredModel)) return c;
     }
   }
-  // 显式使用前端设置的「默认」：优先 is_default，再按 priority 降序（listConfigs 已按 is_default DESC, priority DESC 排序，取第一个即可）
+  // Explicitly use the frontend-set "default": prefer is_default, then priority descending (listConfigs is already sorted by is_default DESC, priority DESC, so take the first)
   const defaultOne = active.find((c) => c.is_default);
   if (defaultOne) return defaultOne;
   return active[0];
 }
 
-// 与 Go image_generation_service 一致：openai/chatfire 使用 "/images/generations"，base_url 通常已含 /v1
+// Consistent with Go image_generation_service: openai/chatfire use "/images/generations", and base_url usually already contains /v1
 function buildImageUrl(config) {
   const base = (config.base_url || '').replace(/\/$/, '');
   let ep = config.endpoint || '/images/generations';
@@ -153,7 +153,7 @@ function isDashScopeImageConfig(config) {
   return String(config?.base_url || '').toLowerCase().includes('dashscope.aliyuncs.com');
 }
 
-/** qwen-image / qwen-image-plus / qwen-image-max 已于 2026-10-10 下线。仅官方百炼地址替换。 */
+/** qwen-image / qwen-image-plus / qwen-image-max were retired on 2026-10-10. Only replace on official Bailian URLs. */
 function resolveDashScopeImageModel(config, model) {
   const id = pickModelId(model);
   if (!id || !isDashScopeImageConfig(config)) return id || model;
@@ -170,17 +170,17 @@ function getModelFromConfig(config, preferredModel) {
   return resolveDashScopeImageModel(config, picked);
 }
 
-// 通义万象 size：格式 "宽*高"，总像素须在 589824(768*768)～1638400(1280*1280) 之间
+// Tongyi Wanxiang size: format "width*height", total pixels must be between 589824 (768*768) and 1638400 (1280*1280)
 const DASHSCOPE_MIN_PIXELS = 589824;
 const DASHSCOPE_MAX_PIXELS = 1638400;
 
-// 火山引擎 Doubao-Seedream-4.5 最低像素要求 3,686,400 (1920*1920)
-// 需要自动将低分辨率请求放大到该标准，保持长宽比
+// Volcano Engine Doubao-Seedream-4.5 minimum pixel requirement: 3,686,400 (1920*1920)
+// Low-resolution requests need to be automatically scaled up to this standard, keeping the aspect ratio
 const SEEDREAM_MIN_PIXELS = 3686400;
 
 function fixSeedreamSize(size) {
-  if (!size || typeof size !== 'string') return '1920x1920'; // 默认使用最低要求 1920x1920
-  // 支持 1024x1024 或 1024*1024 格式，统一解析
+  if (!size || typeof size !== 'string') return '1920x1920'; // Default to the minimum requirement 1920x1920
+  // Support 1024x1024 or 1024*1024 formats, parsed uniformly
   const s = size.trim().toLowerCase().replace(/\*/g, 'x');
   const match = s.match(/^(\d+)\s*x\s*(\d+)$/);
   if (!match) return '1920x1920';
@@ -190,15 +190,15 @@ function fixSeedreamSize(size) {
   if (!w || !h) return '1920x1920';
   
   const pixels = w * h;
-  if (pixels >= SEEDREAM_MIN_PIXELS) return `${w}x${h}`; // 已达标，直接用
+  if (pixels >= SEEDREAM_MIN_PIXELS) return `${w}x${h}`; // Already meets the requirement, use as-is
   
-  // 需要放大
+  // Needs scaling up
   const scale = Math.sqrt(SEEDREAM_MIN_PIXELS / pixels);
-  // 向上取整到 64 的倍数（通常 AI 模型对 64/32/16 对齐有偏好，这里取 64 较稳妥）
+  // Round up to a multiple of 64 (AI models usually prefer 64/32/16 alignment; 64 is the safer choice here)
   w = Math.ceil((w * scale) / 64) * 64;
   h = Math.ceil((h * scale) / 64) * 64;
   
-  // 二次检查是否因为取整导致略小于标准（虽然 ceil 应该不会，但为了保险）
+  // Double-check whether rounding made it slightly smaller than the standard (ceil should not, but just in case)
   if (w * h < SEEDREAM_MIN_PIXELS) {
     w += 64;
     h += 64;
@@ -207,7 +207,7 @@ function fixSeedreamSize(size) {
   return `${w}x${h}`;
 }
 
-/** Agnes Image 2.1/2.5：官方推荐 size 档位 + ratio，不要直接传 1920x1080 等显示分辨率 */
+/** Agnes Image 2.1/2.5: the official recommended size tiers + ratio; do not pass display resolutions like 1920x1080 directly */
 const AGNES_IMAGE_RATIO_VALUES = [
   ['1:1', 1],
   ['3:4', 3 / 4],
@@ -247,7 +247,7 @@ function agnesImageTierFromMaxDim(maxDim) {
   return '1K';
 }
 
-/** 将项目像素尺寸映射为 Agnes size 档位 + ratio（官方 2.1/2.5 规范） */
+/** Map the project pixel size to an Agnes size tier + ratio (official 2.1/2.5 spec) */
 function mapAgnesImageSizeSpec(size) {
   if (!size || typeof size !== 'string') return { size: '2K', ratio: '1:1' };
   const raw = size.trim();
@@ -265,7 +265,7 @@ function mapAgnesImageSizeSpec(size) {
   };
 }
 
-/** @deprecated 兼容旧测试/调用；新请求请用 mapAgnesImageSizeSpec */
+/** @deprecated For backward compatibility with old tests/calls; new requests should use mapAgnesImageSizeSpec */
 function fixAgnesImageSize(size) {
   return mapAgnesImageSizeSpec(size).size;
 }
@@ -297,7 +297,7 @@ function dashScopeSize(size) {
   return `${w}*${h}`;
 }
 
-// 从 DashScope 返回的 output.choices 中取第一张图 URL（兼容 type 为 "image" 或 仅有 image 字段）
+// Take the first image URL from DashScope's returned output.choices (compatible with type "image" or only an image field)
 function parseDashScopeImageUrl(data) {
   const choices = data?.output?.choices;
   if (!Array.isArray(choices)) return null;
@@ -312,7 +312,7 @@ function parseDashScopeImageUrl(data) {
   return null;
 }
 
-// Gemini 支持的宽高比标签 → 数值 w/h（与 API 一致）
+// Gemini-supported aspect ratio labels → numeric w/h (matching the API)
 const GEMINI_ASPECT_NUMERIC = [
   ['21:9', 21 / 9],
   ['16:9', 16 / 9],
@@ -326,7 +326,7 @@ const GEMINI_ASPECT_NUMERIC = [
   ['9:16', 9 / 16],
 ];
 
-/** 按像素尺寸选最接近的 Gemini aspectRatio（对数距离，避免 1440×2560 被误判为 4:5） */
+/** Pick the closest Gemini aspectRatio for a pixel size (log distance, to avoid misjudging 1440×2560 as 4:5) */
 function closestGeminiAspectRatioFromPixels(w, h) {
   if (!w || !h) return '1:1';
   const r = w / h;
@@ -342,7 +342,7 @@ function closestGeminiAspectRatioFromPixels(w, h) {
   return best;
 }
 
-// Gemini 图片生成支持的比例：1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 5:4 / 4:5 / 21:9
+// Aspect ratios supported by Gemini image generation: 1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 5:4 / 4:5 / 21:9
 function geminiAspectRatio(size) {
   if (!size || typeof size !== 'string') return '16:9';
   const s = String(size).trim().toLowerCase().replace(/\s/g, '');
@@ -365,10 +365,10 @@ function parseSizeWxHForGemini(size) {
 }
 
 /**
- * Google 官方 REST：宽高比在 generationConfig.imageConfig.aspectRatio（不是顶层 aspectRatio）。
- * 顶层字段会被忽略 → 行为变为「匹配参考图尺寸」或近 1:1；参考图多为横屏四视图时成片易为横屏，
- * 再在本地 contain 到 9:16 就会出现上下黑边。
- * imageSize（1K/2K/4K）见官方文档，仅 gemini-3.x 图生模型支持；2.5 不传。
+ * Google official REST: the aspect ratio lives in generationConfig.imageConfig.aspectRatio (not the top-level aspectRatio).
+ * The top-level field is ignored → behavior becomes "match the reference image size" or near 1:1; when reference images are mostly landscape four-views, the output tends to be landscape,
+ * and containing it locally to 9:16 then produces black bars at the top and bottom.
+ * imageSize (1K/2K/4K): see the official docs; only gemini-3.x image models support it; do not pass it for 2.5.
  */
 function buildGeminiImageConfig(aspectRatio, modelName, size) {
   const imageConfig = { aspectRatio };
@@ -378,13 +378,13 @@ function buildGeminiImageConfig(aspectRatio, modelName, size) {
   if (supportsImageSize) {
     const px = parseSizeWxHForGemini(size);
     const longEdge = px ? Math.max(px.w, px.h) : 0;
-    // 与项目里常见 1440/2560 档位对齐用 2K；仅小尺寸用 1K（避免默认 4K token 暴涨）
+    // Align with the common 1440/2560 tiers in projects by using 2K; use 1K only for small sizes (to avoid the default 4K token explosion)
     imageConfig.imageSize = longEdge >= 1200 ? '2K' : '1K';
   }
   return imageConfig;
 }
 
-// nano-banana size 转 aspectRatio（1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 5:4 / 4:5 / 21:9 / auto）
+// nano-banana size to aspectRatio (1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 5:4 / 4:5 / 21:9 / auto)
 function nanoBananaAspectRatio(size) {
   if (!size || typeof size !== 'string') return 'auto';
   const s = String(size).trim().toLowerCase().replace(/\s/g, '');
@@ -398,7 +398,7 @@ function nanoBananaAspectRatio(size) {
   return closestGeminiAspectRatioFromPixels(w, h);
 }
 
-// 可灵 aspect_ratio：16:9 / 9:16 / 1:1 / 4:3 / 3:4 / 3:2 / 2:3
+// Kling aspect_ratio: 16:9 / 9:16 / 1:1 / 4:3 / 3:4 / 3:2 / 2:3
 function klingImageAspectRatio(size) {
   if (!size) return '16:9';
   const s = String(size).trim().toLowerCase().replace(/\s/g, '');
@@ -418,10 +418,10 @@ function klingImageAspectRatio(size) {
 }
 
 /**
- * 调用可灵（Kling AI）图片生成 API（异步任务轮询）
- * 支持模型：kling-image / kling-omni-image（以及其他 kling-* 模型）
- * 接口规范：POST /v1/images/generations → 轮询 GET /v1/images/generations/{taskId}
- * 认证：Authorization: Bearer {api_key}
+ * Call the Kling AI image generation API (async task polling)
+ * Supported models: kling-image / kling-omni-image (and other kling-* models)
+ * API spec: POST /v1/images/generations → poll GET /v1/images/generations/{taskId}
+ * Auth: Authorization: Bearer {api_key}
  */
 async function callKlingImageApi(config, log, opts) {
   const { prompt, model, size, image_gen_id, reference_image_urls, files_base_url, storage_local_path } = opts;
@@ -451,7 +451,7 @@ async function callKlingImageApi(config, log, opts) {
   };
 
   if (resolvedRefs.length > 0) {
-    // 可灵 image_reference 支持 subject（人物/主体）和 face（面部）类型
+    // Kling image_reference supports subject (person/subject) and face types
     body.image_reference = resolvedRefs.slice(0, 1).map((url) => ({ type: 'subject', url }));
     body.image_fidelity = 0.5;
   }
@@ -462,7 +462,7 @@ async function callKlingImageApi(config, log, opts) {
       r.url && r.url.startsWith('data:') ? { ...r, url: '(base64)' } : r
     );
   }
-  log.info('[Kling图生] 发送请求', {
+  log.info('[Kling image generation] Sending request', {
     url: submitUrl, model: m, image_gen_id,
     has_ref: resolvedRefs.length > 0,
     aspect_ratio: aspectRatio,
@@ -476,12 +476,12 @@ async function callKlingImageApi(config, log, opts) {
     submitStatus = out.statusCode;
     submitRaw = out.raw;
   } catch (e) {
-    log.error('[Kling图生] 网络错误', { image_gen_id, error: e.message });
-    return { error: 'Kling 图片生成网络请求失败: ' + e.message };
+    log.error('[Kling image generation] Network error', { image_gen_id, error: e.message });
+    return { error: 'Kling image generation network request failed: ' + e.message };
   }
 
   if (submitStatus < 200 || submitStatus >= 300) {
-    let errMsg = 'Kling 图片生成请求失败: ' + submitStatus;
+    let errMsg = 'Kling image generation request failed: ' + submitStatus;
     try {
       const errJson = JSON.parse(submitRaw);
       const msg = errJson.message || errJson.msg || (errJson.error && (errJson.error.message || errJson.error));
@@ -489,7 +489,7 @@ async function callKlingImageApi(config, log, opts) {
     } catch (_) {
       if (submitRaw) errMsg += ' - ' + submitRaw.slice(0, 200);
     }
-    log.error('[Kling图生] 请求失败', { status: submitStatus, body: submitRaw.slice(0, 500), image_gen_id });
+    log.error('[Kling image generation] Request failed', { status: submitStatus, body: submitRaw.slice(0, 500), image_gen_id });
     return { error: errMsg };
   }
 
@@ -497,27 +497,27 @@ async function callKlingImageApi(config, log, opts) {
   try {
     submitData = JSON.parse(submitRaw);
   } catch (e) {
-    return { error: 'Kling 返回格式异常: ' + submitRaw.slice(0, 200) };
+    return { error: 'Kling returned an invalid format: ' + submitRaw.slice(0, 200) };
   }
 
   if (submitData.code !== undefined && submitData.code !== 0) {
-    return { error: `Kling 错误(${submitData.code}): ${submitData.message || '未知错误'}` };
+    return { error: `Kling error(${submitData.code}): ${submitData.message || 'Unknown error'}` };
   }
 
-  // 部分场景可能同步返回图片（兜底）
+  // Some scenarios may return the image synchronously (fallback)
   const directUrl = submitData?.data?.task_result?.images?.[0]?.url;
   if (directUrl) {
-    log.info('[Kling图生] 同步返回图片', { image_gen_id });
+    log.info('[Kling image generation] Image returned synchronously', { image_gen_id });
     return { image_url: directUrl };
   }
 
   const taskId = submitData?.data?.task_id;
   if (!taskId) {
-    log.warn('[Kling图生] 未返回 task_id', { image_gen_id, raw_preview: submitRaw.slice(0, 300) });
-    return { error: 'Kling 未返回 task_id: ' + submitRaw.slice(0, 200) };
+    log.warn('[Kling image generation] No task_id returned', { image_gen_id, raw_preview: submitRaw.slice(0, 300) });
+    return { error: 'Kling did not return a task_id: ' + submitRaw.slice(0, 200) };
   }
 
-  // 构建轮询 URL
+  // Build the polling URL
   const cfgQEp = config.query_endpoint
     ? (config.query_endpoint.startsWith('/') ? config.query_endpoint : '/' + config.query_endpoint)
     : '';
@@ -526,7 +526,7 @@ async function callKlingImageApi(config, log, opts) {
     return base + ep + '/' + encodeURIComponent(tid);
   }
 
-  log.info('[Kling图生] 任务已提交，开始轮询', { image_gen_id, task_id: taskId });
+  log.info('[Kling image generation] Task submitted, starting polling', { image_gen_id, task_id: taskId });
   const maxAttempts = 60;
   const intervalMs = 4000;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -536,34 +536,34 @@ async function callKlingImageApi(config, log, opts) {
       if (!queryRes.ok) continue;
       const queryData = JSON.parse(await queryRes.text());
       const status = queryData?.data?.task_status;
-      log.info('[Kling图生] 轮询状态', { image_gen_id, task_id: taskId, attempt, status });
+      log.info('[Kling image generation] Polling status', { image_gen_id, task_id: taskId, attempt, status });
       if (status === 'succeed') {
         const imgUrl = queryData?.data?.task_result?.images?.[0]?.url;
         if (imgUrl) {
-          log.info('[Kling图生] 生成完成', { image_gen_id, task_id: taskId });
+          log.info('[Kling image generation] Generation complete', { image_gen_id, task_id: taskId });
           return { image_url: imgUrl };
         }
-        return { error: '可灵未返回图片地址' };
+        return { error: 'Kling did not return an image URL' };
       }
       if (status === 'failed') {
-        const errMsg = queryData?.data?.task_status_msg || '任务失败';
-        log.warn('[Kling图生] 任务失败', { image_gen_id, task_id: taskId, error: errMsg });
-        return { error: '可灵生成失败: ' + errMsg };
+        const errMsg = queryData?.data?.task_status_msg || 'Task failed';
+        log.warn('[Kling image generation] Task failed', { image_gen_id, task_id: taskId, error: errMsg });
+        return { error: 'Kling generation failed: ' + errMsg };
       }
     } catch (e) {
-      log.warn('[Kling图生] 轮询请求失败', { attempt, error: e.message, image_gen_id });
+      log.warn('[Kling image generation] Polling request failed', { attempt, error: e.message, image_gen_id });
     }
   }
-  return { error: '可灵图片生成超时' };
+  return { error: 'Kling image generation timed out' };
 }
 
 /**
- * 调用 NanoBanana 图片生成 API（异步任务轮询）
- * 模型 → 端点：
+ * Call the NanoBanana image generation API (async task polling)
+ * Model → endpoint:
  *   nano-banana-2   → POST /api/v1/nanobanana/generate-2
  *   nano-banana-pro → POST /api/v1/nanobanana/generate-pro
- *   nano-banana     → POST /api/v1/nanobanana/generate（需 callBackUrl，用占位符）
- * 结果轮询：GET /api/v1/nanobanana/record-info?taskId=xxx
+ *   nano-banana     → POST /api/v1/nanobanana/generate (callBackUrl required, use a placeholder)
+ * Result polling: GET /api/v1/nanobanana/record-info?taskId=xxx
  */
 async function callNanoBananaImageApi(config, log, opts) {
   const { prompt, model, size, image_gen_id, reference_image_urls, files_base_url, storage_local_path } = opts;
@@ -573,13 +573,13 @@ async function callNanoBananaImageApi(config, log, opts) {
     'Content-Type': 'application/json',
     Authorization: 'Bearer ' + apiKey,
   };
-  // 解析参考图：本地路径 / localhost URL → base64，确保外部 API 可访问
+  // Parse reference images: local path / localhost URL → base64, so external APIs can access them
   const rawRefs = Array.isArray(reference_image_urls) ? reference_image_urls.filter(Boolean) : [];
   const refs = rawRefs.map((r) => resolveImageRef(r, files_base_url, storage_local_path)).filter(Boolean);
   const aspectRatio = nanoBananaAspectRatio(size);
   const m = (model || 'nano-banana-2').toLowerCase();
 
-  // 标准 nano-banana 原生端点；若 config.endpoint 与这些不同，视为代理模式，直接使用配置的端点
+  // Standard nano-banana native endpoints; if config.endpoint differs from these, treat it as proxy mode and use the configured endpoint directly
   const NATIVE_ENDPOINTS = new Set([
     '/api/v1/nanobanana/generate-2',
     '/api/v1/nanobanana/generate-pro',
@@ -594,7 +594,7 @@ async function callNanoBananaImageApi(config, log, opts) {
     submitUrl = base + cfgEp;
     const isNativeBananaModel = m.startsWith('nano-banana');
     if (isNativeBananaModel) {
-      // FAL 代理等：转发 nano-banana 模型，使用 camelCase 字段
+      // FAL proxy etc.: forward the nano-banana model, using camelCase fields
       body = {
         prompt: prompt || '',
         imageUrls: refs,
@@ -602,7 +602,7 @@ async function callNanoBananaImageApi(config, log, opts) {
         resolution: '1K',
       };
     } else {
-      // 通用代理（如 dmiapi）：模型名直接透传，使用 snake_case 字段
+      // Generic proxies (e.g. dmiapi): pass the model name through directly, using snake_case fields
       body = {
         model: model || '',
         prompt: prompt || '',
@@ -629,7 +629,7 @@ async function callNanoBananaImageApi(config, log, opts) {
       resolution: '2K',
     };
   } else {
-    // nano-banana 基础模型：callBackUrl 为必填，提供占位 URL（服务端轮询结果）
+    // nano-banana base model: callBackUrl is required; provide a placeholder URL (the server polls the result)
     submitUrl = base + '/api/v1/nanobanana/generate';
     body = {
       prompt: prompt || '',
@@ -662,10 +662,10 @@ async function callNanoBananaImageApi(config, log, opts) {
     submitRaw = out.raw;
   } catch (e) {
     log.error('NanoBanana submit network error', { image_gen_id, error: e.message });
-    return { error: 'NanoBanana 图片生成网络请求失败: ' + e.message };
+    return { error: 'NanoBanana image generation network request failed: ' + e.message };
   }
   if (submitStatus < 200 || submitStatus >= 300) {
-    let errMsg = 'NanoBanana 图片生成请求失败: ' + submitStatus;
+    let errMsg = 'NanoBanana image generation request failed: ' + submitStatus;
     try {
       const errJson = JSON.parse(submitRaw);
       const msg = errJson.msg || errJson.message || (errJson.error && (errJson.error.message || errJson.error));
@@ -686,11 +686,11 @@ async function callNanoBananaImageApi(config, log, opts) {
   try {
     submitData = JSON.parse(submitRaw);
   } catch (e) {
-    return { error: 'NanoBanana 返回格式异常' };
+    return { error: 'NanoBanana returned an invalid format' };
   }
 
-  // 兼容同步代理响应：部分代理直接返回图片 URL，无需轮询
-  // 也兼容提交即完成的响应（state=succeeded + data.data.images[0].url）
+  // Compatible with synchronous proxy responses: some proxies return the image URL directly, no polling needed
+  // Also compatible with submit-and-done responses (state=succeeded + data.data.images[0].url)
   const sdTopImages = submitData?.images;
   const sd0 = Array.isArray(sdTopImages) ? sdTopImages[0] : null;
   const sdTopFirst = typeof sd0 === 'string' && sd0 && !/^https?:\/\//i.test(sd0) && !sdTopImages[0]?.url
@@ -708,23 +708,23 @@ async function callNanoBananaImageApi(config, log, opts) {
     return { image_url: directImageUrl };
   }
 
-  // task_id 兼容驼峰（taskId）和下划线（task_id）两种格式
+  // task_id is compatible with both camelCase (taskId) and snake_case (task_id) formats
   const taskId = submitData?.data?.taskId || submitData?.data?.task_id || submitData?.request_id || submitData?.taskId;
   if (!taskId) {
-    const msg = submitData?.msg || submitData?.message || '未返回任务ID';
+    const msg = submitData?.msg || submitData?.message || 'No task ID returned';
     log.warn('NanoBanana no taskId in response', { image_gen_id, raw_preview: submitRaw.slice(0, 300) });
-    return { error: 'NanoBanana 提交失败: ' + String(msg).slice(0, 200) };
+    return { error: 'NanoBanana submission failed: ' + String(msg).slice(0, 200) };
   }
 
-  // 构建轮询 URL：优先用配置的 query_endpoint，否则用默认
-  // 支持占位符 {taskId} / {taskid} / {task_id} / {id}（大小写不敏感）
+  // Build the polling URL: prefer the configured query_endpoint, otherwise use the default
+  // Supports placeholders {taskId} / {taskid} / {task_id} / {id} (case-insensitive)
   const DEFAULT_QUERY_EP = '/api/v1/nanobanana/record-info';
   const cfgQEp = config.query_endpoint
     ? (config.query_endpoint.startsWith('/') ? config.query_endpoint : '/' + config.query_endpoint)
     : '';
   const useQueryEp = cfgQEp && cfgQEp !== DEFAULT_QUERY_EP ? cfgQEp : DEFAULT_QUERY_EP;
   function buildQueryUrl(tid) {
-    // 大小写不敏感替换所有常见占位符：{taskId} / {taskid} / {task_id} / {id}
+    // Case-insensitively replace all common placeholders: {taskId} / {taskid} / {task_id} / {id}
     if (/\{(taskId|taskid|task_id|id)\}/i.test(useQueryEp)) {
       return base + useQueryEp
         .replace(/\{taskId\}/gi, encodeURIComponent(tid))
@@ -799,21 +799,21 @@ async function callNanoBananaImageApi(config, log, opts) {
           response_keys: queryData?.data?.response ? Object.keys(queryData.data.response) : [],
           raw_preview: queryRaw.slice(0, 500),
         });
-        return { error: '未返回图片地址' };
+        return { error: 'No image URL returned' };
       }
       if (successFlag === 2 || successFlag === 3 || state === 'failed') {
-        const errMsg = queryData?.data?.errorMessage || queryData?.data?.msg || '任务失败';
+        const errMsg = queryData?.data?.errorMessage || queryData?.data?.msg || 'Task failed';
         log.warn('NanoBanana task failed', { image_gen_id, task_id: taskId, successFlag, state, error_message: errMsg });
-        return { error: 'NanoBanana 生成失败: ' + errMsg };
+        return { error: 'NanoBanana generation failed: ' + errMsg };
       }
     } catch (e) {
       log.warn('NanoBanana poll request failed', { attempt, error: e.message, image_gen_id, poll_url: pollUrl });
     }
   }
-  return { error: 'NanoBanana 图片生成超时' };
+  return { error: 'NanoBanana image generation timed out' };
 }
 
-// 通义千问 qwen-image 同步接口：仅支持单条 text，不支持参考图；parameters 仅 size/negative_prompt/prompt_extend/watermark
+// Tongyi Qianwen qwen-image sync API: only supports a single text, no reference images; parameters are only size/negative_prompt/prompt_extend/watermark
 function isQwenImageProvider(config, model) {
   const p = (config.provider || '').toLowerCase();
   const m = (model || '').toLowerCase();
@@ -821,14 +821,14 @@ function isQwenImageProvider(config, model) {
 }
 
 /**
- * 通义万象 Wan 系列模型：是否支持「无参考图流式 + enable_interleave」组合。
+ * Tongyi Wanxiang Wan series models: whether they support the "no-reference-image streaming + enable_interleave" combination.
  *
- * DashScope 网关行为差异（#40）：wan2.6 接受 stream=true + X-DashScope-Sse: enable + enable_interleave=true
- * 三者并存；wan2.7+（以及未识别的型号）网关按 stream=false 处理，却仍带 X-DashScope-Sse 头，
- * 返回 400 "x-dashscope-sse and stream parameter mismatch"。
+ * DashScope gateway behavior differences (#40): wan2.6 accepts stream=true + X-DashScope-Sse: enable + enable_interleave=true
+ * All three coexist; for wan2.7+ (and unrecognized models) the gateway treats it as stream=false but still sends the X-DashScope-Sse header,
+ * returning 400 "x-dashscope-sse and stream parameter mismatch".
  *
- * 保守策略：仅明确验证过的 wan2.6 走流式+interleave，其他一律非流式。
- * 后续若 wan2.8/3.x 重新支持该组合，把对应前缀加进白名单即可。
+ * Conservative policy: only the explicitly verified wan2.6 uses streaming+interleave; everything else is non-streaming.
+ * If wan2.8/3.x support this combination again later, just add the corresponding prefix to the allowlist.
  */
 function supportsDashScopeWanInterleaveStream(model) {
   const m = String(model || '').trim();
@@ -836,7 +836,7 @@ function supportsDashScopeWanInterleaveStream(model) {
   return /^wan2\.6/i.test(m);
 }
 
-// qwen-image 仅支持以下 size：1664*928(16:9), 1472*1104(4:3), 1328*1328(1:1), 1104*1472(3:4), 928*1664(9:16)
+// qwen-image only supports these sizes: 1664*928 (16:9), 1472*1104 (4:3), 1328*1328 (1:1), 1104*1472 (3:4), 928*1664 (9:16)
 function qwenImageSize(size) {
   const allowed = ['1664*928', '1472*1104', '1328*1328', '1104*1472', '928*1664'];
   if (!size || typeof size !== 'string') return '1664*928';
@@ -855,19 +855,19 @@ function qwenImageSize(size) {
 }
 
 /**
- * 将参考图值解析为适合传给外部 API 的形式：
- * - 本地相对路径（如 "characters/ig_xxx.jpg"）→ 读文件转 base64 data URL
- * - localhost URL → 从 storageLocalPath 读文件转 base64 data URL
- * - 公网 URL（非 localhost）→ 直接原样返回
+ * Parse a reference image value into a form suitable for external APIs:
+ * - Local relative path (e.g. "characters/ig_xxx.jpg") → read the file and convert to a base64 data URL
+ * - localhost URL → read the file from storageLocalPath and convert to a base64 data URL
+ * - Public URL (non-localhost) → return as-is
  *
- * 调用方应优先传 local_path 而非 image_url，
- * 以避免外部存储链接过期或第三方 API 无法访问的问题。
+ * Callers should prefer passing local_path over image_url,
+ * to avoid expired external storage links or third-party APIs being unable to access them.
  */
 function resolveImageRef(value, filesBaseUrl, storageLocalPath) {
   if (!value || !String(value).trim()) return null;
   const s = String(value).trim();
   const baseUrl = (filesBaseUrl || '').replace(/\/$/, '');
-  // isLocalhost: 只要 URL 本身或配置的 base_url 含 localhost/127，都视为本地
+  // isLocalhost: treat as local whenever the URL itself or the configured base_url contains localhost/127
   const isLocalhostUrl = /localhost|127\.0\.0\.1/i.test(s);
   const isLocalhostBase = baseUrl && /localhost|127\.0\.0\.1/i.test(baseUrl);
   const isLocalhost = isLocalhostUrl || isLocalhostBase;
@@ -883,7 +883,7 @@ function resolveImageRef(value, filesBaseUrl, storageLocalPath) {
   let relPath = null;
   if (s.startsWith('http://') || s.startsWith('https://')) {
     if (!isLocalhost || !storageLocalPath) return s;
-    // 从 URL 中提取 /static/ 之后的相对路径；或去掉 baseUrl 前缀
+    // Extract the relative path after /static/ from the URL; or strip the baseUrl prefix
     const afterStatic = s.split('/static/')[1]
       || (baseUrl ? s.replace(baseUrl + '/', '').replace(baseUrl, '') : null)
       || s.replace(/^https?:\/\/[^/]+\//, '');
@@ -905,19 +905,19 @@ function resolveImageRef(value, filesBaseUrl, storageLocalPath) {
   }
 }
 
-// 通义万象：支持参考图（角色/场景），content 为 [text, image, image, ...]；本地调试时参考图可转 base64
-// 通义千问 qwen-image：仅支持 content 中一个 text，用同步接口，parameters 不含 stream/enable_interleave
+// Tongyi Wanxiang: supports reference images (character/scene), content is [text, image, image, ...]; reference images can be converted to base64 for local debugging
+// Tongyi Qianwen qwen-image: only supports one text in content, uses the sync API, parameters exclude stream/enable_interleave
 async function callDashScopeImageApi(config, log, opts) {
   const { prompt, model, size, image_gen_id, reference_image_urls, files_base_url, storage_local_path, negative_prompt } = opts;
   const base = (config.base_url || '').replace(/\/$/, '');
   const url = base + (config.endpoint || '/api/v1/services/aigc/multimodal-generation/generation');
   if (!url.includes('dashscope')) {
-    return { error: '通义万象 base_url 需为 https://dashscope.aliyuncs.com' };
+    return { error: 'Tongyi Wanxiang base_url must be https://dashscope.aliyuncs.com' };
   }
   const isQwenImage = isQwenImageProvider(config, model);
 
   if (isQwenImage) {
-    // 千问文生图：仅支持单条 text，长度不超过 800 字符；同步接口，无 stream/enable_interleave
+    // Qianwen text-to-image: only supports a single text, at most 800 characters; sync API, no stream/enable_interleave
     const text = (prompt || '').toString().trim().slice(0, 800);
     const body = {
       model: resolveDashScopeImageModel(config, model) || 'qwen-image-3.0',
@@ -946,10 +946,10 @@ async function callDashScopeImageApi(config, log, opts) {
       raw = out.raw;
     } catch (e) {
       log.error('Qwen-Image network error', { image_gen_id, error: e.message });
-      return { error: '图片生成网络请求失败: ' + e.message };
+      return { error: 'Image generation network request failed: ' + e.message };
     }
     if (httpStatus < 200 || httpStatus >= 300) {
-      let errMsg = '图片生成请求失败: ' + httpStatus;
+      let errMsg = 'Image generation request failed: ' + httpStatus;
       try {
         const errJson = JSON.parse(raw);
         if (errJson.message) errMsg += ' - ' + errJson.message;
@@ -964,17 +964,17 @@ async function callDashScopeImageApi(config, log, opts) {
       const data = JSON.parse(raw);
       if (data.code) {
         log.warn('Qwen-Image response error', { code: data.code, message: data.message, image_gen_id });
-        return { error: data.message || data.code || '通义千问接口错误' };
+        return { error: data.message || data.code || 'Tongyi Qianwen API error' };
       }
       const imageUrl = parseDashScopeImageUrl(data);
       if (imageUrl) {
         log.info('Qwen-Image image (sync)', { image_gen_id, has_image_url: true });
         return { image_url: imageUrl };
       }
-      return { error: '未返回图片地址' };
+      return { error: 'No image URL returned' };
     } catch (e) {
       log.warn('Qwen-Image parse error', { image_gen_id, error: e.message, raw_preview: raw.slice(0, 300) });
-      return { error: '通义千问返回格式异常' };
+      return { error: 'Tongyi Qianwen returned an invalid format' };
     }
   }
 
@@ -988,15 +988,15 @@ async function callDashScopeImageApi(config, log, opts) {
       resolvedRefs.push(img.startsWith('data:') ? '(base64)' : img);
     }
   }
-  log.info('reference_image_urls 完整路径（imageClient 入参及解析后）', {
+  log.info('reference_image_urls full paths (imageClient input and after parsing)', {
     image_gen_id,
     raw_reference_image_urls: reference_image_urls || [],
     resolved_for_api: resolvedRefs,
   });
 
   const hasRefs = content.length > 1;
-  // 仅 wan2.6 支持「无参考图流式 + enable_interleave」；其他型号（wan2.7+ 等）一律走非流式
-  // 否则 DashScope 网关返回 400: x-dashscope-sse and stream parameter mismatch（#40）
+  // Only wan2.6 supports "no-reference-image streaming + enable_interleave"; all other models (wan2.7+, etc.) use non-streaming
+  // Otherwise the DashScope gateway returns 400: x-dashscope-sse and stream parameter mismatch (#40)
   const supportsInterleaveStream = supportsDashScopeWanInterleaveStream(model);
   const stream = !hasRefs && supportsInterleaveStream;
   const body = {
@@ -1011,7 +1011,7 @@ async function callDashScopeImageApi(config, log, opts) {
       enable_interleave: !hasRefs && supportsInterleaveStream,
       size: dashScopeSize(size),
       stream,
-      // 多张参考图时注入 negative_prompt，防止生成分割/拼贴布局
+      // When there are multiple reference images, inject negative_prompt to prevent split/collage layouts
       ...(hasRefs ? { negative_prompt: negative_prompt || ANTI_SPLIT_NEGATIVE_PROMPT } : (negative_prompt ? { negative_prompt } : {})),
     },
   };
@@ -1038,10 +1038,10 @@ async function callDashScopeImageApi(config, log, opts) {
     raw = out.raw;
   } catch (e) {
     log.error('DashScope network error', { image_gen_id, error: e.message });
-    return { error: '图片生成网络请求失败: ' + e.message };
+    return { error: 'Image generation network request failed: ' + e.message };
   }
   if (httpStatus < 200 || httpStatus >= 300) {
-    let errMsg = '图片生成请求失败: ' + httpStatus;
+    let errMsg = 'Image generation request failed: ' + httpStatus;
     try {
       const errJson = JSON.parse(raw);
       if (errJson.message) errMsg += ' - ' + errJson.message;
@@ -1054,12 +1054,12 @@ async function callDashScopeImageApi(config, log, opts) {
   }
 
   if (!stream) {
-    // 非流式：单次 JSON 响应
+    // Non-streaming: a single JSON response
     try {
       const data = JSON.parse(raw);
       if (data.code) {
         log.warn('DashScope response error', { code: data.code, message: data.message, image_gen_id });
-        return { error: data.message || data.code || '通义万象接口错误' };
+        return { error: data.message || data.code || 'Tongyi Wanxiang API error' };
       }
       const imageUrl = parseDashScopeImageUrl(data);
       if (imageUrl) {
@@ -1071,14 +1071,14 @@ async function callDashScopeImageApi(config, log, opts) {
         output_keys: data.output ? Object.keys(data.output) : [],
         raw_preview: raw.slice(0, 500),
       });
-      return { error: '未返回图片地址' };
+      return { error: 'No image URL returned' };
     } catch (e) {
       log.warn('DashScope sync parse error', { image_gen_id, error: e.message, raw_preview: raw.slice(0, 300) });
-      return { error: '通义万象返回格式异常' };
+      return { error: 'Tongyi Wanxiang returned an invalid format' };
     }
   }
 
-  // 流式响应：可能是纯 JSON 行，或 SSE 格式 "data: {...}\n"
+  // Streaming response: may be pure JSON lines, or SSE format "data: {...}\n"
   let lastImageUrl = null;
   const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   let firstChunkKeys = null;
@@ -1092,7 +1092,7 @@ async function callDashScopeImageApi(config, log, opts) {
       const data = JSON.parse(jsonStr);
       if (data.code) {
         log.warn('DashScope stream chunk error', { code: data.code, message: data.message, image_gen_id });
-        return { error: data.message || data.code || '通义万象接口错误' };
+        return { error: data.message || data.code || 'Tongyi Wanxiang API error' };
       }
       if (firstChunkKeys == null && data.output) {
         const oc = data.output.choices?.[0];
@@ -1105,7 +1105,7 @@ async function callDashScopeImageApi(config, log, opts) {
       const urlFromChunk = parseDashScopeImageUrl(data);
       if (urlFromChunk) lastImageUrl = urlFromChunk;
     } catch (_) {
-      // 忽略非 JSON 行
+      // Ignore non-JSON lines
     }
   }
   if (lastImageUrl) {
@@ -1116,7 +1116,7 @@ async function callDashScopeImageApi(config, log, opts) {
     try {
       const firstLine = lines[0].startsWith('data:') ? lines[0].slice(5).trim() : lines[0];
       const first = JSON.parse(firstLine);
-      if (first.code) return { error: first.message || first.code || '通义万象接口错误' };
+      if (first.code) return { error: first.message || first.code || 'Tongyi Wanxiang API error' };
     } catch (_) {}
   }
   log.warn('DashScope stream no image in response', {
@@ -1125,16 +1125,16 @@ async function callDashScopeImageApi(config, log, opts) {
     first_chunk: firstChunkKeys,
     raw_preview: raw.slice(0, 400),
   });
-  return { error: '未返回图片地址' };
+  return { error: 'No image URL returned' };
 }
 
-// 图床上传：复用 uploadService 的共享实现
+// Image-host upload: reuse uploadService's shared implementation
 const { uploadToImageProxy } = require('./uploadService');
 
 /**
- * 从 image_proxy_cache 表查询已缓存的图床 URL。
- * cache_key 规则：本地相对路径 或 data URL 的 sha256 前 16 字符。
- * 若缓存已过期（超过 config.image_proxy.expire_hours），自动删除并返回 null，触发重新上传。
+ * Look up the cached image-host URL from the image_proxy_cache table.
+ * cache_key rule: the local relative path, or the first 16 characters of the data URL's sha256.
+ * If the cache has expired (beyond config.image_proxy.expire_hours), delete it automatically and return null to trigger a re-upload.
  */
 function getProxyCache(db, cacheKey) {
   try {
@@ -1144,7 +1144,7 @@ function getProxyCache(db, cacheKey) {
     const expireMs = getProxyExpireHours() * 3600 * 1000;
     const createdAt = new Date(row.created_at).getTime();
     if (isNaN(createdAt) || Date.now() - createdAt > expireMs) {
-      // 过期或时间无效：删除旧记录，返回 null 触发重新上传
+      // Expired or invalid time: delete the old record, return null to trigger a re-upload
       deleteProxyCache(db, cacheKey);
       return null;
     }
@@ -1157,7 +1157,7 @@ function deleteProxyCache(db, cacheKey) {
   try { db.prepare('DELETE FROM image_proxy_cache WHERE cache_key = ?').run(cacheKey); } catch (_) {}
 }
 
-/** 探测图床 URL 是否仍可访问（远端拉取失败时视为失效） */
+/** Probe whether an image-host URL is still accessible (treat remote fetch failure as expired) */
 async function isProxyUrlAlive(url, timeoutMs = 8000) {
   if (!url || !/^https?:\/\//i.test(url)) return false;
   const opts = { method: 'HEAD', signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' };
@@ -1179,18 +1179,18 @@ async function isProxyUrlAlive(url, timeoutMs = 8000) {
 }
 
 /**
- * 读取图床缓存并在使用前校验 URL 仍有效；404/超时等则删缓存并返回 null 以触发重新上传。
+ * Read the image-host cache and verify the URL is still valid before use; on 404/timeout etc., delete the cache and return null to trigger a re-upload.
  */
 async function getProxyCacheValidated(db, cacheKey, log, tag) {
   const url = getProxyCache(db, cacheKey);
   if (!url) return null;
   if (await isProxyUrlAlive(url)) return url;
   deleteProxyCache(db, cacheKey);
-  log?.warn?.('[图床缓存] URL 已失效，将重新上传', { tag, cache_key: cacheKey, url_head: url.slice(0, 80) });
+  log?.warn?.('[Image host cache] URL expired, will re-upload', { tag, cache_key: cacheKey, url_head: url.slice(0, 80) });
   return null;
 }
 
-/** 写入 image_proxy_cache 缓存记录 */
+/** Write an image_proxy_cache cache record */
 function setProxyCache(db, cacheKey, proxyUrl) {
   try {
     db.prepare(
@@ -1199,18 +1199,18 @@ function setProxyCache(db, cacheKey, proxyUrl) {
   } catch (_) {}
 }
 
-/** 根据 ref 字符串计算缓存 key：本地路径直接使用；data URL 取 buffer sha256 前 16 字节的 hex */
+/** Compute the cache key from the ref string: use local paths directly; for data URLs take the hex of the first 16 bytes of the buffer sha256 */
 function buildCacheKey(ref, imageBuffer) {
   if (!ref.startsWith('data:')) return ref;
   return 'sha256:' + crypto.createHash('sha256').update(imageBuffer).digest('hex').slice(0, 32);
 }
 
 /**
- * 调用 Google Gemini 图片生成 API（generateContent 接口，返回 base64 inlineData）
- * 支持模型：gemini-2.5-flash-image / gemini-2.5-flash-image-preview /
- *          gemini-3.1-flash-image-preview / gemini-3-pro-image-preview 等
- * 参考图先查本地缓存表，未命中则上传到中转图床并缓存，再通过 fileData.fileUri 传给 Gemini。
- * 避免 inlineData base64 大 payload 触发 503 memory overload。
+ * Call the Google Gemini image generation API (generateContent endpoint, returns base64 inlineData)
+ * Supported models: gemini-2.5-flash-image / gemini-2.5-flash-image-preview /
+ *          gemini-3.1-flash-image-preview / gemini-3-pro-image-preview, etc.
+ * Reference images are first looked up in the local cache table; on a miss they are uploaded to the relay image host and cached, then passed to Gemini via fileData.fileUri.
+ * This avoids large inlineData base64 payloads triggering a 503 memory overload.
  */
 async function callGeminiImageApi(db, config, log, opts) {
   const { prompt, model, size, image_gen_id, reference_image_urls, files_base_url, storage_local_path, system_prompt } = opts;
@@ -1222,7 +1222,7 @@ async function callGeminiImageApi(db, config, log, opts) {
   const tStart = Date.now();
   const elapsed = () => `${Date.now() - tStart}ms`;
 
-  log.info('[Gemini图生] ▶ 开始', {
+  log.info('[Gemini image generation] ▶ Started', {
     image_gen_id,
     model: modelName,
     imageConfig: geminiImageConfig,
@@ -1231,88 +1231,88 @@ async function callGeminiImageApi(db, config, log, opts) {
     raw_ref_count: Array.isArray(reference_image_urls) ? reference_image_urls.length : 0,
   });
 
-  // 读取全局配置，判断参考图传输方式
-  // image_proxy.use_for_gemini = false（默认）→ 直接 inlineData base64
-  // image_proxy.use_for_gemini = true          → 上传图床后用 fileData.fileUri
+  // Read the global config to decide the reference image transport mode
+  // image_proxy.use_for_gemini = false (default) → direct inlineData base64
+  // image_proxy.use_for_gemini = true          → upload to the image host, then use fileData.fileUri
   const globalCfg = (() => { try { return require('../config').loadConfig(); } catch (_) { return {}; } })();
   const useImageProxy = !!(globalCfg?.image_proxy?.use_for_gemini);
-  log.info('[Gemini图生] 参考图传输方式', { image_gen_id, use_image_proxy: useImageProxy });
+  log.info('[Gemini image generation] Reference image transport mode', { image_gen_id, use_image_proxy: useImageProxy });
 
   const rawRefs = Array.isArray(reference_image_urls) ? reference_image_urls.filter(Boolean) : [];
-  const MAX_GEMINI_REF_IMAGES = 4; // 场景 + 角色/道具等合计最多 4 张（由 imageService 组装顺序决定）
+  const MAX_GEMINI_REF_IMAGES = 4; // Scene + character/prop etc. at most 4 in total (decided by imageService's assembly order)
 
-  // 解析 system_prompt 中的每张参考图标签（格式: "Image N: description..."）
-  // Gemini 多模态的正确输入结构：[文字说明] → [图片] → [文字说明] → [图片] → [生成指令]
-  // 即：每张参考图紧跟其说明文字，最后才是生成任务
+  // Parse each reference image label in system_prompt (format: "Image N: description...")
+  // The correct Gemini multimodal input structure: [text description] → [image] → [text description] → [image] → [generation instruction]
+  // i.e. each reference image is immediately followed by its description text, with the generation task last
   const refLabelMap = {}; // index(0-based) → label text
   if (system_prompt) {
     system_prompt.split('\n').forEach(line => {
       const m = line.match(/^Image\s+(\d+):\s*(.+)/i);
-      if (m) refLabelMap[parseInt(m[1], 10) - 1] = m[2].trim(); // 转为 0-based index
+      if (m) refLabelMap[parseInt(m[1], 10) - 1] = m[2].trim(); // Convert to a 0-based index
     });
   }
 
-  // 读取所有参考图（buffer + mimeType）
+  // Read all reference images (buffer + mimeType)
   const refImageParts = []; // { label, imagePart }
-  const TOTAL_REF_LIMIT_BYTES = 10 * 1024 * 1024; // inlineData 模式总大小上限 10MB
+  const TOTAL_REF_LIMIT_BYTES = 10 * 1024 * 1024; // inlineData mode total size limit: 10MB
   let totalRefSizeBytes = 0;
   for (let i = 0; i < rawRefs.slice(0, MAX_GEMINI_REF_IMAGES).length; i++) {
     const ref = rawRefs[i];
-    log.info('[Gemini图生] 参考图 读取中', { image_gen_id, ref_index: i, ref: String(ref).slice(0, 80), elapsed: elapsed() });
+    log.info('[Gemini image generation] Reference image reading', { image_gen_id, ref_index: i, ref: String(ref).slice(0, 80), elapsed: elapsed() });
     const tRead = Date.now();
 
     const resolved = resolveImageRef(ref, files_base_url, storage_local_path);
     if (!resolved) {
-      log.warn('[Gemini图生] 参考图 无法解析，跳过', { image_gen_id, ref_index: i, ref: String(ref).slice(0, 80) });
+      log.warn('[Gemini image generation] Reference image unparseable, skipping', { image_gen_id, ref_index: i, ref: String(ref).slice(0, 80) });
       continue;
     }
 
     let imageBuffer, mimeType;
     if (resolved.startsWith('data:')) {
       const m = resolved.match(/^data:([\w/]+);base64,(.+)$/);
-      if (!m) { log.warn('[Gemini图生] 参考图 data URL 格式异常，跳过', { image_gen_id, ref_index: i }); continue; }
+      if (!m) { log.warn('[Gemini image generation] Reference image data URL has an invalid format, skipping', { image_gen_id, ref_index: i }); continue; }
       mimeType = m[1];
       imageBuffer = Buffer.from(m[2], 'base64');
     } else {
       try {
         const imgRes = await fetch(resolved, { method: 'GET' });
         if (!imgRes.ok) {
-          log.warn('[Gemini图生] 参考图 HTTP 读取失败，跳过', { image_gen_id, ref_index: i, status: imgRes.status, url: resolved.slice(0, 80) });
+          log.warn('[Gemini image generation] Reference image HTTP read failed, skipping', { image_gen_id, ref_index: i, status: imgRes.status, url: resolved.slice(0, 80) });
           continue;
         }
         imageBuffer = Buffer.from(await imgRes.arrayBuffer());
         mimeType = (imgRes.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
       } catch (fetchErr) {
-        log.warn('[Gemini图生] 参考图 读取异常，跳过', { image_gen_id, ref_index: i, err: fetchErr.message });
+        log.warn('[Gemini image generation] Reference image read error, skipping', { image_gen_id, ref_index: i, err: fetchErr.message });
         continue;
       }
     }
 
-    log.info('[Gemini图生] 参考图 读取完成', {
+    log.info('[Gemini image generation] Reference image reading complete', {
       image_gen_id, ref_index: i, mime: mimeType,
       size_kb: Math.round(imageBuffer.length / 1024),
       read_ms: Date.now() - tRead, elapsed: elapsed(),
     });
 
-    // 超过 10MB 直接跳过（Gemini 硬限制）
+    // Skip directly when over 10MB (Gemini hard limit)
     if (imageBuffer.length > 10 * 1024 * 1024) {
-      log.warn('[Gemini图生] 参考图 超过10MB，跳过', { image_gen_id, ref_index: i, size_mb: (imageBuffer.length / 1024 / 1024).toFixed(1) });
+      log.warn('[Gemini image generation] Reference image over 10MB, skipping', { image_gen_id, ref_index: i, size_mb: (imageBuffer.length / 1024 / 1024).toFixed(1) });
       continue;
     }
 
-    // ① 单张超过 2MB 时用 sharp 压缩到 2MB 以内
+    // 1) When a single image exceeds 2MB, use sharp to compress it to within 2MB
     if (imageBuffer.length > 2 * 1024 * 1024) {
       const compressed = await compressImageBuffer(imageBuffer, mimeType, 2048, log);
       imageBuffer = compressed.buffer;
       mimeType = compressed.mimeType;
     }
 
-    // ② 总大小预算控制（inlineData 模式）：所有参考图合计不超过 10MB
+    // 2) Total size budget control (inlineData mode): all reference images combined must not exceed 10MB
     if (!useImageProxy) {
       const remaining = TOTAL_REF_LIMIT_BYTES - totalRefSizeBytes;
       if (imageBuffer.length > remaining) {
         const targetKB = Math.max(200, Math.floor(remaining / 1024));
-        log.info('[Gemini图生] 参考图 总大小超预算，追加压缩', {
+        log.info('[Gemini image generation] Reference images over total size budget, compressing further', {
           image_gen_id, ref_index: i,
           current_kb: Math.round(imageBuffer.length / 1024),
           budget_kb: Math.round(remaining / 1024),
@@ -1322,7 +1322,7 @@ async function callGeminiImageApi(db, config, log, opts) {
         imageBuffer = compressed2.buffer;
         mimeType = compressed2.mimeType;
         if (imageBuffer.length > remaining) {
-          log.warn('[Gemini图生] 参考图 追加压缩后仍超总预算，跳过', { image_gen_id, ref_index: i });
+          log.warn('[Gemini image generation] Reference image still over total budget after further compression, skipping', { image_gen_id, ref_index: i });
           continue;
         }
       }
@@ -1334,14 +1334,14 @@ async function callGeminiImageApi(db, config, log, opts) {
       const cacheKey = buildCacheKey(ref, imageBuffer);
       let fileUri = await getProxyCacheValidated(db, cacheKey, log, `gemini_ig${image_gen_id}_ref${i}`);
       if (fileUri) {
-        log.info('[Gemini图生] 参考图 缓存命中（图床）', { image_gen_id, ref_index: i });
+        log.info('[Gemini image generation] Reference image cache hit (image host)', { image_gen_id, ref_index: i });
       } else {
-        log.info('[Gemini图生] 参考图 缓存未命中，上传图床 →', { image_gen_id, ref_index: i, elapsed: elapsed() });
+        log.info('[Gemini image generation] Reference image cache miss, uploading to image host →', { image_gen_id, ref_index: i, elapsed: elapsed() });
         fileUri = await uploadToImageProxy(imageBuffer, mimeType, log, image_gen_id);
         if (fileUri) {
           setProxyCache(db, cacheKey, fileUri);
         } else {
-          log.warn('[Gemini图生] 参考图 上传图床失败，该参考图将跳过', { image_gen_id, ref_index: i, elapsed: elapsed() });
+          log.warn('[Gemini image generation] Reference image image-host upload failed, this reference image will be skipped', { image_gen_id, ref_index: i, elapsed: elapsed() });
           continue;
         }
       }
@@ -1351,12 +1351,12 @@ async function callGeminiImageApi(db, config, log, opts) {
     }
 
     refImageParts.push({ label: refLabelMap[i] || null, imagePart });
-    log.info('[Gemini图生] 参考图 已处理', { image_gen_id, ref_index: i, has_label: !!refLabelMap[i] });
+    log.info('[Gemini image generation] Reference image processed', { image_gen_id, ref_index: i, has_label: !!refLabelMap[i] });
   }
 
-  // 构建 parts：正确的 Gemini 多模态输入顺序
-  // [参考说明] → [参考图1] → [参考图2] → ... → [生成指令+主提示词]
-  // 这与 Gemini 的 "文字描述紧接对应内容" 原则一致，避免模型混淆
+  // Build parts: the correct Gemini multimodal input order
+  // [reference description] → [reference image 1] → [reference image 2] → ... → [generation instruction + main prompt]
+  // This matches Gemini's "text description immediately follows its content" principle and avoids confusing the model
   const parts = [];
   if (refImageParts.length > 0) {
     parts.push({ text: 'The following are visual reference images. Use them ONLY to maintain character appearance and scene environment consistency. Do NOT reproduce their layout or format.' });
@@ -1365,19 +1365,19 @@ async function callGeminiImageApi(db, config, log, opts) {
       parts.push({ text: label ? `Reference ${i + 1}: ${label}` : `Reference ${i + 1}:` });
       parts.push(imagePart);
     }
-    // 生成指令放在所有参考图之后，清晰分隔
+    // The generation instruction goes after all reference images, clearly separated
     parts.push({ text: `Generate ONE single cinematic storyboard frame (do NOT create a grid or multi-panel layout):\n\n${prompt || ''}` });
   } else {
-    // 无参考图：直接用 prompt
+    // No reference images: use the prompt directly
     parts.push({ text: prompt || '' });
   }
 
-  log.info('[Gemini图生] 参考图处理完毕，准备请求 Gemini API', {
+  log.info('[Gemini image generation] Reference images processed, ready to request the Gemini API', {
     image_gen_id, parts_count: parts.length, ref_parts: refImageParts.length, elapsed: elapsed(),
   });
 
-  // 宽高比必须在 imageConfig 内（与 Google 官方 REST 一致）；顶层 aspectRatio 会被忽略。
-  // 勿与 Imagen 的 imageGenerationConfig 混淆。
+  // The aspect ratio must be inside imageConfig (consistent with Google official REST); the top-level aspectRatio is ignored.
+  // Do not confuse it with Imagen's imageGenerationConfig.
   const body = {
     contents: [{ role: 'user', parts }],
     generationConfig: {
@@ -1388,7 +1388,7 @@ async function callGeminiImageApi(db, config, log, opts) {
   };
 
   const url = `${base}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  log.info('[Gemini图生] → 发送请求', { image_gen_id, model: modelName, url: url.replace(/key=[^&]+/, 'key=***').slice(0, 120), elapsed: elapsed() });
+  log.info('[Gemini image generation] → Sending request', { image_gen_id, model: modelName, url: url.replace(/key=[^&]+/, 'key=***').slice(0, 120), elapsed: elapsed() });
 
   const tReq = Date.now();
   let geminiStatus;
@@ -1403,13 +1403,13 @@ async function callGeminiImageApi(db, config, log, opts) {
     geminiStatus = out.statusCode;
     raw = out.raw;
   } catch (e) {
-    log.error('[Gemini图生] ✗ 网络错误', { image_gen_id, error: e.message, total_elapsed: elapsed() });
-    return { error: 'Gemini 图片生成网络请求失败: ' + e.message };
+    log.error('[Gemini image generation] ✗ Network error', { image_gen_id, error: e.message, total_elapsed: elapsed() });
+    return { error: 'Gemini image generation network request failed: ' + e.message };
   }
-  log.info('[Gemini图生] ← 收到响应', { image_gen_id, status: geminiStatus, req_ms: Date.now() - tReq, elapsed: elapsed() });
+  log.info('[Gemini image generation] ← Response received', { image_gen_id, status: geminiStatus, req_ms: Date.now() - tReq, elapsed: elapsed() });
 
   if (geminiStatus < 200 || geminiStatus >= 300) {
-    let errMsg = 'Gemini 图片生成请求失败: ' + geminiStatus;
+    let errMsg = 'Gemini image generation request failed: ' + geminiStatus;
     try {
       const errJson = JSON.parse(raw);
       const msg = errJson.error?.message || errJson.message;
@@ -1417,7 +1417,7 @@ async function callGeminiImageApi(db, config, log, opts) {
     } catch (_) {
       if (raw) errMsg += ' - ' + raw.slice(0, 200);
     }
-    log.error('[Gemini图生] ✗ API错误', { image_gen_id, status: geminiStatus, body: raw.slice(0, 400), total_elapsed: elapsed() });
+    log.error('[Gemini image generation] ✗ API error', { image_gen_id, status: geminiStatus, body: raw.slice(0, 400), total_elapsed: elapsed() });
     return { error: errMsg };
   }
 
@@ -1425,29 +1425,29 @@ async function callGeminiImageApi(db, config, log, opts) {
   try {
     data = JSON.parse(raw);
   } catch (e) {
-    log.error('[Gemini图生] ✗ 响应 JSON 解析失败', { image_gen_id, raw_preview: raw.slice(0, 300), total_elapsed: elapsed() });
-    return { error: 'Gemini 图片生成返回格式异常' };
+    log.error('[Gemini image generation] ✗ Response JSON parse failed', { image_gen_id, raw_preview: raw.slice(0, 300), total_elapsed: elapsed() });
+    return { error: 'Gemini image generation returned an invalid format' };
   }
 
-  // 从 candidates → content → parts 中找 inlineData（图片）
+  // Find inlineData (images) in candidates → content → parts
   const candidates = data?.candidates || [];
   for (const candidate of candidates) {
     for (const part of candidate?.content?.parts || []) {
       if (part.inlineData?.data) {
         const mimeType = part.inlineData.mimeType || 'image/png';
         const dataUrl = `data:${mimeType};base64,${part.inlineData.data}`;
-        log.info('[Gemini图生] ✓ 成功', { image_gen_id, model: modelName, mime: mimeType, total_elapsed: elapsed() });
+        log.info('[Gemini image generation] ✓ Success', { image_gen_id, model: modelName, mime: mimeType, total_elapsed: elapsed() });
         return { image_url: dataUrl };
       }
     }
   }
 
-  log.warn('[Gemini图生] ✗ 响应中无图片内容', { image_gen_id, candidates_count: candidates.length, raw_preview: raw.slice(0, 500), total_elapsed: elapsed() });
-  return { error: 'Gemini 未返回图片内容，请检查模型名称或 API Key 权限' };
+  log.warn('[Gemini image generation] ✗ No image content in response', { image_gen_id, candidates_count: candidates.length, raw_preview: raw.slice(0, 500), total_elapsed: elapsed() });
+  return { error: 'Gemini did not return image content; please check the model name or API key permissions' };
 }
 
 /**
- * 调用提供商图片生成 API（OpenAI /images/generations 风格 或 通义万象 multimodal-generation）
+ * Call a provider image generation API (OpenAI /images/generations style, or Tongyi Wanxiang multimodal-generation)
  * @param {object} db - database
  * @param {object} log - logger
  * @param {object} opts - { prompt, model?, size?, quality?, drama_id, preferred_provider?, character_id?, image_type?, image_gen_id, user_negative_prompt? }
@@ -1474,17 +1474,17 @@ async function callImageApi(db, log, opts) {
   const preferredProvider = preferred_provider ?? opts.preferredProvider;
   const config = getDefaultImageConfig(db, preferredModel, preferredProvider, imageServiceType);
   if (!config) {
-    throw new Error('未配置图片模型，请在「AI 配置」中添加 image 类型且已启用的配置');
+    throw new Error('No image model configured; please add an enabled image config in "AI Config"');
   }
   const model = getModelFromConfig(config, preferredModel);
   const provider = (config.provider || '').toLowerCase();
-  // api_protocol 显式指定接口规范，优先级高于 provider 推断；未设置时按 provider 自动判断
+  // api_protocol explicitly specifies the API spec and takes priority over provider inference; when unset, infer from the provider
   const protocol = (config.api_protocol || '').toLowerCase() || inferProtocol(provider, model);
 
-  // ── 参考图标签注入：为所有非 Gemini 模型将标签注入 prompt 文本 ─────────────────────────────
-  // Gemini 通过 parts 结构处理（interleaved text+image），不需要文字注入。
-  // 其他所有模型（Doubao/DashScope/NanoBanana/OpenAI-compat 等）通过文字告知模型各参考图用途，
-  // 避免模型模仿参考图的宫格/四视图布局，同时抑制生成分割画面。
+  // ── Reference image label injection: inject labels into the prompt text for all non-Gemini models ─────────────────────────────
+  // Gemini handles it via the parts structure (interleaved text+image), no text injection needed.
+  // All other models (Doubao/DashScope/NanoBanana/OpenAI-compat, etc.) are told each reference image's purpose in text,
+  // to stop the model from copying the reference images' grid/four-view layout and to suppress split images.
   let effectivePrompt = prompt || '';
   if (
     protocol !== 'gemini' &&
@@ -1500,7 +1500,7 @@ async function callImageApi(db, log, opts) {
     }
   }
 
-  log.info('[图生] callImageApi 路由', {
+  log.info('[Image gen] callImageApi route', {
     image_gen_id,
     protocol,
     api_protocol_raw: config.api_protocol || '(empty→auto)',
@@ -1513,9 +1513,9 @@ async function callImageApi(db, log, opts) {
     effectivePrompt
   });
 
-  // 多参考图时统一生成 negative_prompt（供各子函数使用）
+  // When there are multiple reference images, generate a unified negative_prompt (for use by the sub-functions)
   const refCountForNeg = Array.isArray(opts.reference_image_urls) ? opts.reference_image_urls.filter(Boolean).length : 0;
-  // Seedream/Volcengine 模型强制启用安全词负面提示，其他模型仅在多参考图时启用
+  // Seedream/Volcengine models always enable the safety-word negative prompt; other models only when there are multiple reference images
   const isVolcOrSeedream = (protocol === 'volcengine' || /seedream|doubao/i.test(model));
   const autoNegativePrompt = (refCountForNeg > 1 || isVolcOrSeedream) ? ANTI_SPLIT_NEGATIVE_PROMPT : '';
   const userNegFragment = (user_negative_prompt && String(user_negative_prompt).trim()) || '';
@@ -1551,7 +1551,7 @@ async function callImageApi(db, log, opts) {
 
   if (protocol === 'gemini') {
     return callGeminiImageApi(db, config, log, {
-      prompt, model, size, image_gen_id,          // Gemini 用原始 prompt，不注入文字标签
+      prompt, model, size, image_gen_id,          // Gemini uses the raw prompt, no text label injection
       reference_image_urls: opts.reference_image_urls,
       files_base_url: opts.files_base_url,
       storage_local_path: opts.storage_local_path,
@@ -1562,9 +1562,9 @@ async function callImageApi(db, log, opts) {
   const url = buildImageUrl(config);
   const isVolc = protocol === 'volcengine';
   const isAgnes = isAgnesImageConfig(config, model);
-  // doubao-seedream 系列模型（含通过自定义代理使用的场景）：使用 volcengine 图片 API 规范
+  // doubao-seedream series models (including via custom proxies): use the volcengine image API spec
   const isSeedream = isVolc || /seedream|doubao/i.test(model);
-  // 解析参考图：本地路径/localhost URL → base64，公网 URL → 直接传
+  // Parse reference images: local path/localhost URL → base64, public URL → pass directly
   const rawRefs = Array.isArray(reference_image_urls) ? reference_image_urls.filter(Boolean) : [];
   const resolvedRefs = rawRefs.map((r) => resolveImageRef(r, files_base_url, storage_local_path)).filter(Boolean);
   if (resolvedRefs.length > 0) {
@@ -1575,7 +1575,7 @@ async function callImageApi(db, log, opts) {
     });
   }
 
-  // doubao-seedream-4-5+ 要求最低 3686400 像素，不足时等比放大；Agnes 使用官方 size 档位 + ratio
+  // doubao-seedream-4-5+ requires at least 3686400 pixels, scaling up proportionally when short; Agnes uses the official size tiers + ratio
   let effectiveSize = size;
   let agnesSizeSpec = null;
   if (isSeedream && size) effectiveSize = fixSeedreamSize(size);
@@ -1587,19 +1587,19 @@ async function callImageApi(db, log, opts) {
   const body = {
     model,
     prompt: effectivePrompt,
-    // doubao-seedream / Agnes 均不使用 n
+    // Neither doubao-seedream nor Agnes uses n
     ...(!isSeedream && !isAgnes ? { n: 1 } : {}),
     ...(effectiveSize ? { size: effectiveSize } : {}),
     ...(isAgnes && agnesSizeSpec ? { ratio: agnesSizeSpec.ratio } : {}),
     ...(!isAgnes && quality ? { quality } : {}),
-    // volcengine 原生或 doubao-seedream 模型均需关闭水印（默认为 true）
+    // volcengine native and doubao-seedream models both need watermarking disabled (default true)
     ...((isVolc || isSeedream) ? { watermark: false } : {}),
-    // 多张参考图时加 negative_prompt，防止模型把参考图拼成左右分割的合图
-    // Doubao/Seedream 原生支持；通用 OpenAI-compat 接口大多也会接受该字段（不支持的会忽略）
+    // With multiple reference images, add negative_prompt to stop the model from stitching the references into a left-right split composite
+    // Doubao/Seedream natively support it; most generic OpenAI-compat endpoints also accept this field (those that don't will ignore it)
     ...(mergedNegativePrompt ? { negative_prompt: mergedNegativePrompt } : {}),
-    // 参考图字段：volcengine doubao-seedream API 规范使用 image（数组），见官方文档
+    // Reference image field: the volcengine doubao-seedream API spec uses image (array); see the official docs
     ...(resolvedRefs.length > 0 && !isAgnes ? { image: resolvedRefs } : {}),
-    // Agnes Image 2.x：response_format 必须放 extra_body；参考图走 extra_body.image
+    // Agnes Image 2.x: response_format must go in extra_body; reference images go via extra_body.image
     ...(isAgnes ? {
       extra_body: {
         response_format: 'url',
@@ -1631,11 +1631,11 @@ async function callImageApi(db, log, opts) {
     log.error('Image API network error', { image_gen_id, error: e.message, url: url.slice(0, 80) });
     return { error: e.message && e.message.includes('timeout')
       ? e.message
-      : ('图片生成网络请求失败: ' + e.message) };
+      : ('Image generation network request failed: ' + e.message) };
   }
   if (httpStatus < 200 || httpStatus >= 300) {
     log.error('Image API failed', { status: httpStatus, body: raw.slice(0, 300) });
-    let errMsg = '图片生成请求失败: ' + httpStatus;
+    let errMsg = 'Image generation request failed: ' + httpStatus;
     try {
       const errJson = JSON.parse(raw);
       const msg = errJson.error?.message || errJson.message || errJson.error;
@@ -1650,10 +1650,10 @@ async function callImageApi(db, log, opts) {
     data = JSON.parse(raw);
   } catch (e) {
     log.warn('Image API response parse error', { image_gen_id, raw_preview: raw.slice(0, 200) });
-    return { error: '图片生成返回格式异常' };
+    return { error: 'Image generation returned an invalid format' };
   }
-  // 兼容多种返回格式：OpenAI 风格 data[].url / b64_json，部分厂商 data[].image_url 或 data.output 等
-  // Stable Diffusion WebUI（/sdapi/v1/txt2img|img2img）：顶层 images 为 PNG base64 字符串数组，无 data 数组
+  // Compatible with multiple return formats: OpenAI-style data[].url / b64_json, some providers' data[].image_url or data.output, etc.
+  // Stable Diffusion WebUI (/sdapi/v1/txt2img|img2img): the top-level images is an array of PNG base64 strings, with no data array
   const item = data.data && data.data[0];
   let imageUrl = item && (item.url || item.image_url);
   if (!imageUrl && item?.b64_json) {
@@ -1674,14 +1674,14 @@ async function callImageApi(db, log, opts) {
       has_data_array: !!(data.data && Array.isArray(data.data)),
       first_item_keys: (data.data && data.data[0]) ? Object.keys(data.data[0]) : [],
     });
-    return { error: '未返回图片地址' };
+    return { error: 'No image URL returned' };
   }
   return { image_url: imageUrl };
 }
 
 /**
- * 创建 image_generation 记录并异步调用 API，完成后更新记录与角色 image_url。
- * 与场景图一致：创建 task 并写入 task_id，便于前端轮询 /tasks/:task_id 获知完成或报错。
+ * Create an image_generation record and call the API asynchronously, updating the record and the character image_url when done.
+ * Consistent with scene images: create a task and write the task_id, so the frontend can poll /tasks/:task_id to learn completion or errors.
  */
 function createAndGenerateImage(db, log, opts) {
   const {
@@ -1792,7 +1792,7 @@ function createAndGenerateImage(db, log, opts) {
           projectSubdir
         );
       } catch (_) {}
-      // 兼容旧库无 completed_at：先试完整 UPDATE，失败则只更新必有列
+      // Compatible with old libraries without completed_at: try the full UPDATE first, and on failure only update the always-present columns
       try {
         db.prepare(
           'UPDATE image_generations SET status = ?, image_url = ?, local_path = ?, completed_at = ?, updated_at = ? WHERE id = ?'
@@ -1809,7 +1809,7 @@ function createAndGenerateImage(db, log, opts) {
       taskService.updateTaskResult(db, taskId, { image_generation_id: imageGenId, image_url: result.image_url, local_path: localPath, status: 'completed' });
       if (charIdNum != null) {
         try {
-          // 旧图追加到 extra_images，与上传逻辑保持一致
+          // Append the old image to extra_images, consistent with the upload logic
           const oldChar = db
             .prepare('SELECT local_path, image_url, extra_images, seedance2_asset FROM characters WHERE id = ?')
             .get(charIdNum);
@@ -1841,7 +1841,7 @@ function createAndGenerateImage(db, log, opts) {
       }
       if (sceneIdNum != null) {
         try {
-          // 旧图追加到 extra_images，与上传逻辑保持一致
+          // Append the old image to extra_images, consistent with the upload logic
           const oldScene = db.prepare('SELECT local_path, image_url, extra_images FROM scenes WHERE id = ?').get(sceneIdNum);
           const oldPath = oldScene?.local_path || oldScene?.image_url || '';
           let extras = [];
@@ -1921,7 +1921,7 @@ function rowToItem(r) {
   };
 }
 
-/** 分镜参考图上限（与 callGeminiImageApi 的 MAX_GEMINI_REF_IMAGES、可灵单图参考等对齐） */
+/** Storyboard reference image limit (aligned with callGeminiImageApi's MAX_GEMINI_REF_IMAGES, Kling single-image reference, etc.) */
 function getStoryboardReferenceLimits(config, modelName) {
   const provider = (config?.provider || '').toLowerCase();
   const protocol = (config?.api_protocol || '').toLowerCase() || inferProtocol(provider, modelName || config?.model);
@@ -1951,7 +1951,7 @@ function canAddStoryboardObjectRef(refLabels, limits) {
   return refLabels.length < limits.total && objects < limits.maxObjects;
 }
 
-/** 去重：同一本地路径或 URL（忽略 query）不重复加入参考图列表 */
+/** Deduplication: the same local path or URL (ignoring query) is not added to the reference image list twice */
 function canonicalRefKey(ref) {
   if (ref == null || ref === '') return '';
   let s = String(ref).trim().replace(/\\/g, '/');
@@ -1990,9 +1990,9 @@ module.exports = {
   mapAgnesImageSizeSpec,
   isAgnesImageConfig,
   resolveDashScopeImageModel,
-  /** 通义万象 Wan 系列是否支持「无参考图流式 + enable_interleave」组合（#40） */
+  /** Whether Tongyi Wanxiang Wan series supports the "no-reference-image streaming + enable_interleave" combination (#40) */
   supportsDashScopeWanInterleaveStream,
-  /** 图床 URL 缓存（image_proxy_cache），供 SD2 认证等复用 */
+  /** Image-host URL cache (image_proxy_cache), reused by SD2 auth, etc. */
   getProxyCache,
   getProxyCacheValidated,
   deleteProxyCache,

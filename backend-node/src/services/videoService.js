@@ -1,4 +1,4 @@
-/** 轮询/同步返回的 video_url 须为 http(s)，避免中转 FAILURE 时 result_url 为错误文案 */
+/** A polled / synchronously returned video_url must be http(s), so a relay FAILURE cannot surface an error message as result_url */
 function resolveRemoteVideoUrl(videoUrl, fallbackError) {
   if (videoUrl && videoClient.isPlausibleHttpVideoUrl(videoUrl)) {
     return { ok: true, video_url: String(videoUrl).trim() };
@@ -6,10 +6,10 @@ function resolveRemoteVideoUrl(videoUrl, fallbackError) {
   if (videoUrl) {
     return { ok: false, error: (fallbackError || String(videoUrl)).slice(0, 500) };
   }
-  return { ok: false, error: (fallbackError || '超时或失败').slice(0, 500) };
+  return { ok: false, error: (fallbackError || 'Timed out or failed').slice(0, 500) };
 }
 
-/** 将 video_generations 标为失败；若无 error_msg 列则只更新 status/updated_at */
+/** Mark a video_generations row as failed; when there is no error_msg column only update status/updated_at */
 function setVideoGenFailed(db, videoGenId, errorMsg, now) {
   try {
     db.prepare('UPDATE video_generations SET status = ?, error_msg = ?, updated_at = ? WHERE id = ?').run(
@@ -40,8 +40,8 @@ function list(db, query) {
     sql += ' AND storyboard_id = ?';
     params.push(query.storyboard_id);
   }
-  // 与 Go 前端行为对齐：请求 status=processing 时，同时包含“刚结束”的记录（5 分钟内变为 completed/failed），
-  // 这样轮询刷新后任务不会从列表消失，无需改 Vue
+  // Aligned with the Go frontend behaviour: when status=processing is requested, also include records that "just finished" (became completed/failed within 5 minutes),
+  // so tasks do not vanish from the list after a polling refresh, with no Vue change needed
   if (query.status === 'processing') {
     sql += " AND (status = 'processing' OR (status IN ('completed','failed') AND updated_at >= datetime('now', '-5 minutes')))";
   } else if (query.status) {
@@ -79,7 +79,7 @@ function rowToItem(r) {
     created_at: r.created_at,
     updated_at: r.updated_at,
     completed_at: r.completed_at,
-    /** 失败且已有上游任务 ID 时可「继续查询」，不暴露原始 provider_task_id */
+    /** When a task failed but already has an upstream task ID, it can be "polled again" without exposing the raw provider_task_id */
     can_resume_poll: r.status === 'failed' && hasProviderTaskId(r),
   };
 }
@@ -99,7 +99,7 @@ const { ipv4Request, formatNetError } = require('../utils/ipv4Http');
 const storageLayout = require('./storageLayout');
 const { getFfmpegPath, hasLocalFfmpeg } = require('../utils/ffmpegPath');
 
-/** @returns {{ dir: string, relPrefix: string }} 与图片 uploads 一致的工程子目录规则 */
+/** @returns {{ dir: string, relPrefix: string }} project subdirectory rules matching image uploads */
 function resolveVideosDir(storagePath, projectSubdir) {
   const sub = projectSubdir && String(projectSubdir).trim();
   if (sub) {
@@ -117,7 +117,7 @@ function authHeadersForVideoDownload(apiKey) {
 
 function looksLikeVideoBuffer(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 12) return false;
-  // ftyp.... / ISO BMFF，或常见 webm 开头
+  // ftyp.... / ISO BMFF, or a common webm header
   if (buf.slice(4, 8).toString('ascii') === 'ftyp') return true;
   if (buf.slice(0, 4).toString('hex') === '1a45dfa3') return true;
   const head = buf.slice(0, 64).toString('utf8').toLowerCase();
@@ -126,13 +126,13 @@ function looksLikeVideoBuffer(buf) {
 }
 
 /**
- * 拉取成片字节：鉴权场景优先 IPv4（避开 Windows IPv6 坑），失败再重试并回退 fetch。
+ * Fetch the finished video bytes: for authed downloads prefer IPv4 (avoiding the Windows IPv6 pitfall), retry on failure and fall back to fetch.
  * @returns {Promise<{ ok: true, buffer: Buffer } | { ok: false, status?: number, error?: string }>}
  */
 async function fetchVideoBytes(videoUrl, headers, log, videoGenId) {
   const auth = Boolean(headers && headers.Authorization);
   const attempts = auth ? 3 : 1;
-  let last = { ok: false, error: '下载失败' };
+  let last = { ok: false, error: 'Download failed' };
 
   for (let i = 1; i <= attempts; i++) {
     try {
@@ -142,11 +142,11 @@ async function fetchVideoBytes(videoUrl, headers, log, videoGenId) {
         if (!auth || looksLikeVideoBuffer(buffer) || buffer.length > 1024) {
           return { ok: true, buffer };
         }
-        last = { ok: false, status: res.status, error: '响应不像视频文件' };
+        last = { ok: false, status: res.status, error: 'Response does not look like a video file' };
       } else {
         last = { ok: false, status: res.status, error: `HTTP ${res.status}` };
         log.warn('Download video failed', { status: res.status, videoGenId, auth, attempt: i });
-        // 401/403 换客户端也没用，直接结束
+        // 401/403 will not be fixed by switching clients; stop here
         if (res.status === 401 || res.status === 403) break;
       }
     } catch (e) {
@@ -156,7 +156,7 @@ async function fetchVideoBytes(videoUrl, headers, log, videoGenId) {
     if (i < attempts) await new Promise((r) => setTimeout(r, 800 * i));
   }
 
-  // 鉴权下载：IPv4 不稳定时回退全局 fetch（可跟随重定向）
+  // Authed download: fall back to the global fetch when IPv4 is unstable (it follows redirects)
   if (auth) {
     try {
       const res = await fetch(videoUrl, { method: 'GET', headers });
@@ -176,10 +176,10 @@ async function fetchVideoBytes(videoUrl, headers, log, videoGenId) {
 }
 
 /**
- * 将远程 video_url 下载到本地
+ * Download a remote video_url to local storage
  * @param {object} [options]
- * @param {string} [options.apiKey] 需要鉴权下载时传入（如 cheap_seedance2）
- * @returns {Promise<string|null|{ error: string }>} 相对 storage 根的路径；失败时鉴权场景可回传 error
+ * @param {string} [options.apiKey] pass when an authed download is needed (e.g. cheap_seedance2)
+ * @returns {Promise<string|null|{ error: string }>} path relative to the storage root; on failure an authed scenario may return an error
  */
 async function downloadVideoToLocal(storagePath, videoUrl, videoGenId, log, projectSubdir = null, options = null) {
   if (!videoUrl || typeof videoUrl !== 'string') return null;
@@ -207,7 +207,7 @@ async function downloadVideoToLocal(storagePath, videoUrl, videoGenId, log, proj
   }
 }
 
-/** 与图生 aspectRatioToSize 对齐的归一化分辨率（偶数像素，便于 H.264） */
+/** Normalized resolution aligned with the image aspectRatioToSize (even pixel counts, for H.264) */
 function targetVideoPixelsForAspect(aspectRatio) {
   const r = String(aspectRatio || '16:9').trim();
   const map = {
@@ -240,12 +240,12 @@ function targetVideoPixelsForAspect(aspectRatio) {
 }
 
 /**
- * 用 ffmpeg 将视频缩放并加黑边到固定分辨率，避免 Grok 等返回实际像素不一致导致连播时画面跳动。
+ * Use ffmpeg to scale the video and pad it with black bars to a fixed resolution, so playback does not jump when providers such as Grok return inconsistent actual pixels.
  */
 function normalizeVideoFileToTargetPixels(absPath, tw, th, log, videoGenId) {
   if (!absPath || !tw || !th || !fs.existsSync(absPath)) return false;
   if (!hasLocalFfmpeg()) {
-    log.info('[视频] 未找到 ffmpeg，跳过画幅归一化', { videoGenId });
+    log.info('[Video] ffmpeg not found, skipping aspect-ratio normalization', { videoGenId });
     return false;
   }
   const ffmpeg = getFfmpegPath();
@@ -257,7 +257,7 @@ function normalizeVideoFileToTargetPixels(absPath, tw, th, log, videoGenId) {
     r = spawnSync(ffmpeg, [...baseArgs, '-an', tmpOut], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   }
   if (r.status !== 0) {
-    log.warn('[视频] 画幅归一化失败（保留原文件）', {
+    log.warn('[Video] Aspect-ratio normalization failed (keeping the original file)', {
       videoGenId,
       stderr: (r.stderr || '').slice(-500),
     });
@@ -269,10 +269,10 @@ function normalizeVideoFileToTargetPixels(absPath, tw, th, log, videoGenId) {
   try {
     fs.unlinkSync(absPath);
     fs.renameSync(tmpOut, absPath);
-    log.info('[视频] 已统一画幅尺寸', { videoGenId, w: tw, h: th });
+    log.info('[Video] Aspect ratio unified', { videoGenId, w: tw, h: th });
     return true;
   } catch (e) {
-    log.warn('[视频] 替换归一化文件失败', { videoGenId, error: e.message });
+    log.warn('[Video] Failed to replace the normalized file', { videoGenId, error: e.message });
     try {
       fs.unlinkSync(tmpOut);
     } catch (_) {}
@@ -287,7 +287,7 @@ function maybeNormalizeVideoAfterDownload(storagePath, localPath, row, videoGenI
   normalizeVideoFileToTargetPixels(abs, dim.w, dim.h, log, videoGenId);
 }
 
-/** 防止同一 videoGenId 重复发起 poll（含重启恢复） */
+/** Prevent duplicate polling for the same videoGenId (including restart recovery) */
 const activeVideoPolls = new Set();
 
 function resolveStoragePath(cfg) {
@@ -300,7 +300,7 @@ async function finalizeSuccessfulVideo(db, log, videoGenId, row, rowForAspect, v
   const now = new Date().toISOString();
   let localPath = null;
   let downloadDetail = null;
-  // 按模型重新取配置，避免 create 时 provider 写成 chatfire、或轮询链路丢了 api_key
+  // Re-fetch the config by model, so the provider is not left as chatfire from creation time and the polling chain does not lose the api_key
   let config = aiConfig;
   if (!config || !config.api_key || !config.provider) {
     config = videoClient.getDefaultVideoConfig(db, row.model) || config || null;
@@ -311,7 +311,7 @@ async function finalizeSuccessfulVideo(db, log, videoGenId, row, rowForAspect, v
     videoUrl
   );
   if (requireAuthDownload && !(config && config.api_key)) {
-    const errMsg = '成片鉴权下载失败（未找到视频模型 API Key，请检查 AI 配置）';
+    const errMsg = 'Authed download of the finished video failed (no video model API Key found, please check AI Config)';
     log.warn('cheap_seedance2 auth download missing api_key', { videoGenId, video_url: videoUrl });
     try {
       db.prepare(
@@ -344,13 +344,13 @@ async function finalizeSuccessfulVideo(db, log, videoGenId, row, rowForAspect, v
     }
   } catch (_) {}
 
-  // 低价 Seedance2 / ohmybb content：成片 URL 需鉴权，本地下载失败则不可标为可播成功
+  // Cheap Seedance 2 / ohmybb content: the finished video URL needs auth; when the local download fails it must not be marked playable
   if (requireAuthDownload && !localPath) {
     const errMsg = downloadDetail
-      ? `成片鉴权下载失败（${downloadDetail}；请检查 API Key，或稍后重试继续查询）`
-      : '成片鉴权下载失败（请检查 API Key，或稍后重试继续查询）';
+      ? `Authed download of the finished video failed (${downloadDetail}; please check the API Key, or retry polling later)`
+      : 'Authed download of the finished video failed (please check the API Key, or retry polling later)';
     log.warn('cheap_seedance2 auth download failed', { videoGenId, video_url: videoUrl, detail: downloadDetail });
-    // 保留 video_url，方便「继续查询」再次鉴权拉取
+    // Keep video_url so "poll again" can fetch it with auth once more
     try {
       db.prepare(
         'UPDATE video_generations SET video_url = ?, updated_at = ? WHERE id = ?'
@@ -437,7 +437,7 @@ async function pollProviderTaskAndFinalize(db, log, videoGenId, row, rowForAspec
 }
 
 /**
- * 恢复对厂商异步任务的轮询（需已持久化 provider_task_id；调用方须先将记录置为 processing）
+ * Resume polling a provider async task (provider_task_id must already be persisted; the caller must set the record to processing first)
  */
 async function resumePollForVideoGeneration(db, log, videoGenId) {
   if (activeVideoPolls.has(videoGenId)) {
@@ -452,8 +452,8 @@ async function resumePollForVideoGeneration(db, log, videoGenId) {
   const config = videoClient.getDefaultVideoConfig(db, row.model);
   if (!config) {
     const now = new Date().toISOString();
-    setVideoGenFailed(db, videoGenId, '未配置视频模型', now);
-    if (row.task_id) taskService.updateTaskError(db, row.task_id, '未配置视频模型');
+    setVideoGenFailed(db, videoGenId, 'No video model configured', now);
+    if (row.task_id) taskService.updateTaskError(db, row.task_id, 'No video model configured');
     return;
   }
 
@@ -481,13 +481,13 @@ async function resumePollForVideoGeneration(db, log, videoGenId) {
 }
 
 /**
- * 失败记录「继续查询」：复用 provider_task_id 再轮询，不重新提交上游任务。
+ * Failed record "poll again": reuse provider_task_id to poll again instead of resubmitting the upstream task.
  * @returns {{ ok: true, item: object } | { ok: false, status: number, error: string }}
  */
 function resumeFailedVideoPoll(db, log, videoGenId) {
   const id = Number(videoGenId);
   const row = db.prepare('SELECT * FROM video_generations WHERE id = ? AND deleted_at IS NULL').get(id);
-  if (!row) return { ok: false, status: 404, error: '记录不存在' };
+  if (!row) return { ok: false, status: 404, error: 'Record does not exist' };
   if (row.status === 'processing' && hasProviderTaskId(row)) {
     if (!activeVideoPolls.has(id)) {
       setImmediate(() => {
@@ -499,10 +499,10 @@ function resumeFailedVideoPoll(db, log, videoGenId) {
     return { ok: true, item: getById(db, id) };
   }
   if (row.status !== 'failed') {
-    return { ok: false, status: 400, error: '仅失败的视频任务可继续查询' };
+    return { ok: false, status: 400, error: 'Only failed video tasks can be polled again' };
   }
   if (!hasProviderTaskId(row)) {
-    return { ok: false, status: 400, error: '缺少厂商任务 ID，无法继续查询，请重新生成' };
+    return { ok: false, status: 400, error: 'Missing provider task ID, cannot poll again; please regenerate' };
   }
 
   const now = new Date().toISOString();
@@ -526,7 +526,7 @@ function resumeFailedVideoPoll(db, log, videoGenId) {
     taskId = task.id;
     db.prepare('UPDATE video_generations SET task_id = ?, updated_at = ? WHERE id = ?').run(taskId, now, id);
   }
-  taskService.updateTaskStatus(db, taskId, 'processing', 10, '继续查询上游任务…');
+  taskService.updateTaskStatus(db, taskId, 'processing', 10, 'Polling the upstream task again...');
   try {
     db.prepare('UPDATE async_tasks SET error = NULL WHERE id = ?').run(taskId);
   } catch (_) {}
@@ -544,7 +544,7 @@ function resumeFailedVideoPoll(db, log, videoGenId) {
   return { ok: true, item: getById(db, id) };
 }
 
-/** 启动时恢复 processing 视频任务；无 provider_task_id 的视为中断 */
+/** On startup, resume processing video tasks; ones without a provider_task_id count as interrupted */
 function resumeProcessingVideoGenerations(db, log) {
   const stuck = db
     .prepare(
@@ -553,7 +553,7 @@ function resumeProcessingVideoGenerations(db, log) {
          AND (provider_task_id IS NULL OR TRIM(provider_task_id) = '')`
     )
     .all();
-  const stuckMsg = '服务重启后无法恢复轮询（缺少厂商任务 ID），请重新生成';
+  const stuckMsg = 'Polling cannot be resumed after the service restart (missing provider task ID), please regenerate';
   for (const s of stuck) {
     const now = new Date().toISOString();
     setVideoGenFailed(db, s.id, stuckMsg, now);
@@ -604,8 +604,8 @@ async function processVideoGeneration(db, log, videoGenId) {
       : path.join(process.cwd(), cfg.storage?.local_path || './data/storage');
     const config = videoClient.getDefaultVideoConfig(db, row.model);
     if (!config) {
-      setVideoGenFailed(db, videoGenId, '未配置视频模型', now);
-      if (row.task_id) taskService.updateTaskError(db, row.task_id, '未配置视频模型');
+      setVideoGenFailed(db, videoGenId, 'No video model configured', now);
+      if (row.task_id) taskService.updateTaskError(db, row.task_id, 'No video model configured');
       return;
     }
     let reference_urls = null;
@@ -615,13 +615,13 @@ async function processVideoGeneration(db, log, videoGenId) {
         if (!Array.isArray(reference_urls)) reference_urls = null;
       } catch (_) {}
     }
-    // 优先使用分镜自身的镜头时长（storyboard.duration），其次用 video_generations.duration
+    // Prefer the storyboard's own shot duration (storyboard.duration), then video_generations.duration
     let effectiveDuration = row.duration || null;
     if (row.storyboard_id) {
       const sb = db.prepare('SELECT duration FROM storyboards WHERE id = ?').get(row.storyboard_id);
       if (sb && sb.duration > 0) {
         effectiveDuration = sb.duration;
-        log.info('使用分镜镜头时长', { storyboard_id: row.storyboard_id, duration: effectiveDuration, video_gen_id: videoGenId });
+        log.info('Using the storyboard shot duration', { storyboard_id: row.storyboard_id, duration: effectiveDuration, video_gen_id: videoGenId });
       }
     }
     let aspectForVideo = row.aspect_ratio;
@@ -643,9 +643,9 @@ async function processVideoGeneration(db, log, videoGenId) {
     }
     const rowForAspect = { ...row, aspect_ratio: aspectForVideo || row.aspect_ratio };
     const hasOmniRefs = !!(reference_urls && reference_urls.length > 0);
-    // DashScope 各模型分支读帧/读参考图互不相交（kf2v/i2v 只读帧，vace/r2v 只读参考图），
-    // 传统模式下参考图列表就是分镜主图本身，不能因参考图非空而丢掉首帧/尾帧。
-    // 协议判定与 videoClient.resolveVideoProtocol/inferVideoProtocol 同口径（显式 api_protocol 优先）。
+    // Each DashScope model branch reads frames / reference images without overlap (kf2v/i2v read frames only, vace/r2v read reference images only),
+    // In classic mode the reference image list is the storyboard main image itself; a non-empty list must not drop the first/last frame.
+    // Protocol detection matches videoClient.resolveVideoProtocol/inferVideoProtocol (an explicit api_protocol wins).
     const explicitProtocol = String(config.api_protocol || '').trim().toLowerCase();
     const dashscopeFrames = explicitProtocol
       ? explicitProtocol === 'dashscope'
@@ -656,7 +656,7 @@ async function processVideoGeneration(db, log, videoGenId) {
         row.task_id,
         'processing',
         5,
-        `正在上传 ${reference_urls.length} 张参考图到图床…`
+        `Uploading ${reference_urls.length} reference images to the image host...`
       );
     }
     const result = await videoClient.callVideoApi(db, log, {
@@ -704,8 +704,8 @@ async function processVideoGeneration(db, log, videoGenId) {
       await pollProviderTaskAndFinalize(db, log, videoGenId, row, rowForAspect, result.task_id, config);
       return;
     }
-    setVideoGenFailed(db, videoGenId, '未返回 task_id 或 video_url', now2);
-    if (row.task_id) taskService.updateTaskError(db, row.task_id, '未返回 task_id 或 video_url');
+    setVideoGenFailed(db, videoGenId, 'No task_id or video_url returned', now2);
+    if (row.task_id) taskService.updateTaskError(db, row.task_id, 'No task_id or video_url returned');
   } catch (err) {
     const now2 = new Date().toISOString();
     setVideoGenFailed(db, videoGenId, err.message, now2);
@@ -731,7 +731,7 @@ function createGeneration(db, log, body) {
     }
   }
   const model = body.model ?? null;
-  // 按模型解析真实厂商，避免默认写成 chatfire 导致后续鉴权判断偏差
+  // Resolve the real provider by model, so the default chatfire value does not skew later auth decisions
   const matched = videoClient.getDefaultVideoConfig(db, model || undefined);
   const provider = body.provider || matched?.provider || 'chatfire';
   const resolvedModel = model || matched?.default_model || null;

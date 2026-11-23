@@ -1,6 +1,6 @@
 /**
- * TTS 语音合成服务
- * 支持多种 TTS 接口：minimax、edge-tts（本地）、通用 HTTP
+ * TTS speech synthesis service
+ * Supports several TTS interfaces: minimax, edge-tts (local), generic HTTP
  */
 const https = require('https');
 const http = require('http');
@@ -9,7 +9,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 
 /**
- * 使用 MiniMax T2A v2 合成语音
+ * Synthesize speech with MiniMax T2A v2
  */
 async function synthesizeWithMinimax(text, voiceId, apiKey, groupId, model) {
   const body = JSON.stringify({
@@ -55,7 +55,7 @@ async function synthesizeWithMinimax(text, voiceId, apiKey, groupId, model) {
           return;
         }
         const audioHex = data.data?.audio;
-        if (!audioHex) { reject(new Error('MiniMax TTS 未返回音频')); return; }
+        if (!audioHex) { reject(new Error('MiniMax TTS returned no audio')); return; }
         resolve(Buffer.from(audioHex, 'hex'));
       });
     });
@@ -66,7 +66,7 @@ async function synthesizeWithMinimax(text, voiceId, apiKey, groupId, model) {
 }
 
 /**
- * 使用 OpenAI TTS API 合成语音（兼容所有 OpenAI 格式的代理）
+ * Synthesize speech with the OpenAI TTS API (compatible with all OpenAI-format proxies)
  * POST {base_url}/audio/speech  body: { model, input, voice, response_format, speed }
  */
 async function synthesizeWithOpenai(text, voice, apiKey, baseUrl, model, speed) {
@@ -104,7 +104,7 @@ async function synthesizeWithOpenai(text, voice, apiKey, baseUrl, model, speed) 
         resolve(buf);
       });
     });
-    const timer = setTimeout(() => { req.destroy(); reject(new Error('OpenAI TTS 请求超时')); }, 120000);
+    const timer = setTimeout(() => { req.destroy(); reject(new Error('OpenAI TTS request timed out')); }, 120000);
     req.on('error', (e) => { clearTimeout(timer); reject(e); });
     req.on('close', () => clearTimeout(timer));
     req.write(body);
@@ -113,23 +113,23 @@ async function synthesizeWithOpenai(text, voice, apiKey, baseUrl, model, speed) 
 }
 
 /**
- * 合成 TTS 并保存到本地文件
+ * Synthesize TTS and save it to a local file
  * @returns {{ local_path: string, audio_url: string }}
  */
 async function synthesize(db, log, { text, storyboard_id, config, storage_base, voice_id, speed }) {
-  if (!text || !text.trim()) throw new Error('text 不能为空');
+  if (!text || !text.trim()) throw new Error('text must not be empty');
   const aiConfigService = require('./aiConfigService');
   const ttsConfig = config || (() => {
     const configs = aiConfigService.listConfigs(db, 'tts');
     const active = configs.filter((c) => c.is_active);
     return active.find((c) => c.is_default) || active[0];
   })();
-  if (!ttsConfig) throw new Error('未配置 TTS 模型，请在「AI 配置」中添加 service_type=tts 的配置');
+  if (!ttsConfig) throw new Error('No TTS model configured; please add a config with service_type=tts in "AI Config"');
 
   const provider = (ttsConfig.provider || '').toLowerCase();
   let ttsSettings = {};
   try { ttsSettings = JSON.parse(ttsConfig.settings || '{}'); } catch (_) {}
-  // 外部传入的 voice_id / speed 优先（海外化场景），否则取配置值
+  // An externally passed voice_id / speed wins (overseas scenario), otherwise use the config values
   const voiceId = voice_id || ttsConfig.voice_id || ttsSettings.voice_id || '';
   const groupId = ttsConfig.group_id || ttsSettings.group_id || '';
   const ttsModel = ttsConfig.default_model || (Array.isArray(ttsConfig.model) ? ttsConfig.model[0] : ttsConfig.model) || '';
@@ -155,17 +155,17 @@ async function synthesize(db, log, { text, storyboard_id, config, storage_base, 
       finalSpeed
     );
   } else {
-    throw new Error(`不支持的 TTS provider: ${provider}，目前支持 openai、minimax`);
+    throw new Error(`Unsupported TTS provider: ${provider}; currently openai and minimax are supported`);
   }
 
-  // 保存到本地
+  // Save locally
   const audioDir = path.join(storage_base, 'audio');
   if (!fs.existsSync(audioDir)) fs.mkdirSync(audioDir, { recursive: true });
   const filename = `tts_sb${storyboard_id || 'x'}_${randomUUID().slice(0, 8)}.mp3`;
   const filePath = path.join(audioDir, filename);
   fs.writeFileSync(filePath, audioBuffer);
   const localPath = `audio/${filename}`;
-  log.info('[TTS] 合成完成', { storyboard_id, local_path: localPath, provider });
+  log.info('[TTS] Synthesis done', { storyboard_id, local_path: localPath, provider });
   try { const cs = require('./cloudService'); cs.reportUsage('tts', ttsModel || '', '', 0); } catch (_) {}
   return { local_path: localPath };
 }

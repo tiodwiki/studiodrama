@@ -4,7 +4,7 @@ const { runNode, confirmRun } = require('../src/services/freeCanvas/run');
 
 function scriptGraph() {
   return {
-    nodes: [{ id: 's', type: 'script', status: 'idle', data: { title: '甲', premise: '前提', text: '' } }],
+    nodes: [{ id: 's', type: 'script', status: 'idle', data: { title: 'A', premise: 'Premise', text: '' } }],
     edges: [],
   };
 }
@@ -15,31 +15,31 @@ describe('free canvas text run', () => {
     const graph = scriptGraph();
     const result = await runNode(graph, { node_ids: ['s'], action: 'generate_text' }, {
       hasTextModel: () => false,
-      completeText: async () => { called += 1; return '正文'; },
+      completeText: async () => { called += 1; return 'Body text'; },
     });
     assert.equal(result.ok, false);
-    assert.equal(result.error, '请先在 AI 配置里添加对应模型');
+    assert.equal(result.error, 'Please add the corresponding model in AI Config first');
     assert.equal(called, 0);
     assert.equal(graph.nodes.length, 1);
     assert.equal(graph.nodes[0].data.text, '');
   });
 
   it('writes script text and splits storyboards without keeping a failed batch', async () => {
-    const written = await runNode(scriptGraph(), { node_ids: ['s'], action: 'generate_text', instruction: '短一点' }, {
+    const written = await runNode(scriptGraph(), { node_ids: ['s'], action: 'generate_text', instruction: 'Shorter' }, {
       hasTextModel: () => true,
       completeText: async (prompt) => {
-        assert.match(prompt, /前提/);
-        assert.match(prompt, /短一点/);
-        return '正文';
+        assert.match(prompt, /Premise/);
+        assert.match(prompt, /Shorter/);
+        return 'Body text';
       },
     });
     assert.equal(written.ok, true);
-    assert.equal(written.graph.nodes[0].data.text, '正文');
+    assert.equal(written.graph.nodes[0].data.text, 'Body text');
     assert.equal(written.graph.nodes[0].status, 'succeeded');
 
     const split = await runNode(written.graph, { node_ids: ['s'], action: 'split_storyboards' }, {
       hasTextModel: () => true,
-      completeText: async () => '说明 [{"action":"推门","dialogue":"谁","prompt":"夜","duration":5},{"action":"回头","dialogue":"我","prompt":"灯","duration":3}]',
+      completeText: async () => 'Note: [{"action":"Push the door open","dialogue":"Who","prompt":"Night","duration":5},{"action":"Turn back","dialogue":"Me","prompt":"Lamp","duration":3}]',
     });
     assert.equal(split.ok, true);
     const boards = split.graph.nodes.filter((node) => node.type === 'storyboard');
@@ -52,11 +52,11 @@ describe('free canvas text run', () => {
       completeText: async () => '[]',
     });
     assert.equal(again.ok, false);
-    assert.equal(again.error, '这个剧本已经有分镜');
+    assert.equal(again.error, 'This script already has storyboards');
     assert.equal(split.graph.nodes.length, 3);
 
     const tooMany = await runNode(scriptGraph(), { node_ids: ['s'], action: 'split_storyboards' }, {
-      completeText: async () => JSON.stringify(Array.from({ length: 31 }, () => ({ action: '走' }))),
+      completeText: async () => JSON.stringify(Array.from({ length: 31 }, () => ({ action: 'Walk' }))),
     });
     assert.equal(tooMany.ok, false);
     assert.equal(tooMany.graph, undefined);
@@ -71,8 +71,8 @@ describe('free canvas text run', () => {
   it('asks before creating images and does not call the provider early', async () => {
     const graph = {
       nodes: [
-        { id: 'a', type: 'image', status: 'idle', data: { prompt: '门' } },
-        { id: 'b', type: 'image', status: 'idle', data: { prompt: '窗' } },
+        { id: 'a', type: 'image', status: 'idle', data: { prompt: 'Door' } },
+        { id: 'b', type: 'image', status: 'idle', data: { prompt: 'Window' } },
         { id: 'v', type: 'video', status: 'idle', data: {} },
       ],
       edges: [],
@@ -92,7 +92,7 @@ describe('free canvas text run', () => {
       createVideo: async () => { throw new Error('should not run'); },
     });
     assert.equal(blocked.ok, false);
-    assert.equal(blocked.error, '还有未确认的生成');
+    assert.equal(blocked.error, 'There are unconfirmed generations');
 
     const cancelled = await confirmRun(pending.graph, false, {});
     assert.equal(cancelled.cancelled, true);

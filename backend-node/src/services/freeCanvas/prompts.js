@@ -68,7 +68,7 @@ function promptForImage(graph, nodeId) {
   return assemble(graph, node);
 }
 
-/** 视频节点全部上游参考媒体（图片/上传），按连线顺序，最多 9 张 */
+/** All upstream reference media (images / uploads) of a video node, in edge order, at most 9 */
 function upstreamMediaList(graph, nodeId) {
   const list = [];
   const seen = new Set();

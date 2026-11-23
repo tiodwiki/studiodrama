@@ -1,4 +1,4 @@
-// 角色库：与 Go character_library_service 对齐
+// Character library: aligned with Go character_library_service
 const path = require('path');
 const crypto = require('crypto');
 const imageClient = require('./imageClient');
@@ -78,7 +78,7 @@ function generateCharacterImage(db, log, cfg, characterId, modelName, style) {
     ? String(effectiveCfg.style.default_role_ratio)
     : (effectiveCfg?.style?.default_image_ratio ? 'image ratio: ' + effectiveCfg.style.default_image_ratio : '');
   prompt = appendPrompt(prompt, ratioText);
-  // 根据项目 aspect_ratio 动态计算图片尺寸，兜底 1920x1920
+  // Compute image dimensions dynamically from the project aspect_ratio, falling back to 1920x1920
   let imageSize = null;
   try {
     const meta = drama.metadata ? (typeof drama.metadata === 'string' ? JSON.parse(drama.metadata) : drama.metadata) : null;
@@ -103,10 +103,10 @@ function listLibraryItems(db, query) {
   let sql = 'FROM character_libraries WHERE deleted_at IS NULL';
   const params = [];
   if (query.global === '1' || query.global === 1) {
-    // 仅全局素材库（drama_id IS NULL）
+    // Only the global asset library (drama_id IS NULL)
     sql += ' AND drama_id IS NULL';
   } else if (query.drama_id != null && query.drama_id !== '') {
-    // 本剧资源库
+    // This drama's asset library
     sql += ' AND drama_id = ?';
     params.push(Number(query.drama_id));
   }
@@ -226,20 +226,20 @@ function uploadCharacterImage(db, log, characterId, imageUrl, opts = {}) {
   return { ok: true };
 }
 
-/** local_path → image_url 兜底：避免旧库 NOT NULL 约束报错 */
+/** local_path → image_url fallback: avoid NOT NULL constraint errors from the old library */
 function resolveImageUrl(image_url, local_path) {
   if (image_url && !image_url.startsWith('data:')) return image_url;
   if (local_path) return `/static/${local_path}`;
   return image_url || null;
 }
 
-// 加入本剧资源库（带 drama_id）
+// Add to this drama's asset library (with drama_id)
 function addCharacterToLibrary(db, log, characterId, category) {
   const charRow = db.prepare('SELECT * FROM characters WHERE id = ? AND deleted_at IS NULL').get(Number(characterId));
   if (!charRow) return { ok: false, error: 'character not found' };
   const drama = db.prepare('SELECT id FROM dramas WHERE id = ? AND deleted_at IS NULL').get(charRow.drama_id);
   if (!drama) return { ok: false, error: 'unauthorized' };
-  if (!charRow.image_url && !charRow.local_path) return { ok: false, error: '角色还没有形象图片' };
+  if (!charRow.image_url && !charRow.local_path) return { ok: false, error: 'The character has no portrait image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(charRow.image_url, charRow.local_path);
   const fields = {
@@ -270,11 +270,11 @@ function addCharacterToLibrary(db, log, characterId, category) {
   return { ok: true, item: getLibraryItem(db, String(info.lastInsertRowid)), duplicated: false };
 }
 
-// 加入全局素材库（drama_id = NULL）
+// Add to the global asset library (drama_id = NULL)
 function addCharacterToMaterialLibrary(db, log, characterId) {
   const charRow = db.prepare('SELECT * FROM characters WHERE id = ? AND deleted_at IS NULL').get(Number(characterId));
   if (!charRow) return { ok: false, error: 'character not found' };
-  if (!charRow.image_url && !charRow.local_path) return { ok: false, error: '角色还没有形象图片' };
+  if (!charRow.image_url && !charRow.local_path) return { ok: false, error: 'The character has no portrait image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(charRow.image_url, charRow.local_path);
   const fields = {
@@ -348,14 +348,14 @@ function deleteCharacter(db, log, characterId) {
 }
 
 /**
- * 批量生成角色图片（与 Go BatchGenerateCharacterImages 对齐：为每个角色单独起一个异步任务并发生成）
+ * Batch-generate character images (aligned with Go BatchGenerateCharacterImages: start a separate async task and generate for each character)
  */
 function batchGenerateCharacterImages(db, log, cfg, characterIds, modelName, style) {
   const ids = Array.isArray(characterIds) ? characterIds.map((id) => String(id)) : [];
-  if (ids.length === 0) return { ok: false, error: 'character_ids 不能为空' };
-  if (ids.length > 10) return { ok: false, error: '单次最多生成10个角色' };
+  if (ids.length === 0) return { ok: false, error: 'character_ids cannot be empty' };
+  if (ids.length > 10) return { ok: false, error: 'At most 10 characters per batch' };
   log.info('Starting batch character four-view generation', { count: ids.length, model: modelName, character_ids: ids });
-  // 每个角色单独起一个异步任务，不阻塞响应
+  // Start a separate async task per character, without blocking the response
   for (const characterId of ids) {
     const charId = characterId;
     setImmediate(async () => {
@@ -393,51 +393,51 @@ function rowToItem(r) {
 }
 
 /**
- * 角色四视图生成：两步流程
- * Step 1: 文本AI将 appearance 转换为标准四视图绘图描述
- * Step 2: 图片AI根据描述生成 16:9 四格角色参考图
+ * Character four-view generation: two-step flow
+ * Step 1: the text AI converts appearance into a standard four-view drawing description
+ * Step 2: the image AI generates a 16:9 four-panel character reference image from the description
  */
 /**
- * 组装最终图片生成 prompt（布局指令 + 角色描述 + 风格 + 硬性要求）
- * 这是实际发给图片AI的完整 prompt，与 polished_prompt 字段内容一致。
+ * Assemble the final image generation prompt (layout instructions + character description + style + hard requirements)
+ * This is the complete prompt actually sent to the image AI, matching the polished_prompt field content.
  */
 /**
- * 从描述文本中识别性别，用于在英文约束里强调，防止图片 AI 生成错误性别。
+ * Detect gender from the description text, to emphasize it in the English constraints and prevent the image AI from generating the wrong gender.
  * @returns {'MALE'|'FEMALE'|null}
  */
 function detectGenderFromDescription(text) {
   if (!text) return null;
   const t = text;
 
-  // ── 第1层：最明确的性别词 ───────────────────────────────────────────
+  // ── Layer 1: most explicit gender words ───────────────────────────────────────────
   if (/男性|男生|男孩|男人|帅哥|先生/.test(t)) return 'MALE';
   if (/女性|女生|女孩|女人|美女|小姐|女士/.test(t)) return 'FEMALE';
 
-  // ── 第2层：亲属/称谓（复合词，误判率极低）────────────────────────
-  // 男：哥哥 大哥 二哥 老哥 / 兄长 兄弟 / 弟弟 老弟 小弟 /
-  //     爸爸 父亲 老爸 / 爷爷 老爷 大爷 / 叔叔 伯伯 舅舅
+  // ── Layer 2: kinship/titles (compound words, very low false-positive rate)────────────────────────
+  // Male: older brother / elder brother / younger brother /
+  //     father / grandfather / uncle
   if (/哥哥|大哥|二哥|老哥|小哥|兄长|兄弟|弟弟|老弟|小弟|爸爸|父亲|老爸|爷爷|老爷|叔叔|伯伯|舅舅/.test(t)) return 'MALE';
-  // 女：姐姐 大姐 二姐 / 妹妹 小妹 / 妈妈 母亲 老妈 /
-  //     奶奶 姑姑 婶婶 阿姨
+  // Female: older sister / younger sister / mother /
+  //     grandmother / aunt
   if (/姐姐|大姐|二姐|老姐|小姐姐|妹妹|小妹|大妹|妈妈|母亲|老妈|奶奶|姑姑|婶婶|阿姨/.test(t)) return 'FEMALE';
 
-  // ── 第3层：角色定位词 ──────────────────────────────────────────────
+  // ── Layer 3: role-position words ──────────────────────────────────────────────
   if (/男主|男二|男三|男配|男反|男一号/.test(t)) return 'MALE';
   if (/女主|女二|女三|女配|女反|女一号/.test(t)) return 'FEMALE';
 
-  // ── 第4层：常见中文名字模式 ───────────────────────────────────────
-  // 「小/大/老/阿 + 典型男性用字」
-  // 典型男性字：明刚强磊军勇鹏龙伟超豪杰浩宇轩博远志峰涛
+  // ── Layer 4: common Chinese name patterns ───────────────────────────────────────
+  // "Xiao/Da/Lao/A + typical male characters"
+  // Typical male name characters: Ming, Gang, Qiang, Lei, Jun, Yong, Peng, Long, Wei, Chao, Hao, Jie, Hao, Yu, Xuan, Bo, Yuan, Zhi, Feng, Tao
   if (/小明|小刚|小强|小磊|小军|小勇|小鹏|小龙|小伟|小超|小豪|小杰|小浩|小宇|小轩|小博|小远|小志|小峰|小涛|大壮|阿强|阿勇|阿明|阿刚|阿豪|老刚|老强/.test(t)) return 'MALE';
-  // 「小/大/老/阿 + 典型女性用字」
-  // 典型女性字：美红花丽燕芳英敏静娟慧梅香秀玲萍云雪莹晴
+  // "Xiao/Da/Lao/A + typical female characters"
+  // Typical female name characters: Mei, Hong, Hua, Li, Yan, Fang, Ying, Min, Jing, Juan, Hui, Mei, Xiang, Xiu, Ling, Ping, Yun, Xue, Ying, Qing
   if (/小美|小红|小花|小丽|小燕|小芳|小英|小敏|小静|小娟|小慧|小梅|小香|小秀|小玲|小萍|小云|小雪|小莹|小晴|阿美|阿花|阿丽|阿燕|阿芳|阿英|阿梅/.test(t)) return 'FEMALE';
 
-  // ── 第5层：单字称谓（放最后，避免误判）───────────────────────────
-  // 只匹配单独作称谓出现的情况（前后有汉字边界或标点）
+  // ── Layer 5: single-character titles (last, to avoid false positives)───────────────────────────
+  // Only match when used alone as a title (with Chinese-character boundaries or punctuation around it)
   if (/[（(【「\s：:]哥[）)】」\s,，。！!]|^哥[,，。]|[他]哥\b/.test(t)) return 'MALE';
 
-  // ── 第6层：英文兜底 ────────────────────────────────────────────────
+  // ── Layer 6: English fallback ────────────────────────────────────────────────
   if (/\b(male|man|boy|gentleman|he|his)\b/i.test(t)) return 'MALE';
   if (/\b(female|woman|girl|lady|she|her)\b/i.test(t)) return 'FEMALE';
 
@@ -445,9 +445,9 @@ function detectGenderFromDescription(text) {
 }
 
 /**
- * @param {string} fourViewDescription 文本AI润色后的角色四格描述
- * @param {string} [styleEn] default_style_en 或 fallback default_style
- * @param {string} [styleZh] default_style_zh（可与 en 相同；相同时不重复输出英文行）
+ * @param {string} fourViewDescription the four-view character description polished by the text AI
+ * @param {string} [styleEn] default_style_en or fallback default_style
+ * @param {string} [styleZh] default_style_zh (may equal en; when identical, the English line is not repeated)
  */
 function buildFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
   const imageLayoutInstruction = promptI18n.getRoleGenerateImagePrompt();
@@ -455,7 +455,7 @@ function buildFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
   const en = (styleEn || '').trim();
 
   const styleLines = [];
-  if (zh) styleLines.push(`【画风·最高优先级】四格统一：${zh}`);
+  if (zh) styleLines.push(`[Art style — top priority] Unified across the four panels: ${zh}`);
   if (en && en !== zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
   else if (en && !zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
   const styleHeader = styleLines.length ? `${styleLines.join('\n')}\n\n` : '';
@@ -476,8 +476,8 @@ function buildFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
 }
 
 /**
- * 仅生成（并保存）角色四视图提示词，不触发图片生成。
- * 供前端「生成提示词」按钮调用，或提取角色后后台异步调用。
+ * Only generate (and save) the character four-view prompt; do not trigger image generation.
+ * Called by the frontend "Generate prompt" button, or asynchronously in the background after character extraction.
  * @returns {{ ok: boolean, polished_prompt?: string, error?: string }}
  */
 async function generateCharacterPromptOnly(db, log, cfg, characterId, modelName, style) {
@@ -500,9 +500,9 @@ async function generateCharacterPromptOnly(db, log, cfg, characterId, modelName,
   }
 
   const systemPrompt = promptI18n.getRolePolishPrompt(mergedCfg);
-  const userPrompt = `角色名称：${charRow.name}\n\n角色描述：\n${appearanceText}`;
+  const userPrompt = `Character name: ${charRow.name}\n\nCharacter description: \n${appearanceText}`;
 
-  log.info('[四视图提示词] 开始生成', { character_id: characterId, name: charRow.name });
+  log.info('[Four-view prompt] Generation started', { character_id: characterId, name: charRow.name });
 
   let fourViewDescription;
   try {
@@ -512,7 +512,7 @@ async function generateCharacterPromptOnly(db, log, cfg, characterId, modelName,
       max_tokens: 4000,
     });
   } catch (err) {
-    log.error('[四视图提示词] 文本AI失败，降级为外貌描述', { error: err.message });
+    log.error('[Four-view prompt] Text AI failed, falling back to the appearance description', { error: err.message });
     fourViewDescription = appearanceText;
   }
 
@@ -520,12 +520,12 @@ async function generateCharacterPromptOnly(db, log, cfg, characterId, modelName,
   const styleZh = (mergedCfg.style.default_style_zh || '').trim();
   const polishedPrompt = buildFourViewImagePrompt(fourViewDescription, styleEn, styleZh);
 
-  // 保存到 characters.polished_prompt
+  // Save to characters.polished_prompt
   db.prepare('UPDATE characters SET polished_prompt = ?, updated_at = ? WHERE id = ?').run(
     polishedPrompt, new Date().toISOString(), Number(characterId)
   );
 
-  log.info('[四视图提示词] 生成并保存完成', { character_id: characterId, length: polishedPrompt.length });
+  log.info('[Four-view prompt] Generated and saved', { character_id: characterId, length: polishedPrompt.length });
   return { ok: true, polished_prompt: polishedPrompt };
 }
 
@@ -542,11 +542,11 @@ async function generateCharacterFourViewImage(db, log, cfg, characterId, modelNa
   let imagePrompt;
 
   if (charRow.polished_prompt && String(charRow.polished_prompt).trim()) {
-    // 直接使用已保存的提示词（用户可能已编辑过）
+    // Use the saved prompt directly (the user may have edited it)
     imagePrompt = String(charRow.polished_prompt).trim();
-    log.info('[四视图] 使用已保存的 polished_prompt，跳过文字AI', { character_id: characterId });
+    log.info('[Four-view] Using the saved polished_prompt, skipping the text AI', { character_id: characterId });
   } else {
-    // 没有预生成提示词，临时生成（与 generateCharacterPromptOnly 同逻辑）
+    // No pre-generated prompt; generate one temporarily (same logic as generateCharacterPromptOnly)
     let appearanceText = '';
     if (charRow.appearance && String(charRow.appearance).trim()) {
       appearanceText = String(charRow.appearance).trim();
@@ -557,9 +557,9 @@ async function generateCharacterFourViewImage(db, log, cfg, characterId, modelNa
     }
 
     const systemPrompt = promptI18n.getRolePolishPrompt(mergedCfg);
-    const userPrompt = `角色名称：${charRow.name}\n\n角色描述：\n${appearanceText}`;
+    const userPrompt = `Character name: ${charRow.name}\n\nCharacter description: \n${appearanceText}`;
 
-    log.info('[四视图] Step1 开始生成四视图提示词', { character_id: characterId, name: charRow.name });
+    log.info('[Four-view] Step1: generating the four-view prompt', { character_id: characterId, name: charRow.name });
 
     let fourViewDescription;
     try {
@@ -569,7 +569,7 @@ async function generateCharacterFourViewImage(db, log, cfg, characterId, modelNa
         max_tokens: 4000,
       });
     } catch (err) {
-      log.error('[四视图] Step1 文本AI失败，降级为直接使用外貌描述', { error: err.message });
+      log.error('[Four-view] Step1 text AI failed, falling back to the appearance description directly', { error: err.message });
       fourViewDescription = appearanceText;
     }
 
@@ -577,14 +577,14 @@ async function generateCharacterFourViewImage(db, log, cfg, characterId, modelNa
     const styleZh = (mergedCfg.style.default_style_zh || '').trim();
     imagePrompt = buildFourViewImagePrompt(fourViewDescription, styleEn, styleZh);
 
-    // 顺带保存，供下次复用
+    // Save it as well, for reuse next time
     try {
       db.prepare('UPDATE characters SET polished_prompt = ?, updated_at = ? WHERE id = ?').run(
         imagePrompt, new Date().toISOString(), Number(characterId)
       );
     } catch (_) {}
 
-    log.info('[四视图] Step1 完成，开始Step2生图', { character_id: characterId });
+    log.info('[Four-view] Step1 done, starting Step2 image generation', { character_id: characterId });
   }
 
   const userNeg = imageClient.resolveAssetUserNegativeForApi(modelName, charRow.negative_prompt);
@@ -599,13 +599,13 @@ async function generateCharacterFourViewImage(db, log, cfg, characterId, modelNa
     user_negative_prompt: userNeg || undefined,
   });
 
-  log.info('[四视图] Step2 图片生成任务已提交', { character_id: characterId, image_gen_id: imageGen?.id });
+  log.info('[Four-view] Step2 image generation task submitted', { character_id: characterId, image_gen_id: imageGen?.id });
 
   return { ok: true, image_generation: imageGen };
 }
 
 /**
- * 从角色现有图片中反向提取外貌描述，更新 appearance 字段。
+ * Extract the appearance description back from the character's existing image and update the appearance field.
  */
 async function extractAppearanceFromImage(db, log, cfg, characterId) {
   const { generateTextWithVision, resolveEntityImageSource, EXTRACT_PROMPTS } = require('./aiClient');
@@ -616,7 +616,7 @@ async function extractAppearanceFromImage(db, log, cfg, characterId) {
   if (!charRow) return { ok: false, error: 'character not found' };
 
   const imgSrc = resolveEntityImageSource(charRow, cfg);
-  if (!imgSrc) return { ok: false, error: '该角色暂无参考图片，请先上传图片' };
+  if (!imgSrc) return { ok: false, error: 'This character has no reference image yet; please upload one first' };
 
   const { system: systemPrompt, user: userFn } = EXTRACT_PROMPTS.character;
   const userPrompt = userFn(charRow.name);
@@ -626,27 +626,27 @@ async function extractAppearanceFromImage(db, log, cfg, characterId) {
   try {
     appearance = await generateTextWithVision(db, log, 'text', userPrompt, systemPrompt, imgSrc, { max_tokens: 2000 });
   } catch (err) {
-    log.error('[extractAppearanceFromImage] AI 调用失败', { characterId, error: err.message });
+    log.error('[extractAppearanceFromImage] AI call failed', { characterId, error: err.message });
     const errMsg = /image|vision|visual|multimodal/i.test(err.message)
-      ? `AI 模型不支持图片识别，请在「AI 配置」中使用支持视觉的模型（如 GPT-4o、Gemini 1.5 等）【原始错误：${err.message.slice(0, 120)}】`
-      : `AI 分析失败：${err.message}`;
+      ? `The AI model does not support image recognition; please use a vision-capable model in "AI Config" (e.g. GPT-4o, Gemini 1.5)[original error: ${err.message.slice(0, 120)}]`
+      : `AI analysis failed: ${err.message}`;
     return { ok: false, error: errMsg };
   }
 
   if (isRefusalResponse(appearance)) {
-    log.warn('[extractAppearanceFromImage] 模型拒绝描述真人', { characterId, result: appearance });
-    return { ok: false, error: '模型因安全策略拒绝描述图中人物面部特征。建议：①使用 Gemini 模型（限制较少）；②手动填写外貌描述；③上传卡通/插画风格的参考图。' };
+    log.warn('[extractAppearanceFromImage] Model refused to describe a real person', { characterId, result: appearance });
+    return { ok: false, error: 'The model refused to describe the facial features of the person in the image due to safety policy. Suggestions: 1) use a Gemini model (fewer restrictions); 2) fill in the appearance description manually; 3) upload a cartoon/illustration-style reference image.' };
   }
 
   db.prepare('UPDATE characters SET appearance = ?, updated_at = ? WHERE id = ?')
     .run(appearance, new Date().toISOString(), Number(characterId));
 
-  log.info('[extractAppearanceFromImage] 外貌提取成功', { characterId, appearance_len: appearance.length });
+  log.info('[extractAppearanceFromImage] Appearance extracted successfully', { characterId, appearance_len: appearance.length });
   return { ok: true, appearance };
 }
 
 /**
- * 组成素材库可拉取的 http(s) 图片 URL：优先角色主图已为直链；否则用 storage.base_url + local_path 拼出（与图床/即梦回传直链二选一逻辑一致）
+ * Build an http(s) image URL the asset library can fetch: prefer the character main image if it is already a direct link; otherwise compose storage.base_url + local_path (consistent with the either/or logic of image host vs. Jimeng-returned direct links)
  */
 function buildCharacterPublicImageUrlForHub(charRow, cfg) {
   const img = (charRow.image_url || '').toString().trim();
@@ -661,7 +661,7 @@ function buildCharacterPublicImageUrlForHub(charRow, cfg) {
     return {
       ok: false,
       error:
-        '角色主图非 http(s) 直链且未配置 storage.base_url，无法组成素材库可拉取的图片 URL（请将主图设为图床/即梦返回地址，或配置本服务静态资源公网 base_url）',
+        'The character main image is not an http(s) direct link and storage.base_url is not configured, so no fetchable asset-library image URL can be built (set the main image to an image-host / Jimeng-returned address, or configure this service\'s public static-asset base_url)',
     };
   }
   if (lp) {
@@ -677,7 +677,7 @@ function buildCharacterPublicImageUrlForHub(charRow, cfg) {
   }
   const fallback = resolveImageUrl(charRow.image_url, charRow.local_path);
   if (/^https?:\/\//i.test(fallback)) return { ok: true, url: fallback };
-  return { ok: false, error: '角色缺少素材库可用的图片（需 http(s) 图链或 local_path + 公网 base_url）' };
+  return { ok: false, error: 'The character has no image usable by the asset library (needs an http(s) image link or local_path + public base_url)' };
 }
 
 function storageRootPath(cfg) {
@@ -685,7 +685,7 @@ function storageRootPath(cfg) {
   return path.isAbsolute(raw) ? raw : path.join(process.cwd(), raw);
 }
 
-/** 云端素材库无法拉取：非 http(s)、data:、localhost、常见内网等 */
+/** Cloud asset library cannot fetch: non-http(s), data:, localhost, common intranet addresses, etc. */
 function isNonPublicMaterialHubUrl(url) {
   const s = String(url || '').trim();
   if (!s) return true;
@@ -708,7 +708,7 @@ function isNonPublicMaterialHubUrl(url) {
   return false;
 }
 
-/** 与 image_proxy_cache 约定一致：有 local_path 用相对路径作 key；否则用 URL 哈希避免冲突 */
+/** Consistent with the image_proxy_cache convention: use the relative path as the key when local_path exists; otherwise use a URL hash to avoid collisions */
 function materialHubProxyCacheKey(charRow, imageUrl) {
   const lp = (charRow.local_path || '').toString().trim().replace(/^\/+/, '');
   if (lp) return lp;
@@ -724,23 +724,23 @@ function isHubAuthTokenError(msg) {
 }
 
 function formatSd2HubError(errMsg, hubCtx) {
-  let out = String(errMsg || '素材库创建素材失败');
+  let out = String(errMsg || 'Asset library failed to create the asset');
   if (!isHubAuthTokenError(out)) return out;
   const diag = hubCtx?.hubAuthDiag || {};
   const parts = [
-    `即梦2素材库拒绝了当前 Token（${out}）。`,
-    '请在「AI 配置」→「即梦2角色认证」中重新粘贴与 curl 测试完全相同的密钥并点击保存（勿带 Bearer 前缀、勿多空格）。',
-    '保存前可用「列出素材」验证；若列出成功而 SD2 仍失败，说明未保存或存在多条配置未设为默认。',
+    `The Jimeng 2 asset library rejected the current token (${out}).`,
+    'In "AI Config" → "Jimeng 2 character auth", re-paste the exact key that passed the curl test and click Save (no Bearer prefix, no extra spaces).',
+    'Before saving, you can verify with "List assets"; if listing succeeds but SD2 still fails, the config was not saved or multiple configs exist without a default.',
   ];
-  if (diag.db_config_id != null) parts.push(`当前读取的配置：id=${diag.db_config_id}${diag.db_config_name ? `「${diag.db_config_name}」` : ''}。`);
+  if (diag.db_config_id != null) parts.push(`Current config read: id=${diag.db_config_id}${diag.db_config_name ? `"${diag.db_config_name}"` : ''}。`);
   const fp = diag.token_fingerprint || hubCtx?.tokenFingerprint;
-  if (fp) parts.push(`Token 指纹：${fp}（请与 curl 测试通过时 Bearer 密钥的首尾字符对照是否一致）。`);
+  if (fp) parts.push(`Token fingerprint: ${fp} (compare with the first/last characters of the Bearer key that passed the curl test).`);
   return parts.join('');
 }
 
 /**
- * localhost / 内网 / 相对 URL 等：先查 image_proxy_cache，未命中则读本地文件上传图床，供即梦素材库拉取。
- * @param {{ forceLocalProxy?: boolean }} [opts] - 为 true 时跳过直链，强制用 local_path 上传图床（网关拉取火山/TOS 等失败时重试）
+ * localhost / intranet / relative URLs, etc.: check image_proxy_cache first; on a miss, read the local file and upload it to the image host for the Jimeng asset library to fetch.
+ * @param {{ forceLocalProxy?: boolean }} [opts] - when true, skip direct links and force uploading via local_path to the image host (retry when the gateway fails to fetch Volcengine/TOS, etc.)
  */
 async function ensurePublicRegisterImageUrlForMaterialHub(db, log, cfg, charRow, imageUrl, opts = {}) {
   const forceLocalProxy = !!opts.forceLocalProxy;
@@ -750,7 +750,7 @@ async function ensurePublicRegisterImageUrlForMaterialHub(db, log, cfg, charRow,
   const cacheKey = materialHubProxyCacheKey(charRow, imageUrl);
   const cached = await imageClient.getProxyCacheValidated(db, cacheKey, log, `sd2_char_${charRow.id}`);
   if (cached) {
-    log.info('[SD2认证] 使用图床缓存 URL', { character_id: charRow.id, cache_key: cacheKey });
+    log.info('[SD2 auth] Using image-host cached URL', { character_id: charRow.id, cache_key: cacheKey });
     return { ok: true, url: cached, via: 'cache' };
   }
   const storagePath = storageRootPath(cfg);
@@ -760,11 +760,11 @@ async function ensurePublicRegisterImageUrlForMaterialHub(db, log, cfg, charRow,
     return {
       ok: false,
       error:
-        '角色图为本机或内网地址，已尝试上传到中转图床失败（请确认 storage.local_path 下文件存在，且 image_proxy 配置可用）',
+        'The character image is a local or intranet address; uploading to the relay image host failed (please confirm the file exists under storage.local_path and the image_proxy config works)',
     };
   }
   imageClient.setProxyCache(db, cacheKey, proxyUrl);
-  log.info('[SD2认证] 已上传图床供素材库拉取', { character_id: charRow.id, cache_key: cacheKey });
+  log.info('[SD2 auth] Uploaded to the image host for the asset library to fetch', { character_id: charRow.id, cache_key: cacheKey });
   return { ok: true, url: proxyUrl, via: 'upload' };
 }
 
@@ -787,15 +787,15 @@ function resolveSd2RegisterProvider(cfg, db, log) {
 
 function sd2ConfigMissingError(hubCtx, arkCtx) {
   const parts = [
-    '未配置 SD2 认证，请在「AI 配置」中任选其一：',
-    '① 添加「即梦2角色认证」（网关 URL + Token）；',
-    '② 或在「SD2 资产管理」点击「保存到 AI 配置」，填写 AK/SK 与默认资产组 Id。',
+    'SD2 auth is not configured; in "AI Config", choose one of the following:',
+    '1) Add "Jimeng 2 character auth" (gateway URL + token);',
+    '2) Or in "SD2 asset management", click "Save to AI Config" and fill in the AK/SK and default asset group Id.',
   ];
   if (arkCtx?.diag?.missing) {
-    parts.push(`（ModelArk 配置不完整：缺少 ${arkCtx.diag.missing}）`);
+    parts.push(`(ModelArk config incomplete: missing ${arkCtx.diag.missing})`);
   }
   if (!hubCtx?.token && arkCtx?.diag?.db_model_ark_row_found === false) {
-    parts.push('（当前未找到已保存的 ModelArk 资产库配置）');
+    parts.push('(No saved ModelArk asset library config found)');
   }
   return parts.join('');
 }
@@ -804,13 +804,13 @@ async function prepareCharacterRegisterImage(db, log, cfg, characterId) {
   const charRow = db.prepare('SELECT * FROM characters WHERE id = ? AND deleted_at IS NULL').get(Number(characterId));
   if (!charRow) return { ok: false, error: 'character not found' };
   if (!charRow.image_url && !charRow.local_path) {
-    return { ok: false, error: '角色还没有形象图片' };
+    return { ok: false, error: 'The character has no portrait image yet' };
   }
   const urlOut = buildCharacterPublicImageUrlForHub(charRow, cfg);
   if (!urlOut.ok) return urlOut;
   const imageUrl = urlOut.url;
   if (String(imageUrl).startsWith('data:')) {
-    return { ok: false, error: '不支持 base64 图片注册，请先使用上传或外网图链' };
+    return { ok: false, error: 'base64 image registration is not supported; please use an upload or an external image link first' };
   }
   const pub = await ensurePublicRegisterImageUrlForMaterialHub(db, log, cfg, charRow, imageUrl);
   if (!pub.ok) return pub;
@@ -849,7 +849,7 @@ async function registerCharacterViaJimengHub(db, log, cfg, characterId, hubCtx, 
   const { charRow, imageUrl, registerImageUrl: initialUrl, pub, assetName } = prep;
   let registerImageUrl = initialUrl;
   const registerUrlLooksPrivate = isNonPublicMaterialHubUrl(imageUrl);
-  log.info('[SD2认证][hub] 请求参数摘要', {
+  log.info('[SD2 auth][hub] Request parameter summary', {
     character_id: Number(characterId),
     character_name: charRow.name,
     drama_id: charRow.drama_id,
@@ -874,13 +874,13 @@ async function registerCharacterViaJimengHub(db, log, cfg, characterId, hubCtx, 
     let errMsg = formatSd2HubError(createRes.error, hubCtx);
     if (isHubDownloadMediaError(createRes.error)) {
       errMsg +=
-        ' 【说明】素材库会从云端访问你提交的「图片 URL」。火山引擎/即梦临时链常无法被网关拉取，本服务已尝试用本地图上传中转图床；若仍失败请检查 local_path 文件是否存在、图床是否可用，或换百度图床等公网直链。';
+        ' [Note]The asset library accesses your submitted "image URL" from the cloud. Volcengine/Jimeng temporary links often cannot be fetched by the gateway; this service already tried uploading the local image to the relay image host; if it still fails, check whether the local_path file exists, whether the image host works, or switch to a public direct link such as a Baidu image host.';
     }
     return { ok: false, error: errMsg };
   }
   const created = createRes.data;
   const assetId = created.id;
-  if (!assetId) return { ok: false, error: '素材库返回缺少素材 id' };
+  if (!assetId) return { ok: false, error: 'The asset library returned no asset id' };
 
   const basePayload = buildSeedance2BasePayload(charRow, assetId, created, registerImageUrl, 'hub');
   db.prepare('UPDATE characters SET seedance2_asset = ?, updated_at = ? WHERE id = ?').run(
@@ -909,14 +909,14 @@ async function registerCharacterViaJimengHub(db, log, cfg, characterId, hubCtx, 
     nextPayload.updated_at,
     Number(characterId)
   );
-  log.info('[SD2认证][hub] 素材已登记', { characterId, hub_asset_id: assetId, status: nextPayload.status });
+  log.info('[SD2 auth][hub] Asset registered', { characterId, hub_asset_id: assetId, status: nextPayload.status });
   return { ok: true, seedance2_asset: nextPayload };
 }
 
 async function registerCharacterViaModelArk(db, log, cfg, characterId, arkCtx, prep) {
   const { charRow, imageUrl, registerImageUrl: initialUrl, pub, assetName } = prep;
   let registerImageUrl = initialUrl;
-  log.info('[SD2认证][model_ark] 请求参数摘要', {
+  log.info('[SD2 auth][model_ark] Request parameter summary', {
     character_id: Number(characterId),
     character_name: charRow.name,
     drama_id: charRow.drama_id,
@@ -947,12 +947,12 @@ async function registerCharacterViaModelArk(db, log, cfg, characterId, arkCtx, p
   if (!createRes.ok) {
     return {
       ok: false,
-      error: `ModelArk 创建资产失败：${String(createRes.error || '').slice(0, 1500)}`,
+      error: `ModelArk failed to create the asset: ${String(createRes.error || '').slice(0, 1500)}`,
     };
   }
   const created = createRes.data;
   const assetId = created.id;
-  if (!assetId) return { ok: false, error: 'ModelArk 返回缺少资产 Id' };
+  if (!assetId) return { ok: false, error: 'ModelArk returned no asset Id' };
 
   const basePayload = buildSeedance2BasePayload(charRow, assetId, created, registerImageUrl, 'model_ark');
   db.prepare('UPDATE characters SET seedance2_asset = ?, updated_at = ? WHERE id = ?').run(
@@ -976,13 +976,13 @@ async function registerCharacterViaModelArk(db, log, cfg, characterId, arkCtx, p
     nextPayload.updated_at,
     Number(characterId)
   );
-  log.info('[SD2认证][model_ark] 素材已登记', { characterId, hub_asset_id: assetId, status: nextPayload.status });
+  log.info('[SD2 auth][model_ark] Asset registered', { characterId, hub_asset_id: assetId, status: nextPayload.status });
   return { ok: true, seedance2_asset: nextPayload };
 }
 
 /**
- * 注册角色主图为 Seedance 2.0 可用 asset 引用。
- * 优先即梦2角色认证（hub）；否则使用已保存的 ModelArk 官方资产库配置。
+ * Register the character main image as a Seedance 2.0 asset reference.
+ * Prefer Jimeng 2 character auth (hub); otherwise use the saved official ModelArk asset library config.
  */
 async function registerCharacterJimengMaterialAsset(db, log, cfg, characterId) {
   const route = resolveSd2RegisterProvider(cfg, db, log);
@@ -1003,7 +1003,7 @@ async function refreshCharacterJimengMaterialAsset(db, log, cfg, characterId) {
   const prev = readSeedance2AssetJson(charRow.seedance2_asset);
   const assetId = prev?.hub_asset_id;
   if (!assetId) {
-    return { ok: false, error: '暂未取得素材 id，请先完成 SD2 认证' };
+    return { ok: false, error: 'No asset id obtained yet; please complete SD2 auth first' };
   }
 
   const provider = String(prev?.sd2_provider || '').toLowerCase() === 'model_ark' ? 'model_ark' : 'hub';
@@ -1011,7 +1011,7 @@ async function refreshCharacterJimengMaterialAsset(db, log, cfg, characterId) {
   if (provider === 'model_ark') {
     const arkCtx = modelArkAssetConfigService.buildModelArkContext(db, log);
     if (!arkCtx.ready) {
-      return { ok: false, error: '未找到有效的 ModelArk 资产库配置，无法刷新认证状态' };
+      return { ok: false, error: 'No valid ModelArk asset library config found; cannot refresh the auth status' };
     }
     const r = await modelArkAssetConfigService.getAsset(arkCtx, assetId, log);
     if (!r.ok) return { ok: false, error: r.error };
@@ -1019,7 +1019,7 @@ async function refreshCharacterJimengMaterialAsset(db, log, cfg, characterId) {
   } else {
     const hubCtx = jimengMaterialHubService.buildHubContext(cfg, db, log);
     if (!hubCtx.token) {
-      return { ok: false, error: '未配置即梦2角色认证：请在「AI 配置」中填写 Token' };
+      return { ok: false, error: 'Jimeng 2 character auth is not configured: please fill in the token in "AI Config"' };
     }
     const r = await jimengMaterialHubService.getAsset(hubCtx, assetId, log);
     if (!r.ok) return { ok: false, error: r.error };

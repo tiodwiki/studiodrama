@@ -1,4 +1,4 @@
-// 场景：与 Go scene_handler + storyboard_composition 对齐
+// Scenes: aligned with Go scene_handler + storyboard_composition
 const imageClient = require('./imageClient');
 const aiClient = require('./aiClient');
 const promptI18n = require('./promptI18n');
@@ -76,7 +76,7 @@ function createScene(db, log, dramaId, req) {
     log.info('Scene created', { scene_id: info.lastInsertRowid, drama_id: dramaId, episode_id: episodeId });
     return getSceneById(db, info.lastInsertRowid);
   } catch (e) {
-    // 老库可能没有 episode_id 列，降级为不含 episode_id 的 INSERT
+    // Older libraries may not have an episode_id column; fall back to an INSERT without episode_id
     if ((e.message || '').includes('episode_id')) {
       const info = db.prepare(
         `INSERT INTO scenes (drama_id, location, time, prompt, image_url, local_path, storyboard_count, status, created_at, updated_at)
@@ -147,8 +147,8 @@ function getSceneById(db, id) {
 }
 
 /**
- * 将文字AI的四视图描述 + 布局指令 + 风格 合并为完整的图片AI提示词
- * 与角色的 buildFourViewImagePrompt 对应（画风置顶 + 尾部重申）
+ * Merge the text AI's four-view description + layout instructions + style into a complete image prompt for the image AI
+ * Counterpart of the character buildFourViewImagePrompt (style pinned at the top + restated at the end)
  */
 function buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
   const imageLayoutInstruction = promptI18n.getSceneGenerateImagePrompt();
@@ -156,7 +156,7 @@ function buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
   const en = (styleEn || '').trim();
 
   const styleLines = [];
-  if (zh) styleLines.push(`【画风·最高优先级】四格统一：${zh}`);
+  if (zh) styleLines.push(`[Art style — top priority] Unified across the four panels: ${zh}`);
   if (en && en !== zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
   else if (en && !zh) styleLines.push(`MANDATORY ART STYLE (all 4 panels): ${en}.`);
   const styleHeader = styleLines.length ? `${styleLines.join('\n')}\n\n` : '';
@@ -169,7 +169,7 @@ function buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh) {
 }
 
 /**
- * 将文字AI的单图场景描述 + 布局指令 + 风格 合并为完整的图片AI提示词
+ * Merge the text AI's single-image scene description + layout instructions + style into a complete image prompt for the image AI
  */
 function buildSceneSingleImagePrompt(description, styleEn, styleZh) {
   const imageLayoutInstruction = promptI18n.getSceneGenerateSingleImagePrompt();
@@ -177,7 +177,7 @@ function buildSceneSingleImagePrompt(description, styleEn, styleZh) {
   const en = (styleEn || '').trim();
 
   const styleLines = [];
-  if (zh) styleLines.push(`【画风·最高优先级】${zh}`);
+  if (zh) styleLines.push(`[Art style — top priority] ${zh}`);
   if (en && en !== zh) styleLines.push(`MANDATORY ART STYLE: ${en}.`);
   else if (en && !zh) styleLines.push(`MANDATORY ART STYLE: ${en}.`);
   const styleHeader = styleLines.length ? `${styleLines.join('\n')}\n\n` : '';
@@ -190,11 +190,11 @@ function buildSceneSingleImagePrompt(description, styleEn, styleZh) {
 }
 
 /**
- * 仅生成（并保存）场景四视图完整图片提示词到 scenes.polished_prompt，不触发图片生成。
- * 与角色的 generateCharacterPromptOnly 对应：
- *   Step 1: 文字AI将 location/time/prompt(原始描述) → fourViewDescription
- *   Step 2: 拼接布局指令 + fourViewDescription + 硬性要求 → polished_prompt（完整英文图片提示词）
- * 供「提取场景后异步预生成」和「重新生成提示词」按钮调用。
+ * Only generate (and save) the complete four-view scene image prompt to scenes.polished_prompt; do not trigger image generation.
+ * Counterpart of the character generateCharacterPromptOnly:
+ *   Step 1: the text AI turns location/time/prompt (raw description) into fourViewDescription
+ *   Step 2: layout instructions + fourViewDescription + hard requirements are joined into polished_prompt (a complete English image prompt)
+ * Called by the "async pre-generate after scene extraction" and "regenerate prompt" buttons.
  */
 async function generateScenePromptOnly(db, log, cfg, sceneId, modelName, style) {
   const sceneRow = db.prepare(
@@ -211,17 +211,17 @@ async function generateScenePromptOnly(db, log, cfg, sceneId, modelName, style) 
   const rawPrompt = (sceneRow.prompt || '').trim();
   const fourViewCfg = mergedCfg;
 
-  // 构建文字AI输入（location + time + 原始描述）
+  // Build the text AI input (location + time + raw description)
   const sceneDesc = [
-    location ? `场景地点：${location}` : '',
-    time ? `时间/时段：${time}` : '',
-    rawPrompt ? `场景描述：${rawPrompt}` : '',
-  ].filter(Boolean).join('\n') || location || '未知场景';
+    location ? `Scene location: ${location}` : '',
+    time ? `Time / period: ${time}` : '',
+    rawPrompt ? `Scene description: ${rawPrompt}` : '',
+  ].filter(Boolean).join('\n') || location || 'Unknown scene';
 
   const systemPrompt = promptI18n.getScenePolishPrompt(fourViewCfg);
-  const userPrompt = `请根据以下场景信息，生成四格场景参考图的提示词：\n\n${sceneDesc}`;
+  const userPrompt = `Based on the scene information below, generate the prompt for a four-panel scene reference image:\n\n${sceneDesc}`;
 
-  log.info('[场景提示词] Step1 开始生成四视图描述', { scene_id: sceneId, location, time });
+  log.info('[Scene prompt] Step1: generating the four-view description', { scene_id: sceneId, location, time });
 
   let fourViewDescription;
   try {
@@ -230,12 +230,12 @@ async function generateScenePromptOnly(db, log, cfg, sceneId, modelName, style) 
       max_tokens: 4000,
     });
   } catch (err) {
-    log.error('[场景提示词] 文字AI失败', { error: err.message });
+    log.error('[Scene prompt] Text AI failed', { error: err.message });
     return { ok: false, error: err.message };
   }
 
   if (!fourViewDescription || !fourViewDescription.trim()) {
-    return { ok: false, error: 'AI返回内容为空' };
+    return { ok: false, error: 'AI returned empty content' };
   }
 
   const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
@@ -245,13 +245,13 @@ async function generateScenePromptOnly(db, log, cfg, sceneId, modelName, style) 
   db.prepare('UPDATE scenes SET polished_prompt = ?, updated_at = ? WHERE id = ?').run(
     polishedPrompt, new Date().toISOString(), Number(sceneId)
   );
-  log.info('[场景提示词] 生成并保存完成', { scene_id: sceneId, length: polishedPrompt.length });
+  log.info('[Scene prompt] Generated and saved', { scene_id: sceneId, length: polishedPrompt.length });
   return { ok: true, polished_prompt: polishedPrompt };
 }
 
 /**
- * 仅生成（并保存）场景单图完整图片提示词到 scenes.polished_prompt_single，不触发图片生成。
- * 与 generateScenePromptOnly 对应（四视图版本）。
+ * Only generate (and save) the complete single-image scene prompt to scenes.polished_prompt_single; do not trigger image generation.
+ * Counterpart of generateScenePromptOnly (the four-view version).
  */
 async function generateSceneSinglePromptOnly(db, log, cfg, sceneId, modelName, style) {
   const sceneRow = db.prepare(
@@ -268,15 +268,15 @@ async function generateSceneSinglePromptOnly(db, log, cfg, sceneId, modelName, s
   const rawPrompt = (sceneRow.prompt || '').trim();
 
   const sceneDesc = [
-    location ? `场景地点：${location}` : '',
-    time ? `时间/时段：${time}` : '',
-    rawPrompt ? `场景描述：${rawPrompt}` : '',
-  ].filter(Boolean).join('\n') || location || '未知场景';
+    location ? `Scene location: ${location}` : '',
+    time ? `Time / period: ${time}` : '',
+    rawPrompt ? `Scene description: ${rawPrompt}` : '',
+  ].filter(Boolean).join('\n') || location || 'Unknown scene';
 
   const systemPrompt = promptI18n.getScenePolishPromptSingle(mergedCfg);
-  const userPrompt = `请根据以下场景信息，生成单图场景参考图的提示词：\n\n${sceneDesc}`;
+  const userPrompt = `Based on the scene information below, generate the prompt for a single scene reference image:\n\n${sceneDesc}`;
 
-  log.info('[场景单图提示词] Step1 开始生成单图描述', { scene_id: sceneId, location, time });
+  log.info('[Scene single-image prompt] Step1: generating the single-image description', { scene_id: sceneId, location, time });
 
   let singleViewDescription;
   try {
@@ -285,12 +285,12 @@ async function generateSceneSinglePromptOnly(db, log, cfg, sceneId, modelName, s
       max_tokens: 4000,
     });
   } catch (err) {
-    log.error('[场景单图提示词] 文字AI失败', { error: err.message });
+    log.error('[Scene single-image prompt] Text AI failed', { error: err.message });
     return { ok: false, error: err.message };
   }
 
   if (!singleViewDescription || !singleViewDescription.trim()) {
-    return { ok: false, error: 'AI返回内容为空' };
+    return { ok: false, error: 'AI returned empty content' };
   }
 
   const styleEn = (mergedCfg.style.default_style_en || mergedCfg.style.default_style || '').trim();
@@ -300,15 +300,15 @@ async function generateSceneSinglePromptOnly(db, log, cfg, sceneId, modelName, s
   db.prepare('UPDATE scenes SET polished_prompt_single = ?, updated_at = ? WHERE id = ?').run(
     polishedPrompt, new Date().toISOString(), Number(sceneId)
   );
-  log.info('[场景单图提示词] 生成并保存完成', { scene_id: sceneId, length: polishedPrompt.length });
+  log.info('[Scene single-image prompt] Generated and saved', { scene_id: sceneId, length: polishedPrompt.length });
   return { ok: true, polished_prompt_single: polishedPrompt };
 }
 
 /**
- * 场景四视图生成：两步流程
- * Step 1: 文本AI将 location/time/prompt 转换为四格场景参考图描述
- * Step 2: 图片AI根据描述生成 16:9 四格场景参考图
- * 如果已有 polished_prompt（预生成的完整提示词），直接使用，跳过 Step 1
+ * Scene four-view generation: a two-step flow
+ * Step 1: the text AI turns location/time/prompt into a four-panel scene reference description
+ * Step 2: the image AI generates a 16:9 four-panel scene reference image from the description
+ * If a polished_prompt (pre-generated complete prompt) already exists, use it directly and skip Step 1
  */
 async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, style) {
   const sceneRow = db.prepare(
@@ -324,22 +324,22 @@ async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, styl
 
   if (sceneRow.polished_prompt && String(sceneRow.polished_prompt).trim()) {
     imagePrompt = String(sceneRow.polished_prompt).trim();
-    log.info('[场景四视图] 使用已保存的 polished_prompt，跳过文字AI', { scene_id: sceneId });
+    log.info('[Scene four-view] Using the saved polished_prompt, skipping the text AI', { scene_id: sceneId });
   } else {
     const location = (sceneRow.location || '').toString().trim();
     const time = (sceneRow.time || '').toString().trim();
     const rawPrompt = (sceneRow.prompt || '').toString().trim();
     const sceneDesc = [
-      location ? `场景地点：${location}` : '',
-      time ? `时间/时段：${time}` : '',
-      rawPrompt ? `场景描述：${rawPrompt}` : '',
+      location ? `Scene location: ${location}` : '',
+      time ? `Time / period: ${time}` : '',
+      rawPrompt ? `Scene description: ${rawPrompt}` : '',
     ].filter(Boolean).join('\n');
-    const inputText = sceneDesc || (location || '未知场景');
+    const inputText = sceneDesc || (location || 'Unknown scene');
 
     const systemPrompt = promptI18n.getScenePolishPrompt(mergedCfg);
-    const userMsg = `请根据以下场景信息，生成四格场景参考图的提示词：\n\n${inputText}`;
+    const userMsg = `Based on the scene information below, generate the prompt for a four-panel scene reference image:\n\n${inputText}`;
 
-    log.info('[场景四视图] Step1 开始生成提示词', { scene_id: sceneId, location, time });
+    log.info('[Scene four-view] Step1: generating the prompt', { scene_id: sceneId, location, time });
 
     let fourViewDescription;
     try {
@@ -348,7 +348,7 @@ async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, styl
         max_tokens: 4000,
       });
     } catch (err) {
-      log.error('[场景四视图] Step1 文本AI失败，降级为直接使用场景描述', { error: err.message });
+      log.error('[Scene four-view] Step1 text AI failed, falling back to the scene description directly', { error: err.message });
       fourViewDescription = inputText;
     }
 
@@ -356,14 +356,14 @@ async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, styl
     const styleZh = (mergedCfg.style.default_style_zh || '').trim();
     imagePrompt = buildSceneFourViewImagePrompt(fourViewDescription, styleEn, styleZh);
 
-    // 顺带保存，供下次复用
+    // Save it along the way for reuse next time
     try {
       db.prepare('UPDATE scenes SET polished_prompt = ?, updated_at = ? WHERE id = ?').run(
         imagePrompt, new Date().toISOString(), Number(sceneId)
       );
     } catch (_) {}
 
-    log.info('[场景四视图] Step1 完成，开始Step2生图', { scene_id: sceneId });
+    log.info('[Scene four-view] Step1 done, starting Step2 image generation', { scene_id: sceneId });
   }
 
   const imageGen = imageClient.createAndGenerateImage(db, log, {
@@ -376,15 +376,15 @@ async function generateSceneFourViewImage(db, log, cfg, sceneId, modelName, styl
     provider: 'openai',
   });
 
-  log.info('[场景四视图] Step2 图片生成任务已提交', { scene_id: sceneId, image_gen_id: imageGen?.id });
+  log.info('[Scene four-view] Step2 image generation task submitted', { scene_id: sceneId, image_gen_id: imageGen?.id });
 
   return { ok: true, image_generation: imageGen };
 }
 
 /**
- * 场景单图生成：两步流程
- * Step 1: 文本AI将 location/time/prompt 转换为单图场景描述
- * Step 2: 图片AI根据描述生成单张场景参考图
+ * Scene single-image generation: a two-step flow
+ * Step 1: the text AI turns location/time/prompt into a single-image scene description
+ * Step 2: the image AI generates a single scene reference image from the description
  */
 async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style) {
   const sceneRow = db.prepare(
@@ -398,26 +398,26 @@ async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style)
   mergedCfg = applySceneStyleOverride(mergedCfg, style);
   let imagePrompt;
 
-  // 注意：单图模式只检查 polished_prompt_single，即使 polished_prompt（四宫格）有值也不复用
-  // 这样可以兼容老数据（老数据 polished_prompt 是四宫格内容，不能用于单图）
+  // Note: single-image mode only checks polished_prompt_single; it never reuses polished_prompt (four-panel grid) even when set
+  // This keeps legacy data working (in legacy data polished_prompt holds four-panel content, which cannot be used for a single image)
   if (sceneRow.polished_prompt_single && String(sceneRow.polished_prompt_single).trim()) {
     imagePrompt = String(sceneRow.polished_prompt_single).trim();
-    log.info('[场景单图] 使用已保存的 polished_prompt_single，跳过文字AI', { scene_id: sceneId });
+    log.info('[Scene single-image] Using the saved polished_prompt_single, skipping the text AI', { scene_id: sceneId });
   } else {
     const location = (sceneRow.location || '').toString().trim();
     const time = (sceneRow.time || '').toString().trim();
     const rawPrompt = (sceneRow.prompt || '').toString().trim();
     const sceneDesc = [
-      location ? `场景地点：${location}` : '',
-      time ? `时间/时段：${time}` : '',
-      rawPrompt ? `场景描述：${rawPrompt}` : '',
+      location ? `Scene location: ${location}` : '',
+      time ? `Time / period: ${time}` : '',
+      rawPrompt ? `Scene description: ${rawPrompt}` : '',
     ].filter(Boolean).join('\n');
-    const inputText = sceneDesc || (location || '未知场景');
+    const inputText = sceneDesc || (location || 'Unknown scene');
 
     const systemPrompt = promptI18n.getScenePolishPromptSingle(mergedCfg);
-    const userMsg = `请根据以下场景信息，生成单图场景参考图的提示词：\n\n${inputText}`;
+    const userMsg = `Based on the scene information below, generate the prompt for a single scene reference image:\n\n${inputText}`;
 
-    log.info('[场景单图] Step1 开始生成提示词', { scene_id: sceneId, location, time });
+    log.info('[Scene single-image] Step1: generating the prompt', { scene_id: sceneId, location, time });
 
     let singleViewDescription;
     try {
@@ -426,7 +426,7 @@ async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style)
         max_tokens: 4000,
       });
     } catch (err) {
-      log.error('[场景单图] Step1 文本AI失败，降级为直接使用场景描述', { error: err.message });
+      log.error('[Scene single-image] Step1 text AI failed, falling back to the scene description directly', { error: err.message });
       singleViewDescription = inputText;
     }
 
@@ -440,7 +440,7 @@ async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style)
       );
     } catch (_) {}
 
-    log.info('[场景单图] Step1 完成，开始Step2生图', { scene_id: sceneId });
+    log.info('[Scene single-image] Step1 done, starting Step2 image generation', { scene_id: sceneId });
   }
 
   const imageGen = imageClient.createAndGenerateImage(db, log, {
@@ -453,13 +453,13 @@ async function generateSceneSingleImage(db, log, cfg, sceneId, modelName, style)
     provider: 'openai',
   });
 
-  log.info('[场景单图] Step2 图片生成任务已提交', { scene_id: sceneId, image_gen_id: imageGen?.id });
+  log.info('[Scene single-image] Step2 image generation task submitted', { scene_id: sceneId, image_gen_id: imageGen?.id });
 
   return { ok: true, image_generation: imageGen };
 }
 
 /**
- * 从场景现有图片中反向提取场景描述，更新 prompt 字段。
+ * Extract the scene description back out of the scene's existing image and update the prompt field.
  */
 async function extractSceneFromImage(db, log, cfg, sceneId) {
   const { generateTextWithVision, resolveEntityImageSource, EXTRACT_PROMPTS } = require('./aiClient');
@@ -470,9 +470,9 @@ async function extractSceneFromImage(db, log, cfg, sceneId) {
   if (!sceneRow) return { ok: false, error: 'scene not found' };
 
   const imgSrc = resolveEntityImageSource(sceneRow, cfg);
-  if (!imgSrc) return { ok: false, error: '该场景暂无参考图片，请先上传图片' };
+  if (!imgSrc) return { ok: false, error: 'This scene has no reference image yet, please upload one first' };
 
-  const locationLabel = [sceneRow.location, sceneRow.time].filter(Boolean).join(' · ') || '场景';
+  const locationLabel = [sceneRow.location, sceneRow.time].filter(Boolean).join(' · ') || 'Scene';
   const { system: systemPrompt, user: userFn } = EXTRACT_PROMPTS.scene;
   const userPrompt = userFn(locationLabel);
 
@@ -480,17 +480,17 @@ async function extractSceneFromImage(db, log, cfg, sceneId) {
   try {
     prompt = await generateTextWithVision(db, log, 'text', userPrompt, systemPrompt, imgSrc, { max_tokens: 2000 });
   } catch (err) {
-    log.error('[extractSceneFromImage] AI 调用失败', { sceneId, error: err.message });
+    log.error('[extractSceneFromImage] AI call failed', { sceneId, error: err.message });
     const errMsg = /image|vision|visual|multimodal/i.test(err.message)
-      ? `AI 模型不支持图片识别，请在「AI 配置」中使用支持视觉的模型（如 GPT-4o、Gemini 1.5 等）【原始错误：${err.message.slice(0, 120)}】`
-      : `AI 分析失败：${err.message}`;
+      ? `The AI model does not support image recognition; please use a vision-capable model in "AI Config" (e.g. GPT-4o, Gemini 1.5) [original error: ${err.message.slice(0, 120)}]`
+      : `AI analysis failed: ${err.message}`;
     return { ok: false, error: errMsg };
   }
 
   db.prepare('UPDATE scenes SET prompt = ?, updated_at = ? WHERE id = ?')
     .run(prompt, new Date().toISOString(), Number(sceneId));
 
-  log.info('[extractSceneFromImage] 场景描述提取成功', { sceneId, prompt_len: prompt.length });
+  log.info('[extractSceneFromImage] Scene description extracted', { sceneId, prompt_len: prompt.length });
   return { ok: true, prompt };
 }
 

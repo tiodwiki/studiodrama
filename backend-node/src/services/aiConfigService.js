@@ -1,4 +1,4 @@
-// AI 配置 CRUD，与 Go application/services/ai_service.go 对齐
+// AI config CRUD, aligned with Go application/services/ai_service.go
 const fs = require('fs');
 const path = require('path');
 const { normalizeMaterialHubToken } = require('./jimengMaterialHubService');
@@ -32,7 +32,7 @@ function storedDefaultModel(baseUrl, defaultModel) {
   return id || null;
 }
 
-/** 每种服务类型只保留一个默认：若有多个 is_default=1，只保留优先级最高（同优先级取 id 最小）的那条 */
+/** Keep only one default per service type: if several have is_default=1, keep the highest priority (lowest id on a tie) */
 function ensureSingleDefaultPerType(db) {
   const types = ['text', 'image', 'storyboard_image', 'video', 'tts', 'jimeng2_character_auth', 'model_ark_asset'];
   for (const st of types) {
@@ -242,7 +242,7 @@ function rowToConfig(r) {
     created_at: r.created_at,
     updated_at: r.updated_at,
   };
-  // TTS 配置：从 settings JSON 展开 voice_id / group_id 供 ttsService 直接读取
+  // TTS config: expand voice_id / group_id out of the settings JSON so ttsService can read them directly
   if (r.service_type === 'tts' && r.settings) {
     try {
       const s = JSON.parse(r.settings);
@@ -254,24 +254,24 @@ function rowToConfig(r) {
 }
 
 /**
- * 测试连接：与 Go AIService.TestConnection 对齐，根据 provider 发最小请求验证 base_url + api_key
+ * Test the connection: aligned with Go AIService.TestConnection, sends the smallest request for the provider to verify base_url + api_key
  * @param opts { base_url, api_key, model (string|string[]), provider?, endpoint?, settings? }
- * @returns Promise<void> 成功 resolve，失败 reject(error)
+ * @returns Promise<void> resolves on success, rejects with an error on failure
  */
 async function testConnection(opts) {
   const base = (opts.base_url || '').replace(/\/$/, '');
-  if (!base) throw new Error('base_url 必填');
-  if (!opts.api_key) throw new Error('api_key 必填');
+  if (!base) throw new Error('base_url is required');
+  if (!opts.api_key) throw new Error('api_key is required');
   const models = flattenModelIds(opts.model);
   const model = remapArkModelId(opts.base_url, models[0] || '');
-  if (!model && (opts.provider === 'gemini' || opts.provider === 'google')) throw new Error('model 必填');
+  if (!model && (opts.provider === 'gemini' || opts.provider === 'google')) throw new Error('model is required');
   const provider = (opts.provider || 'openai').toLowerCase();
   const serviceType = (opts.service_type || '').toLowerCase();
   let endpoint = opts.endpoint || '';
 
   // --- NanoBanana ---
   if (provider === 'nano_banana') {
-    // 用 record-info 查询一个不存在的 taskId：401/403=key 无效，404=key 有效已联通
+    // Query a non-existent taskId via record-info: 401/403 means the key is invalid, 404 means the key is valid and connected
     const url = base + '/api/v1/nanobanana/record-info?taskId=test-connectivity';
     const res = await fetch(url, {
       method: 'GET',
@@ -279,7 +279,7 @@ async function testConnection(opts) {
     });
     if (res.status === 401 || res.status === 403) {
       const text = await res.text();
-      let errMsg = `API Key 无效 (${res.status})`;
+      let errMsg = `Invalid API Key (${res.status})`;
       try { const j = JSON.parse(text); errMsg = j.msg || j.message || errMsg; } catch {}
       throw new Error(errMsg);
     }
@@ -299,21 +299,21 @@ async function testConnection(opts) {
     });
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`请求失败: ${res.status} ${text.slice(0, 200)}`);
+      throw new Error(`Request failed: ${res.status} ${text.slice(0, 200)}`);
     }
     const data = await res.json().catch(() => ({}));
     if (data.candidates == null && data.error != null) {
-      throw new Error(data.error.message || data.error || 'Gemini 返回错误');
+      throw new Error(data.error.message || data.error || 'Gemini returned an error');
     }
     return;
   }
 
-  // --- TTS 语音合成 ---
+  // --- TTS speech synthesis ---
   if (serviceType === 'tts') {
-    // MiniMax T2A：用 /v1/models 或直接对 chat 端点做轻量探针
+    // MiniMax T2A: probe with /v1/models or a lightweight call to the chat endpoint
     const ttsBase = base.includes('minimaxi.com') || base.includes('minimax') ? base : base;
-    // 尝试调用一个极简的 MiniMax T2A 请求（1 字，验证 key 合法性）
-    // 为避免真实扣费，使用非计费的 list-voices 或 models 接口
+    // Try a minimal MiniMax T2A request (1 character, just to verify the key is valid)
+    // To avoid real charges, use the non-billed list-voices or models endpoints
     const probeUrl = ttsBase + '/text_to_speech';
     const probeBody = JSON.stringify({ model: model || 'speech-02-hd', text: 'hi', stream: false });
     const res = await fetch(probeUrl, {
@@ -323,15 +323,15 @@ async function testConnection(opts) {
     });
     if (res.status === 401 || res.status === 403) {
       const text = await res.text();
-      let errMsg = `API Key 无效 (${res.status})`;
+      let errMsg = `Invalid API Key (${res.status})`;
       try { const j = JSON.parse(text); errMsg = j.base_resp?.status_msg || j.error?.message || j.message || errMsg; } catch {}
       throw new Error(errMsg);
     }
-    // 其他状态（400 缺参数、404 端点不对等）说明网络通、key 疑似有效
+    // Other statuses (400 missing parameters, 404 wrong endpoint, etc.) mean the network works and the key is probably valid
     return;
   }
 
-  // service_type 作为主要判断信号
+  // service_type is the primary signal
   const isImageService = serviceType === 'image' || serviceType === 'storyboard_image';
   const isVideoService = serviceType === 'video';
   const hasImageEndpoint = !!(endpoint && endpoint.includes('/images/'));
@@ -340,68 +340,68 @@ async function testConnection(opts) {
   const isVolcengine = provider === 'volces' || provider === 'volcengine' || provider === 'volc';
   const modelLower = model.toLowerCase();
 
-  // 兜底识别图片/视频模型（service_type 未传时使用）
+  // Fallback identification of image/video models (used when service_type was not passed)
   const looksLikeImageModel = /seedream|image2video|text2image|img2img|wanx|wan\d|flux|stable.?diff|dall.?e|imagen|agnes-image|-image$/i.test(modelLower)
     || (isVolcengine && /seedream|vision|image/i.test(modelLower));
   const looksLikeVideoModel = /seedance|video.?gen|video2video|kf2v|cogvideo|sora|kling|agnes-video/i.test(modelLower);
-  // DashScope 图片/视频专用端点特征
+  // DashScope image/video endpoint characteristics
   const isDashscopeNonChatEndpoint = isDashscope && !!(endpoint && (endpoint.includes('aigc') || endpoint.includes('multimodal') || endpoint.includes('video')));
 
-  // 综合判断是否为图片服务
+  // Decide overall whether this is an image service
   const treatAsImage = isImageService || hasImageEndpoint || isDashscopeNonChatEndpoint
     || looksLikeImageModel
     || (isVolcengine && !serviceType && !endpoint);
 
-  // --- DashScope 图片 / 视频 / 分镜 ---
-  // 通义万象 / WAN 系列：API key 通过 compatible-mode chat 接口验证即可（同一 key 通用）
+  // --- DashScope image / video / storyboard ---
+  // Tongyi Wanxiang / WAN series: the API key can be verified through the compatible-mode chat endpoint (the same key works for all)
   if (isDashscope && (isImageService || isVideoService || looksLikeImageModel || looksLikeVideoModel || isDashscopeNonChatEndpoint)) {
     const chatUrl = base.replace(/\/(api\/v1|compatible-mode)\/.*$/, '') + '/compatible-mode/v1/chat/completions';
     const body = { model: 'qwen-turbo', messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 };
-    console.log('[testConnection] DashScope 非文本服务，用 compatible chat 验证 key', { chatUrl, serviceType, model });
+    console.log('[testConnection] DashScope non-text service, verifying key with compatible chat', { chatUrl, serviceType, model });
     const res = await fetch(chatUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + opts.api_key },
       body: JSON.stringify(body),
     });
-    // 401/403 = key 无效，其他均视为联通
+    // 401/403 = invalid key; anything else counts as connected
     if (res.status === 401 || res.status === 403) {
       const text = await res.text();
-      let errMsg = `API Key 无效 (${res.status})`;
+      let errMsg = `Invalid API Key (${res.status})`;
       try { const j = JSON.parse(text); errMsg = j.error?.message || j.message || errMsg; } catch {}
       throw new Error(errMsg);
     }
     return;
   }
 
-  // --- 视频生成服务（非 DashScope）：通过 chat/completions 验证 key 合法性 ---
-  // 视频生成 API 调用代价高昂，无法直接测试；但同账号 chat 接口验证 key 有效性即可
+  // --- Video generation services (non-DashScope): verify the key via chat/completions ---
+  // Video generation API calls are expensive, so they cannot be tested directly; verifying the key against the same account's chat endpoint is enough
   if (isVideoService || looksLikeVideoModel) {
     const chatPath = '/chat/completions';
     const url = base + chatPath;
     const body = { model: model || '', messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 };
-    console.log('[testConnection] 视频服务，用 chat/completions 验证 key', { url, serviceType, model });
+    console.log('[testConnection] Video service, verifying key with chat/completions', { url, serviceType, model });
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (opts.api_key || '') },
       body: JSON.stringify(body),
     });
-    // 401/403 = key 无效；其他（400 模型不存在等）视为联通
+    // 401/403 = invalid key; anything else (400 model not found, etc.) counts as connected
     if (res.status === 401 || res.status === 403) {
       const text = await res.text();
-      let errMsg = `API Key 无效 (${res.status})`;
+      let errMsg = `Invalid API Key (${res.status})`;
       try { const j = JSON.parse(text); errMsg = j.error?.message || j.message || errMsg; } catch {}
       throw new Error(errMsg);
     }
     return;
   }
 
-  // --- OpenAI 兼容图片生成（volcengine、OpenAI DALL·E、其他）---
+  // --- OpenAI-compatible image generation (volcengine, OpenAI DALL·E, others) ---
   if (treatAsImage) {
     endpoint = endpoint || '/images/generations';
     const path = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
     const url = base + path;
     const body = { model: model || '', prompt: 'test connectivity', n: 1 };
-    console.log('[testConnection] 图片服务', { url, serviceType, model, body });
+    console.log('[testConnection] Image service', { url, serviceType, model, body });
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -410,10 +410,10 @@ async function testConnection(opts) {
       },
       body: JSON.stringify(body),
     });
-    // 401/403 = key 无效；其他状态（含 400 参数错误、429 限流等）表示已联通
+    // 401/403 = invalid key; other statuses (including 400 parameter errors and 429 rate limits) mean it is connected
     if (res.status === 401 || res.status === 403) {
       const text = await res.text();
-      let errMsg = `API Key 无效 (${res.status})`;
+      let errMsg = `Invalid API Key (${res.status})`;
       try {
         const j = JSON.parse(text);
         errMsg = j.error?.message || j.message || errMsg;
@@ -421,7 +421,7 @@ async function testConnection(opts) {
       throw new Error(errMsg);
     }
     if (!res.ok) {
-      // 其他 4xx/5xx：如果能解析出明确的 auth 错误才拒绝，否则视为联通
+      // Other 4xx/5xx: only reject when a clear auth error can be parsed, otherwise treat as connected
       const text = await res.text();
       let parsed = null;
       try { parsed = JSON.parse(text); } catch {}
@@ -429,14 +429,14 @@ async function testConnection(opts) {
       const lmsg = msg.toLowerCase();
       const isAuthErr = lmsg.includes('unauthorized') || lmsg.includes('invalid api key')
         || lmsg.includes('authentication') || lmsg.includes('forbidden');
-      if (isAuthErr) throw new Error(`API Key 无效: ${msg || res.status}`);
-      // 其他错误（如模型不支持某个 API 参数）说明网络通、key 有效
+      if (isAuthErr) throw new Error(`Invalid API Key: ${msg || res.status}`);
+      // Other errors (e.g. the model does not support an API parameter) mean the network works and the key is valid
       return;
     }
     return;
   }
 
-  // --- OpenAI / 默认：chat completions ---
+  // --- OpenAI / default: chat completions ---
   endpoint = endpoint || '/chat/completions';
   const path = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
   const url = base + path;
@@ -452,7 +452,7 @@ async function testConnection(opts) {
     { provider, base_url: base, settings: opts.settings },
     body
   );
-  console.log('[testConnection] 文本/chat 服务', { url, serviceType, model });
+  console.log('[testConnection] Text/chat service', { url, serviceType, model });
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -463,7 +463,7 @@ async function testConnection(opts) {
   });
   if (!res.ok) {
     const text = await res.text();
-    let errMsg = `请求失败: ${res.status}`;
+    let errMsg = `Request failed: ${res.status}`;
     try {
       const j = JSON.parse(text);
       errMsg += ' - ' + (j.error?.message || j.message || j.error || text.slice(0, 150));
@@ -474,12 +474,12 @@ async function testConnection(opts) {
   }
   const data = await res.json().catch(() => ({}));
   if (data.choices == null && data.error != null) {
-    throw new Error(data.error.message || data.error || '接口返回错误');
+    throw new Error(data.error.message || data.error || 'The API returned an error');
   }
 }
 
 /**
- * 返回 vendor_lock 状态
+ * Return the vendor_lock status
  */
 function getVendorLockStatus(cfg) {
   const lock = cfg?.vendor_lock;
@@ -490,9 +490,9 @@ function getVendorLockStatus(cfg) {
 }
 
 /**
- * 启动时同步 vendor_lock 指定的配置文件到数据库。
- * - 软删除所有现有配置，按文件重新导入
- * - 若同 service_type + provider 在 DB 中已有记录，则保留用户修改过的 api_key
+ * On startup, sync the config file named by vendor_lock into the database.
+ * - Soft-delete all existing configs and re-import from the file
+ * - If a record with the same service_type + provider already exists in the DB, keep the api_key the user changed
  */
 function applyVendorLock(db, log, cfg) {
   const status = getVendorLockStatus(cfg);
@@ -526,7 +526,7 @@ function applyVendorLock(db, log, cfg) {
     return;
   }
 
-  // 保存现有 api_key（key: "service_type:provider"）
+  // Save the existing api_key (key: "service_type:provider")
   const existing = db.prepare('SELECT service_type, provider, api_key FROM ai_service_configs WHERE deleted_at IS NULL').all();
   const savedKeys = new Map();
   for (const row of existing) {
@@ -571,7 +571,7 @@ function applyVendorLock(db, log, cfg) {
 }
 
 /**
- * 批量替换所有配置的 api_key（仅限锁定模式下使用）
+ * Bulk-replace the api_key of all configs (only usable in lock mode)
  */
 function bulkUpdateApiKey(db, log, newKey) {
   const now = new Date().toISOString();

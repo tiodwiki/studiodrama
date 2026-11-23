@@ -1,9 +1,9 @@
-// 项目导出服务：将剧集所有数据和媒体文件打包为 ZIP
+// Project export service: pack all episode data and media files into a ZIP
 const fs = require('fs');
 const path = require('path');
 const AdmZip = require('adm-zip');
 
-const EXPORT_VERSION = '1.4';  // 1.4: 完整导出分镜图片历史（含首尾帧 first/last 绑定）、frame_prompts、layout_description 等，支持导入后恢复首尾帧模式数据
+const EXPORT_VERSION = '1.4';  // 1.4: fully export storyboard image history (with first/last frame bindings), frame_prompts, layout_description, etc.; supports restoring first/last frame mode data after import
 
 function getStoragePath(cfg) {
   const raw = cfg?.storage?.local_path || './data/storage';
@@ -27,7 +27,7 @@ function extOf(relPath) {
   return path.extname(relPath) || '.jpg';
 }
 
-/** 解析 extra_images JSON 字段，返回本地路径数组 */
+/** Parse the extra_images JSON field and return an array of local paths */
 function parseExtraImages(raw) {
   if (!raw) return [];
   try {
@@ -39,7 +39,7 @@ function parseExtraImages(raw) {
 const EXPORT_FIRST_FRAME_TYPES = ['storyboard_first', 'first', 'first_frame'];
 const EXPORT_LAST_FRAME_TYPES = ['storyboard_last', 'last', 'tail', 'last_frame'];
 
-/** frame_prompts 表无记录时，从首尾帧图生历史补全导出（避免仅生过图、未单独存帧提示词时丢失） */
+/** When the frame_prompts table has no records, fill the export from first/last frame image history (so frame prompts are not lost when images were generated but no separate frame prompt was saved) */
 function supplementFramePromptsFromImageGens(db, sbId, fps) {
   const out = Array.isArray(fps) ? [...fps] : [];
   const hasType = (t) => out.some((f) => f && f.frame_type === t);
@@ -64,7 +64,7 @@ function supplementFramePromptsFromImageGens(db, sbId, fps) {
   return out;
 }
 
-/** 解析 storyboard.characters JSON 字段，返回 ID 数组 */
+/** Parse the storyboard.characters JSON field and return an array of IDs */
 function parseSbChars(raw) {
   if (!raw) return [];
   try {
@@ -74,25 +74,25 @@ function parseSbChars(raw) {
 }
 
 /**
- * 导出一个剧集为 ZIP Buffer
+ * Export one episode as a ZIP Buffer
  * @returns {Buffer}
  */
 function exportDrama(db, cfg, log, dramaId) {
   const storagePath = getStoragePath(cfg);
 
-  // ---- 1. 读取 drama 基本信息 ----
+  // ---- 1. Read the drama's basic info ----
   const drama = db.prepare('SELECT * FROM dramas WHERE id = ? AND deleted_at IS NULL').get(Number(dramaId));
-  if (!drama) throw new Error('剧本不存在');
+  if (!drama) throw new Error('Script does not exist');
 
   let metadata = {};
   try { metadata = drama.metadata ? (typeof drama.metadata === 'string' ? JSON.parse(drama.metadata) : drama.metadata) : {}; } catch (_) {}
 
-  // ---- 2. 读取所有剧集 ----
+  // ---- 2. Read all episodes ----
   const episodes = db.prepare(
     'SELECT * FROM episodes WHERE drama_id = ? AND deleted_at IS NULL ORDER BY episode_number'
   ).all(Number(dramaId));
 
-  // ---- 3. 读取各集分镜 ----
+  // ---- 3. Read each episode's storyboards ----
   const episodeIds = episodes.map(e => e.id);
   const storyboardsByEp = {};
   for (const ep of episodes) {
@@ -101,12 +101,12 @@ function exportDrama(db, cfg, log, dramaId) {
     ).all(ep.id);
   }
 
-  // ---- 4. 读取分镜图（完整历史 + 首尾帧 first/last）和视频（取最新完成的） ----
+  // ---- 4. Read storyboard images (full history + first/last frames) and videos (latest completed) ----
   const allSbIds = Object.values(storyboardsByEp).flat().map(s => s.id);
-  const allImagesBySb = {};  // sbId -> 所有 image_generations 记录（用于导出历史和首尾帧绑定）
+  const allImagesBySb = {};  // sbId -> all image_generations records (for exporting history and first/last frame bindings)
   const videosBySb = {};
   for (const sbId of allSbIds) {
-    // 导出所有非删除的图片生成记录（含历史、首尾帧、各种 frame_type），仅打包有 local_path 的文件
+    // Export all non-deleted image generation records (history, first/last frames, all frame_types); only pack files that have a local_path
     const igs = db.prepare(
       "SELECT * FROM image_generations WHERE storyboard_id = ? AND deleted_at IS NULL ORDER BY created_at ASC"
     ).all(sbId);
@@ -118,7 +118,7 @@ function exportDrama(db, cfg, log, dramaId) {
     if (vg) videosBySb[sbId] = vg;
   }
 
-  // 收集需要打包的分镜图片文件（完整历史）
+  // Collect the storyboard image files to pack (full history)
   const imageFilesToPack = [];
   for (const [sbIdStr, igs] of Object.entries(allImagesBySb)) {
     const sbId = Number(sbIdStr);
@@ -129,7 +129,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // 预查询各分镜的帧提示词（首尾帧专用提示词编辑器内容，必须导出否则导入后丢失）
+  // Pre-query each storyboard's frame prompts (content of the first/last frame prompt editor; must be exported or it is lost on import)
   const framePromptsBySb = {};
   for (const sbId of allSbIds) {
     try {
@@ -138,22 +138,22 @@ function exportDrama(db, cfg, log, dramaId) {
     } catch (_) { framePromptsBySb[sbId] = []; }
   }
 
-  // ---- 5. 读取角色 ----
+  // ---- 5. Read characters ----
   const characters = db.prepare(
     'SELECT * FROM characters WHERE drama_id = ? AND deleted_at IS NULL ORDER BY sort_order, id'
   ).all(Number(dramaId));
 
-  // ---- 6. 读取场景 ----
+  // ---- 6. Read scenes ----
   const scenes = db.prepare(
     'SELECT * FROM scenes WHERE drama_id = ? AND deleted_at IS NULL ORDER BY id'
   ).all(Number(dramaId));
 
-  // ---- 7. 读取道具 ----
+  // ---- 7. Read props ----
   const props = db.prepare(
     'SELECT * FROM props WHERE drama_id = ? AND deleted_at IS NULL ORDER BY id'
   ).all(Number(dramaId));
 
-  // ---- 场景去重（数据库中可能存在同 location+time 的重复记录，导出时只保留第一条）----
+  // ---- Scene dedup (the database may hold duplicate records with the same location+time; keep only the first on export) ----
   const seenSceneKeys = new Set();
   const dedupedScenes = [];
   for (const s of scenes) {
@@ -162,27 +162,27 @@ function exportDrama(db, cfg, log, dramaId) {
     seenSceneKeys.add(key);
     dedupedScenes.push(s);
   }
-  // 为去重后被丢弃的重复场景 ID 建立到保留场景的映射，确保分镜 scene_index 仍指向保留的场景
-  const sceneDedupeIdMap = new Map(); // 原 ID → 保留后的同 key 首个 ID
+  // Map dropped duplicate scene IDs to the kept scene so storyboard scene_index still points at the kept scene
+  const sceneDedupeIdMap = new Map(); // original ID -> first kept ID with the same key
   for (const s of scenes) {
     const key = `${(s.location || '').trim()}|${(s.time || '').trim()}`;
     const kept = dedupedScenes.find(d => `${(d.location||'').trim()}|${(d.time||'').trim()}` === key);
     if (kept) sceneDedupeIdMap.set(s.id, kept.id);
   }
 
-  // ---- 构建 ID → 导出数组下标 的映射（用于分镜 characters/scene_id/prop_ids 跨项目还原） ----
+  // ---- Build an ID -> export array index map (for restoring storyboard characters/scene_id/prop_ids across projects) ----
   const charIdToIndex = {};
   characters.forEach((c, idx) => { charIdToIndex[c.id] = idx; });
   const sceneIdToIndex = {};
   dedupedScenes.forEach((s, idx) => { sceneIdToIndex[s.id] = idx; });
-  // 去重丢弃的重复场景 ID 也指向保留场景的下标
+  // Dropped duplicate scene IDs also point to the kept scene's index
   for (const [origId, keptId] of sceneDedupeIdMap.entries()) {
     if (!(origId in sceneIdToIndex)) sceneIdToIndex[origId] = sceneIdToIndex[keptId];
   }
   const propIdToIndex = {};
   props.forEach((p, idx) => { propIdToIndex[p.id] = idx; });
 
-  // ---- 读取所有分镜的道具关联（storyboard_props） ----
+  // ---- Read all storyboard prop links (storyboard_props) ----
   const allSbIdsForProps = Object.values(storyboardsByEp).flat().map(s => s.id);
   const sbPropIds = {}; // storyboard_id → prop_id[]
   if (allSbIdsForProps.length > 0) {
@@ -196,8 +196,8 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // ---- 8. 组装 project.json ----
-  // 收集 extra_images 需要打包的文件：{ localRelPath, zipPath }
+  // ---- 8. Assemble project.json ----
+  // Collect the extra_images files to pack: { localRelPath, zipPath }
   const extraFilesToPack = [];
 
   const zipData = {
@@ -222,7 +222,7 @@ function exportDrama(db, cfg, log, dramaId) {
         duration: ep.duration,
         storyboards: sbs.map(sb => {
           const igsForThis = allImagesBySb[sb.id] || [];
-          // 兼容：仍提供 image_file（指向首帧或最新一张），旧版导入器可继续工作
+          // Compatibility: still provide image_file (pointing at the first frame or the latest image) so older importers keep working
           let mainIg = igsForThis.find(g => g.id === sb.first_frame_image_id) || igsForThis[igsForThis.length - 1];
           const sbImageFile = mainIg ? `media/storyboards/sb_${sb.id}_gen_${mainIg.id}${extOf(mainIg.local_path)}` : null;
           const vg = videosBySb[sb.id];
@@ -234,16 +234,16 @@ function exportDrama(db, cfg, log, dramaId) {
             ? `media/audio/sb_${sb.id}_narration${extOf(sb.narration_audio_local_path)}`
             : null;
 
-          // characters: 存储角色在导出列表中的下标（而非原 ID），方便跨项目恢复
+          // characters: store each character's index in the export list (not the original ID) for cross-project restore
           const charIds = parseSbChars(sb.characters);
           const characterIndices = charIds
             .map(id => charIdToIndex[id])
             .filter(idx => idx !== undefined);
 
-          // scene_id: 存储场景在导出列表中的下标
+          // scene_id: store the scene's index in the export list
           const sceneIndex = sb.scene_id != null ? (sceneIdToIndex[sb.scene_id] ?? null) : null;
 
-          // prop_ids: 存储道具在导出列表中的下标（storyboard_props 关联）
+          // prop_ids: store each prop's index in the export list (storyboard_props links)
           const sbPropIdList = sbPropIds[sb.id] || [];
           const propIndices = sbPropIdList
             .map(id => propIdToIndex[id])
@@ -280,7 +280,7 @@ function exportDrama(db, cfg, log, dramaId) {
             creation_mode: sb.creation_mode === 'universal' ? 'universal' : 'classic',
             universal_segment_text: sb.universal_segment_text || null,
             layout_description: sb.layout_description || null,
-            // 用 original_id 记录首尾帧绑定的 image_generations 旧ID，导入时映射回新ID
+            // Record the first/last frame binding's old image_generations ID in original_id, mapped back to the new ID on import
             first_frame_image_original_id: sb.first_frame_image_id ?? null,
             last_frame_image_original_id: sb.last_frame_image_id ?? null,
             last_frame_image_url: sb.last_frame_image_url || null,
@@ -292,7 +292,7 @@ function exportDrama(db, cfg, log, dramaId) {
             video_file: sbVideoFile,
             audio_file: sbAudioFile,
             narration_audio_file: sbNarrationAudioFile,
-            // 完整分镜图片历史（含首尾帧），导入后可恢复 getSbAllImages + 绑定
+            // Full storyboard image history (with first/last frames); getSbAllImages + bindings can be restored after import
             image_generations: igsForThis.map(ig => ({
               original_id: ig.id,
               provider: ig.provider || 'imported',
@@ -309,14 +309,14 @@ function exportDrama(db, cfg, log, dramaId) {
               completed_at: ig.completed_at || null,
               zip_file: `media/storyboards/sb_${sb.id}_gen_${ig.id}${extOf(ig.local_path)}`,
             })),
-            // 首尾帧提示词编辑器保存的专业提示词（含 layout）
+            // Professional prompts saved by the first/last frame prompt editor (with layout)
             frame_prompts: framePromptsBySb[sb.id] || [],
           };
         }),
       };
     }),
     characters: characters.map((c, idx) => {
-      // 收集 extra_images 文件
+      // Collect extra_images files
       const extras = parseExtraImages(c.extra_images);
       const extraFiles = extras.map((relPath, i) => {
         const zipPath = `media/characters/extra_char_${c.id}_${i}${extOf(relPath)}`;
@@ -373,18 +373,18 @@ function exportDrama(db, cfg, log, dramaId) {
     }),
   };
 
-  // ---- 9. 打包 ZIP ----
+  // ---- 9. Pack the ZIP ----
   const zip = new AdmZip();
   zip.addFile('project.json', Buffer.from(JSON.stringify(zipData, null, 2), 'utf8'));
 
-  // 分镜图片完整历史（含首尾帧 first/last 专用图 + 所有历史生成）
+  // Full storyboard image history (first/last frame images + all historical generations)
   for (const { localRelPath, zipPath } of imageFilesToPack) {
     const abs = localPathToAbs(storagePath, localRelPath);
     const buf = safeReadFile(abs);
     if (buf) zip.addFile(zipPath, buf);
   }
 
-  // 分镜视频
+  // Storyboard videos
   for (const [sbId, vg] of Object.entries(videosBySb)) {
     if (vg.local_path) {
       const abs = localPathToAbs(storagePath, vg.local_path);
@@ -393,7 +393,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // 分镜对白 TTS / 解说旁白 TTS（分字段存储）
+  // Storyboard dialogue TTS / narration TTS (stored in separate fields)
   for (const ep of episodes) {
     for (const sb of storyboardsByEp[ep.id] || []) {
       if (sb.audio_local_path) {
@@ -409,7 +409,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // 角色主图
+  // Character main image
   for (const c of characters) {
     if (c.local_path) {
       const abs = localPathToAbs(storagePath, c.local_path);
@@ -418,7 +418,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // 场景主图
+  // Scene main image
   for (const s of dedupedScenes) {
     if (s.local_path) {
       const abs = localPathToAbs(storagePath, s.local_path);
@@ -427,7 +427,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // 道具主图
+  // Prop main image
   for (const p of props) {
     if (p.local_path) {
       const abs = localPathToAbs(storagePath, p.local_path);
@@ -436,7 +436,7 @@ function exportDrama(db, cfg, log, dramaId) {
     }
   }
 
-  // extra_images（角色/场景/道具的额外参考图）
+  // extra_images (extra reference images for characters/scenes/props)
   for (const { localRelPath, zipPath } of extraFilesToPack) {
     const abs = localPathToAbs(storagePath, localRelPath);
     const buf = safeReadFile(abs);

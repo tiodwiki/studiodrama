@@ -1,4 +1,4 @@
-// 根据故事梗概 + 风格/类型/集数，调用文本模型生成扩展后的故事/剧本（JSON 数组格式）
+// Expand a story outline into a story/script (JSON array format) with the text model, using the style / genre / episode count
 const aiClient = require('./aiClient');
 const promptI18n = require('./promptI18n');
 const taskService = require('./taskService');
@@ -9,7 +9,7 @@ const loadConfig = require('../config').loadConfig;
 async function generateStory(db, log, body) {
   const premise = (body.premise || body.prompt || body.text || '').trim();
   if (!premise) {
-    throw new Error('请提供故事梗概');
+    throw new Error('Please provide a story outline');
   }
   const cfg = loadConfig();
   const style = body.style || body.genre || null;
@@ -19,12 +19,12 @@ async function generateStory(db, log, body) {
   const systemPrompt = promptI18n.getStoryExpansionSystemPrompt(cfg, episodeCount);
   const userPrompt = promptI18n.buildStoryExpansionUserPrompt(cfg, premise, style, type, episodeCount);
 
-  // 每集约 800 字（中文）≈ 1600 token，多留余量作为最低需求；
-  // 不使用 max_tokens 硬上限，而是用 min_max_tokens 确保即使用户 AI 配置了小上限也能保证基本输出量。
+  // Each episode is about 800 words (~1600 tokens); leave headroom and treat that as the minimum requirement;
+  // Do not use a hard max_tokens cap; use min_max_tokens instead so a basic output volume is guaranteed even when the user's AI config sets a small cap.
   const minTokensNeeded = Math.max(2000, episodeCount * 2200);
 
-  // 注意：不使用 json_mode=true，因为 response_format:json_object 要求返回 JSON 对象而非数组，
-  // 会导致模型将数组包成 {"episodes":[...]} 对象，破坏解析逻辑。依靠 prompt 本身约束格式即可。
+  // Note: do not use json_mode=true, because response_format:json_object requires a JSON object rather than an array,
+  // which would make the model wrap the array in a {"episodes":[...]} object and break parsing. Rely on the prompt itself to constrain the format.
   const rawText = await aiClient.generateText(db, log, 'text', userPrompt, systemPrompt, {
     scene_key: 'story_generation',
     model: body.model || undefined,
@@ -38,7 +38,7 @@ async function generateStory(db, log, body) {
     text_preview: (rawText || '').slice(0, 200),
   });
 
-  // 解析 JSON，支持多种 AI 返回格式
+  // Parse the JSON, supporting several AI return formats
   let parsed = null;
   try {
     parsed = safeParseAIJSON(rawText, log);
@@ -46,21 +46,21 @@ async function generateStory(db, log, body) {
     log && log.warn && log.warn('Story JSON parse failed', { error: e.message });
   }
 
-  // 规范化为集数数组，兼容以下常见 AI 输出格式：
-  // 1. 直接数组 [{episode,title,content}, ...]
-  // 2. 包装对象 { episodes: [...] } 或 { data: [...] }
-  // 3. 单个对象 {episode:1, title, content}（只生成1集时）
+  // Normalize into an episode array, supporting these common AI output formats:
+  // 1. A plain array [{episode,title,content}, ...]
+  // 2. A wrapper object { episodes: [...] } or { data: [...] }
+  // 3. A single object {episode:1, title, content} (when only 1 episode is generated)
   let episodeList = null;
   if (Array.isArray(parsed)) {
     episodeList = parsed;
   } else if (parsed && typeof parsed === 'object') {
     const keys = Object.keys(parsed);
-    // 找第一个 value 是数组的字段（如 episodes / data / items）
+    // Find the first field whose value is an array (e.g. episodes / data / items)
     const arrKey = keys.find(k => Array.isArray(parsed[k]));
     if (arrKey) {
       episodeList = parsed[arrKey];
     } else if (parsed.content || parsed.episode) {
-      // 单集对象
+      // Single-episode object
       episodeList = [parsed];
     }
   }
@@ -68,7 +68,7 @@ async function generateStory(db, log, body) {
   if (episodeList && episodeList.length > 0) {
     const result = episodeList.map((ep, i) => ({
       episode: Number(ep.episode ?? i + 1),
-      title: (ep.title || `第${Number(ep.episode ?? i + 1)}集`).trim(),
+      title: (ep.title || `Episode ${Number(ep.episode ?? i + 1)}`).trim(),
       content: (ep.content || ep.script || ep.text || ep.body || '').trim(),
     })).filter(ep => ep.content.length > 0);
 
@@ -78,7 +78,7 @@ async function generateStory(db, log, body) {
     }
   }
 
-  // 兜底：JSON 解析失败或返回纯文本，把整段文本当作第 1 集正文
+  // Fallback: if JSON parsing fails or plain text is returned, treat the whole text as episode 1's body
   log && log.warn && log.warn('Story JSON parse gave no valid episodes, treating as plain text', {
     text_length: (rawText || '').length,
   });
@@ -86,34 +86,34 @@ async function generateStory(db, log, body) {
   return {
     episodes: [{
       episode: 1,
-      title: '第1集',
+      title: 'Episode 1',
       content: fallbackContent,
     }],
   };
 }
 
 async function processStoryGeneration(db, log, taskId, req) {
-  taskService.updateTaskStatus(db, taskId, 'processing', 10, '正在生成剧本...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 10, 'Generating the script...');
   try {
     const result = await generateStory(db, log, req);
     const episodes = result?.episodes || [];
     if (episodes.length === 0) {
-      taskService.updateTaskError(db, taskId, 'AI 未能生成剧本');
+      taskService.updateTaskError(db, taskId, 'The AI failed to generate a script');
       return;
     }
 
     const dramaId = Number(req.drama_id);
-    taskService.updateTaskStatus(db, taskId, 'processing', 75, '正在保存剧本...');
+    taskService.updateTaskStatus(db, taskId, 'processing', 75, 'Saving the script...');
 
     const saved = dramaService.saveEpisodes(db, log, dramaId, {
       episodes: episodes.map((ep, i) => ({
         episode_number: ep.episode ?? i + 1,
-        title: ep.title || `第${ep.episode ?? i + 1}集`,
+        title: ep.title || `Episode ${ep.episode ?? i + 1}`,
         script_content: ep.content || '',
       })),
     });
     if (!saved) {
-      taskService.updateTaskError(db, taskId, '保存剧本失败：项目不存在');
+      taskService.updateTaskError(db, taskId, 'Failed to save the script: project does not exist');
       return;
     }
 
@@ -134,15 +134,15 @@ async function processStoryGeneration(db, log, taskId, req) {
     log.info('Story generation completed and saved', { task_id: taskId, drama_id: dramaId, episode_count: episodes.length });
   } catch (err) {
     log.error('processStoryGeneration failed', { task_id: taskId, error: err.message });
-    taskService.updateTaskError(db, taskId, err.message || '故事生成失败');
+    taskService.updateTaskError(db, taskId, err.message || 'Story generation failed');
   }
 }
 
 function startStoryGeneration(db, log, req) {
   const dramaId = String(req.drama_id || '');
-  if (!dramaId) throw new Error('drama_id 必填');
+  if (!dramaId) throw new Error('drama_id is required');
   if (!dramaService.getDramaById(db, Number(dramaId))) {
-    throw new Error('项目不存在');
+    throw new Error('Project does not exist');
   }
 
   const existing = db.prepare(
@@ -160,7 +160,7 @@ function startStoryGeneration(db, log, req) {
   setImmediate(() => {
     processStoryGeneration(db, log, task.id, req).catch((err) => {
       log.error('processStoryGeneration fatal', { error: err.message, task_id: task.id });
-      taskService.updateTaskError(db, task.id, err.message || '故事生成失败');
+      taskService.updateTaskError(db, task.id, err.message || 'Story generation failed');
     });
   });
   return task.id;

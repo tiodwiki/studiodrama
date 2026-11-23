@@ -1,14 +1,14 @@
 const document = require('./document');
 const { layoutGraph } = require('./layout');
 
-const TYPE_LABELS = { script: '剧本', storyboard: '分镜', image: '图片' };
+const TYPE_LABELS = { script: 'Script', storyboard: 'Storyboard', image: 'Image' };
 const DEFAULT_NEXT = {
   script: { type: 'storyboard', relation: 'prompt_for' },
   storyboard: { type: 'image', relation: 'prompt_for' },
   image: { type: 'video', relation: 'media_input_for' },
   video: { type: 'compose', relation: 'composition_input_for' },
 };
-// 只用来为 add_next_node 挑选 relation。成环、重复边和非法配对仍由 document.addEdge 决定。
+// Only used to pick the relation for add_next_node. Cycles, duplicate edges and illegal pairings are still decided by document.addEdge.
 const RELATION_BY_PAIR = {
   'text|script': 'prompt_for',
   'text|storyboard': 'prompt_for',
@@ -50,7 +50,7 @@ function rememberTemp(tempMap, tempId, id) {
 }
 
 function summarize(created) {
-  if (!created.length) return '没有新增节点';
+  if (!created.length) return 'No nodes were added';
   const order = [];
   const counts = new Map();
   for (const item of created) {
@@ -58,7 +58,7 @@ function summarize(created) {
     if (!counts.has(label)) order.push(label);
     counts.set(label, (counts.get(label) || 0) + 1);
   }
-  return `新增 ${order.map((label) => `${counts.get(label)} 个${label}`).join('、')}`;
+  return `Added ${order.map((label) => `${counts.get(label)} ${label}`).join(', ')}`;
 }
 
 function emptyReceipt() {
@@ -94,7 +94,7 @@ function applyUpdateNode(graph, op, tempMap, receipt) {
   const rawId = op.id !== undefined ? op.id : op.node_id;
   const id = resolveId(tempMap, rawId);
   const node = document.findNode(graph, id);
-  if (!node) return fail('节点不存在');
+  if (!node) return fail('Node does not exist');
   const patch = op.data || {};
   const reason = document.checkPatch(node.type, patch);
   if (reason) return fail(reason);
@@ -138,11 +138,11 @@ function storyboardHasMedia(graph, storyboardId) {
 
 function applyDeleteEdges(graph, op, tempMap) {
   const selectors = edgeSelectors(op);
-  if (selectors.length === 0) return fail('没有要删除的连线');
+  if (selectors.length === 0) return fail('No edges to delete');
   const chosen = [];
   for (const selector of selectors) {
     const hits = graph.edges.filter((edge) => edgeMatches(edge, selector, tempMap));
-    if (hits.length === 0) return fail('连线不存在');
+    if (hits.length === 0) return fail('Edge does not exist');
     for (const hit of hits) {
       if (!chosen.some((edge) => edge.id === hit.id)) chosen.push(hit);
     }
@@ -151,7 +151,7 @@ function applyDeleteEdges(graph, op, tempMap) {
     for (const endpoint of [edge.source, edge.target]) {
       const node = document.findNode(graph, endpoint);
       if (node && node.type === 'storyboard' && storyboardHasMedia(graph, node.id)) {
-        return fail('这个分镜已经有图片或视频，要先删除节点');
+        return fail('This storyboard already has an image or video; delete the node first');
       }
     }
   }
@@ -182,9 +182,9 @@ function applyMoveNodes(graph, op, tempMap, receipt) {
   for (const entry of entries) {
     const id = resolveId(tempMap, entry.id !== undefined ? entry.id : entry.node_id);
     const node = document.findNode(next, id);
-    if (!node) return fail('节点不存在');
+    if (!node) return fail('Node does not exist');
     const position = readPosition(entry);
-    if (!position) return fail('坐标不正确');
+    if (!position) return fail('Invalid coordinates');
     node.position = position;
     trackUpdated(receipt, id);
   }
@@ -195,12 +195,12 @@ function applyAddNext(graph, op, idFactory, tempMap, receipt) {
   const rawSource = op.source !== undefined ? op.source : op.node_id;
   const sourceId = resolveId(tempMap, rawSource);
   const source = document.findNode(graph, sourceId);
-  if (!source) return fail('节点不存在');
+  if (!source) return fail('Node does not exist');
   const fallback = DEFAULT_NEXT[source.type];
   const nextType = op.type || (fallback && fallback.type);
-  if (!nextType) return fail('必须指定下一个节点类型');
+  if (!nextType) return fail('The next node type is required');
   const relation = op.relation || RELATION_BY_PAIR[`${source.type}|${nextType}`];
-  if (!relation) return fail('必须指定连线关系');
+  if (!relation) return fail('The edge relation is required');
   const created = document.createNode(graph, {
     type: nextType,
     data: op.data,
@@ -241,7 +241,7 @@ function applyGroupNodes(graph, op, idFactory, tempMap, receipt) {
     const id = resolveId(tempMap, rawId);
     if (id === groupId) continue;
     const node = document.findNode(next, id);
-    if (!node) return fail('节点不存在');
+    if (!node) return fail('Node does not exist');
     node.parent_id = groupId;
   }
   rememberTemp(tempMap, op.temp_id, groupId);
@@ -250,7 +250,7 @@ function applyGroupNodes(graph, op, idFactory, tempMap, receipt) {
 }
 
 function applyOp(graph, op, idFactory, tempMap, receipt) {
-  if (!op || typeof op.op !== 'string') return fail('不认识的步骤');
+  if (!op || typeof op.op !== 'string') return fail('Unknown step');
   switch (op.op) {
     case 'create_node':
       return applyCreateNode(graph, op, idFactory, tempMap, receipt);
@@ -270,18 +270,18 @@ function applyOp(graph, op, idFactory, tempMap, receipt) {
       return applyLayoutNodes(graph, op, tempMap);
     case 'delete_node':
     case 'run_node':
-      return fail('这一批不能删除或运行');
+      return fail('This batch cannot be deleted or run');
     default:
-      return fail('不认识的步骤');
+      return fail('Unknown step');
   }
 }
 
 function applyOps(graph, command, idFactory) {
   const ops = command.ops;
-  if (!Array.isArray(ops)) return fail('ops 必须是数组');
-  if (ops.length > 40) return fail('一批最多 40 步');
+  if (!Array.isArray(ops)) return fail('ops must be an array');
+  if (ops.length > 40) return fail('At most 40 steps per batch');
   if (ops.some((op) => op && (op.op === 'delete_node' || op.op === 'run_node'))) {
-    return fail('这一批不能删除或运行');
+    return fail('This batch cannot be deleted or run');
   }
   let working = document.clone(graph);
   const tempMap = new Map();
@@ -301,11 +301,11 @@ function applyOps(graph, command, idFactory) {
 function applyDeleteNodes(graph, command) {
   const nodeIds = Array.isArray(command.node_ids) ? command.node_ids : [];
   if (command.approved !== true) {
-    return { ok: false, pending: true, error: '删除需要允许', node_ids: nodeIds };
+    return { ok: false, pending: true, error: 'Deletion needs approval', node_ids: nodeIds };
   }
   const next = document.clone(graph);
   for (const id of nodeIds) {
-    if (!document.findNode(next, id)) return fail('节点不存在');
+    if (!document.findNode(next, id)) return fail('Node does not exist');
   }
   const include = new Set(command.include_ids || []);
   const requested = new Set(nodeIds);
@@ -335,24 +335,24 @@ function applyDeleteNodes(graph, command) {
       created: [],
       updated: [],
       connected: [],
-      summary: `删除 ${remove.size} 个节点`,
+      summary: `Deleted ${remove.size} nodes`,
     },
   };
 }
 
 function applyCommand(graph, command, idFactory) {
   const ids = idFactory || document.runtimeIdFactory();
-  if (!command || typeof command.name !== 'string') return fail('不认识的命令');
+  if (!command || typeof command.name !== 'string') return fail('Unknown command');
   if (command.name === 'apply_ops') return applyOps(graph, command, ids);
   if (command.name === 'select_nodes') {
     return { ok: true, select: command.node_ids || [], revisionChanged: false };
   }
   if (command.name === 'delete_nodes') return applyDeleteNodes(graph, command);
-  if (command.name === 'update_canvas') return fail('update_canvas 不写在文档命令里');
+  if (command.name === 'update_canvas') return fail('update_canvas does not belong in document commands');
   if (SINGLE_OPS.has(command.name)) {
     return applyOps(graph, { ops: [{ ...command, op: command.name }] }, ids);
   }
-  return fail('不认识的命令');
+  return fail('Unknown command');
 }
 
 module.exports = { applyCommand };

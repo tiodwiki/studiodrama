@@ -44,7 +44,7 @@ function updateTaskError(db, taskId, errMsg) {
     ).run(errMsg || '', now, now, taskId);
   } catch (e) {
     if ((e.message || '').includes('error')) {
-      updateTaskStatus(db, taskId, 'failed', 0, errMsg || '任务失败');
+      updateTaskStatus(db, taskId, 'failed', 0, errMsg || 'Task failed');
     } else throw e;
   }
 }
@@ -74,11 +74,11 @@ function rowToTask(r) {
   };
 }
 
-const ORPHAN_ASYNC_TASK_MSG = '服务重启后任务中断，请重新操作';
-const USER_CANCEL_TASK_MSG = '用户已取消';
+const ORPHAN_ASYNC_TASK_MSG = 'The task was interrupted by a service restart, please try again';
+const USER_CANCEL_TASK_MSG = 'Cancelled by the user';
 
 /**
- * 用户主动取消进行中的异步任务（无法中断已在执行的 AI 调用，但会停止前端轮询并防止恢复）。
+ * The user cancels an in-flight async task (an AI call already running cannot be interrupted, but frontend polling stops and the task will not be resumed).
  */
 function cancelTask(db, log, taskId, reason) {
   const task = getTask(db, taskId);
@@ -93,7 +93,7 @@ function cancelTask(db, log, taskId, reason) {
 }
 
 /**
- * 进程内 setImmediate 任务在重启后会丢失；启动时将遗留的 pending/processing 标为失败，避免前端无限轮询。
+ * In-process setImmediate tasks are lost on restart; on startup, leftover pending/processing tasks are marked failed so the frontend does not poll forever.
  */
 function failOrphanedAsyncTasksOnStartup(db, log) {
   const rows = db.prepare(

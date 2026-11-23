@@ -1,4 +1,4 @@
-// 与 Go UploadService 对齐：保存到 local_path，返回 url / local_path
+// Aligned with Go UploadService: save to local_path, return url / local_path
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -6,8 +6,8 @@ const http = require('http');
 const { randomUUID } = require('crypto');
 
 /**
- * 用 Node.js 原生 http/https 模块下载 URL 到 Buffer。
- * 比 native fetch 在 Electron 打包环境中更可靠，支持自动跟随 301/302 重定向（最多 5 次）。
+ * Download a URL into a Buffer with the Node.js native http/https modules.
+ * More reliable than native fetch in packaged builds, with automatic 301/302 redirect following (up to 5 times).
  */
 function downloadBufferViaNodeHttp(url, timeoutMs = 30000, redirectCount = 0) {
   return new Promise((resolve, reject) => {
@@ -79,14 +79,14 @@ function uploadFile(storagePath, baseUrl, log, fileBuffer, originalName, mimeTyp
 }
 
 /**
- * 将远程/Base64 图片保存到本地 storage，避免 AI 链接过期后无法访问
- * @param {string} storagePath - 存储根目录（如 ./data/storage）
- * @param {string} imageUrl - 图片地址（http(s) URL 或 data:image/xxx;base64,...）
- * @param {string} category - 子目录：characters / scenes / images
+ * Save a remote/Base64 image to local storage so it stays accessible after AI links expire
+ * @param {string} storagePath - storage root directory (e.g. ./data/storage)
+ * @param {string} imageUrl - image address (an http(s) URL or data:image/xxx;base64,...)
+ * @param {string} category - subdirectory: characters / scenes / images
  * @param {object} log - logger
- * @param {string} [prefix] - 文件名前缀，如 ig_123
- * @param {string|null} [projectSubdir] - 如 projects/0001_20250324_剧名 或 library，与 uploadFile 一致
- * @returns {Promise<string|null>} 相对路径如 characters/xxx.png，失败返回 null
+ * @param {string} [prefix] - file name prefix, e.g. ig_123
+ * @param {string|null} [projectSubdir] - e.g. projects/0001_20250324_<drama title> or library, same as uploadFile
+ * @returns {Promise<string|null>} relative path such as characters/xxx.png, or null on failure
  */
 async function downloadImageToLocal(storagePath, imageUrl, category, log, prefix = '', projectSubdir = null) {
   if (!imageUrl || typeof imageUrl !== 'string') return null;
@@ -104,8 +104,8 @@ async function downloadImageToLocal(storagePath, imageUrl, category, log, prefix
       buffer = Buffer.from(match[2], 'base64');
       ext = match[1] === 'jpeg' ? 'jpg' : match[1];
     } else {
-      // 使用 Node.js 原生 http/https 模块下载，比 native fetch 在 Electron 打包环境更可靠
-      // 失败自动重试最多 3 次
+      // Download with the Node.js native http/https modules; more reliable than native fetch in packaged builds
+      // Retry automatically up to 3 times on failure
       let lastErr;
       let contentType = '';
       for (let attempt = 1; attempt <= 3; attempt++) {
@@ -116,12 +116,12 @@ async function downloadImageToLocal(storagePath, imageUrl, category, log, prefix
           break;
         } catch (e) {
           lastErr = e;
-          log.warn('downloadImageToLocal: 下载失败，准备重试', { category, attempt, error: e.message, url: imageUrl.slice(0, 100) });
+          log.warn('downloadImageToLocal: download failed, retrying', { category, attempt, error: e.message, url: imageUrl.slice(0, 100) });
           if (attempt < 3) await new Promise(r => setTimeout(r, 1500 * attempt));
         }
       }
       if (!buffer) {
-        log.warn('downloadImageToLocal: 3次重试均失败', { category, error: lastErr?.message });
+        log.warn('downloadImageToLocal: all 3 retries failed', { category, error: lastErr?.message });
         return null;
       }
       ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
@@ -157,17 +157,17 @@ function getImageProxyUploadSettings() {
 }
 
 /**
- * 将图片 Buffer 上传到中转图床，返回公开访问 URL。
- * 接口：POST https://imageproxy.zhongzhuan.chat/api/upload  (multipart/form-data, field: file)
- * 响应：{ url: "https://imageproxy.zhongzhuan.chat/api/proxy/image/<hash>", created: ... }
- * 失败自动重试；成功返回 string URL，全部失败返回 null。
+ * Upload an image Buffer to the relay image host and return a publicly accessible URL.
+ * Endpoint: POST https://imageproxy.zhongzhuan.chat/api/upload  (multipart/form-data, field: file)
+ * Response: { url: "https://imageproxy.zhongzhuan.chat/api/proxy/image/<hash>", created: ... }
+ * Retries automatically on failure; returns the string URL on success, null when all attempts fail.
  */
 async function uploadToImageProxy(imageBuffer, mimeType, log, tag) {
   const { uploadUrl, timeoutMs, maxAttempts } = getImageProxyUploadSettings();
   const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
   const ext = extMap[mimeType] || 'jpg';
   const filename = `ref_${Date.now()}.${ext}`;
-  log.info('[图床上传] ▶ 开始', {
+  log.info('[Image host upload] ▶ Started', {
     tag,
     filename,
     size_kb: Math.round(imageBuffer.length / 1024),
@@ -191,21 +191,21 @@ async function uploadToImageProxy(imageBuffer, mimeType, log, tag) {
       const raw = await res.text();
       const ms = Date.now() - t0;
       if (!res.ok) {
-        log.warn('[图床上传] 失败', { tag, attempt, status: res.status, ms, body: raw.slice(0, 200) });
+        log.warn('[Image host upload] Failed', { tag, attempt, status: res.status, ms, body: raw.slice(0, 200) });
         if (attempt < maxAttempts) continue;
         return null;
       }
       const data = JSON.parse(raw);
       const url = data?.url || null;
-      if (url) { log.info('[图床上传] ✓ 成功', { tag, attempt, url, ms }); return url; }
-      log.warn('[图床上传] 响应无 url 字段', { tag, attempt, ms, raw: raw.slice(0, 200) });
+      if (url) { log.info('[Image host upload] ✓ Succeeded', { tag, attempt, url, ms }); return url; }
+      log.warn('[Image host upload] Response has no url field', { tag, attempt, ms, raw: raw.slice(0, 200) });
       if (attempt < maxAttempts) continue;
       return null;
     } catch (err) {
       const errMsg = err.name === 'TimeoutError' || err.name === 'AbortError'
-        ? `请求超时（${Math.round(timeoutMs / 1000)}s）`
+        ? `Request timed out (${Math.round(timeoutMs / 1000)}s)`
         : err.message;
-      log.warn('[图床上传] 请求异常', { tag, attempt, ms: Date.now() - t0, err: errMsg });
+      log.warn('[Image host upload] Request error', { tag, attempt, ms: Date.now() - t0, err: errMsg });
       if (attempt < maxAttempts) continue;
       return null;
     }
@@ -214,17 +214,17 @@ async function uploadToImageProxy(imageBuffer, mimeType, log, tag) {
 }
 
 /**
- * 将本地文件路径或 localhost URL 的图片上传到图床，返回公网 URL。
- * - localPath: 相对 storagePath 的路径，如 "images/ig_xxx.jpg"
- * - localhostUrl: 类似 "http://localhost:5679/static/images/ig_xxx.jpg" 的 URL
- * 两者传其中一个即可；失败返回 null。
+ * Upload an image from a local file path or a localhost URL to the image host and return a public URL.
+ * - localPath: path relative to storagePath, e.g. "images/ig_xxx.jpg"
+ * - localhostUrl: a URL like "http://localhost:5679/static/images/ig_xxx.jpg"
+ * Pass either one; returns null on failure.
  */
 async function uploadLocalImageToProxy(storagePath, localPathOrUrl, log, tag) {
   try {
     let filePath = null;
     let mimeType = 'image/jpeg';
     if (localPathOrUrl && localPathOrUrl.startsWith('http')) {
-      // localhost URL → 提取 /static/ 后的相对路径
+      // localhost URL -> extract the relative path after /static/
       const afterStatic = localPathOrUrl.split('/static/')[1];
       if (afterStatic && storagePath) {
         filePath = path.join(storagePath, afterStatic.replace(/^\//, ''));
@@ -235,7 +235,7 @@ async function uploadLocalImageToProxy(storagePath, localPathOrUrl, log, tag) {
         : path.join(storagePath, localPathOrUrl.replace(/^\//, ''));
     }
     if (!filePath || !fs.existsSync(filePath)) {
-      log.warn('[图床上传] 本地文件不存在', { tag, filePath });
+      log.warn('[Image host upload] Local file does not exist', { tag, filePath });
       return null;
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -244,7 +244,7 @@ async function uploadLocalImageToProxy(storagePath, localPathOrUrl, log, tag) {
     const buf = fs.readFileSync(filePath);
     return await uploadToImageProxy(buf, mimeType, log, tag);
   } catch (e) {
-    log.warn('[图床上传] uploadLocalImageToProxy 异常', { tag, err: e.message });
+    log.warn('[Image host upload] uploadLocalImageToProxy error', { tag, err: e.message });
     return null;
   }
 }

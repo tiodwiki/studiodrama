@@ -52,7 +52,7 @@ function setupRouter(cfg, db, log) {
   r.get('/dramas', drama.listDramas);
   r.post('/dramas', drama.createDrama);
   r.get('/dramas/stats', drama.getDramaStats);
-  // 导出/导入（放在 :id 路由前，避免被 :id 捕获）
+  // Export/import (registered before the :id routes so they are not captured by :id)
   r.get('/dramas/:id/export', drama.exportDrama);
   const multer = require('multer');
   const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 500 * 1024 * 1024 } });
@@ -66,7 +66,7 @@ function setupRouter(cfg, db, log) {
       } else if (req.body && req.body.text) {
         text = req.body.text;
       }
-      if (!text.trim()) return response.badRequest(res, '请上传小说文本文件或提供 text 参数');
+      if (!text.trim()) return response.badRequest(res, 'Please upload a novel text file or provide the text parameter');
       const title = req.body?.title || '';
       const maxChapters = Number(req.body?.max_chapters) || 20;
       const aiSummarize = req.body?.ai_summarize === 'true' || req.body?.ai_summarize === true;
@@ -96,29 +96,29 @@ function setupRouter(cfg, db, log) {
   r.post('/ai-configs/test', aiConfig.testConnection);
   r.post('/ai-configs/jimeng2-list-assets', aiConfig.listJimeng2MaterialAssets);
   r.post('/ai-configs/model-ark-asset', aiConfig.modelArkAsset);
-  r.get('/ai-configs/vendor-lock', aiConfig.vendorLock);  // 必须在 /:id 之前
-  r.put('/ai-configs/bulk-update-key', aiConfig.bulkUpdateKey);  // 必须在 /:id 之前
+  r.get('/ai-configs/vendor-lock', aiConfig.vendorLock);  // Must come before /:id
+  r.put('/ai-configs/bulk-update-key', aiConfig.bulkUpdateKey);  // Must come before /:id
   r.get('/ai-configs/:id', aiConfig.get);
   r.put('/ai-configs/:id', aiConfig.update);
   r.delete('/ai-configs/:id', aiConfig.delete);
 
-  // ---------- generation (角色生成：AI + 入库 + 任务结果) ----------
+  // ---------- generation (character generation: AI + save + task result) ----------
   r.post('/generation/characters', (req, res) => {
     const characterGenerationService = require('../services/characterGenerationService');
     try {
       const body = req.body || {};
       if (!body.drama_id) {
-        return response.badRequest(res, 'drama_id 必填');
+        return response.badRequest(res, 'drama_id is required');
       }
       const taskId = characterGenerationService.generateCharacters(db, cfg, log, body);
       response.success(res, { task_id: taskId, status: 'pending' });
     } catch (err) {
       log.error('generation/characters', { error: err.message });
-      response.internalError(res, err.message || '创建任务失败');
+      response.internalError(res, err.message || 'Failed to create the task');
     }
   });
 
-  // 故事生成：带 drama_id 时异步生成并入库；否则同步返回 episodes（兼容旧调用）
+  // Story generation: async generation + save when drama_id is given; otherwise return episodes synchronously (legacy callers)
   r.post('/generation/story', async (req, res) => {
     const storyGenerationService = require('../services/storyGenerationService');
     try {
@@ -131,10 +131,10 @@ function setupRouter(cfg, db, log) {
       response.success(res, result);
     } catch (err) {
       log.error('generation/story', { error: err.message });
-      if (err.message && (err.message.includes('未配置') || err.message.includes('必填') || err.message.includes('不存在'))) {
+      if (err.message && (err.message.includes('not configured') || err.message.includes('required') || err.message.includes('not exist') || err.message.includes('does not exist'))) {
         return response.badRequest(res, err.message);
       }
-      response.internalError(res, err.message || '故事生成失败');
+      response.internalError(res, err.message || 'Story generation failed');
     }
   });
 
@@ -190,11 +190,11 @@ function setupRouter(cfg, db, log) {
   r.post('/props/:id/add-to-material-library', prop.addToMaterialLibrary);
   r.post('/props/:id/extract-from-image', prop.extractPropFromImage);
 
-  // ---------- vision: 从图片提取描述（不依赖已有实体 ID）----------
+  // ---------- vision: extract a description from an image (no existing entity ID needed) ----------
   r.post('/extract-description-from-image', async (req, res) => {
     const { image_url, entity_type, entity_name } = req.body || {};
-    if (!image_url) return response.badRequest(res, '缺少 image_url');
-    if (!['character', 'scene', 'prop'].includes(entity_type)) return response.badRequest(res, 'entity_type 需为 character/scene/prop');
+    if (!image_url) return response.badRequest(res, 'Missing image_url');
+    if (!['character', 'scene', 'prop'].includes(entity_type)) return response.badRequest(res, 'entity_type must be character/scene/prop');
     try {
       const { extractDescriptionFromImage } = require('../services/aiClient');
       const out = await extractDescriptionFromImage(db, log, entity_type, image_url, entity_name);
@@ -210,8 +210,8 @@ function setupRouter(cfg, db, log) {
   r.post('/upload/image', uploadModule.multerSingle, uploadHandlers.uploadImage);
 
   // ---------- episodes ----------
-  // 注意：drama.generateStoryboard 已处理所有逻辑（包括参数解析），这里统一使用 drama 模块的实现
-  // 之前可能有部分路由指向了 storyboards.episodeStoryboardsGenerate，这可能导致参数解析不一致
+  // Note: drama.generateStoryboard already handles all the logic (including parameter parsing); this route always uses the drama module's implementation
+  // Some routes previously pointed at storyboards.episodeStoryboardsGenerate, which could cause inconsistent parameter parsing
   r.post('/episodes/:episode_id/storyboards', drama.generateStoryboard);
   r.post('/episodes/:episode_id/props/extract', prop.extractProps);
   r.post('/episodes/:episode_id/characters/extract', stub.episodeCharactersExtract);
@@ -324,7 +324,7 @@ function setupRouter(cfg, db, log) {
   r.post('/agent/decline', agent.decline);
   r.get('/agent/history', agent.history);
 
-  // 启动时将已有的覆盖加载到 promptI18n 内存缓存
+  // Load existing overrides into the promptI18n in-memory cache on startup
   try {
     const promptI18n = require('../services/promptI18n');
     const promptOverridesService = require('../services/promptOverridesService');

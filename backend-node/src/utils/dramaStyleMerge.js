@@ -3,8 +3,8 @@
 const { resolveStylePreset } = require('../constants/generationStylePresets');
 
 /**
- * 从剧集行解析画风：优先使用 metadata 里由前端写入的完整提示词（与 styleOptions 一致），
- * 否则退回 dramas.style（选项 value 时会展开为完整中英文提示词，与 frontweb styleOptions 一致）。
+ * Parse the art style from a drama row: prefer the full prompt written by the frontend into metadata (matching styleOptions),
+ * otherwise fall back to dramas.style (when it is an option value it expands into a full Chinese/English prompt, matching the frontweb styleOptions).
  */
 
 function parseDramaMetadata(dramaRow) {
@@ -26,7 +26,7 @@ function styleFieldsFromDramaRow(dramaRow) {
 }
 
 /**
- * 若仅有 default_style 且为前端下拉 value（如 cartoon），展开为 zh/en 长文案；已有 zh/en 则不处理。
+ * When only default_style exists and it is a frontend dropdown value (e.g. cartoon), expand it into the long zh/en copy; when zh/en already exist, leave them alone.
  */
 function expandStyleSlotIfPresetKey(styleObj) {
   if (!styleObj || typeof styleObj !== 'object') return styleObj;
@@ -45,7 +45,7 @@ function expandStyleSlotIfPresetKey(styleObj) {
 }
 
 /**
- * 将剧集画风合并进 cfg.style（不修改原 cfg 引用外的对象）
+ * Merge the drama's art style into cfg.style (without mutating objects outside the original cfg reference)
  * @param {object} cfg
  * @param {{ style?: string, metadata?: string|object }|null|undefined} dramaRow
  */
@@ -66,9 +66,9 @@ function mergeCfgStyleWithDrama(cfg, dramaRow) {
       base.default_style_en = preset.en;
       base.default_style = preset.en || preset.zh;
     } else if (legacy === 'custom') {
-      // 有 style=custom 但无 metadata 描述：勿把短标识当画风注入
+      // style=custom but no metadata description: do not inject the short identifier as the art style
     } else {
-      // 自定义整段文案：双语槽位都写入，避免下游只读到「半句 key」
+      // Custom full copy: write both language slots so downstream code never reads only a "half key"
       base.default_style_zh = legacy;
       base.default_style_en = legacy;
       base.default_style = legacy;
@@ -78,7 +78,7 @@ function mergeCfgStyleWithDrama(cfg, dramaRow) {
 }
 
 /**
- * 分镜流式保存等：显式请求参数优先，否则用剧集 metadata/legacy，最后兜底 realistic
+ * Storyboard streaming saves and similar: explicit request parameters win, otherwise use the drama metadata/legacy value, finally falling back to realistic
  */
 function resolvedStreamStyleFromDrama(styleParam, dramaRow) {
   const s = (styleParam && String(styleParam).trim()) || '';

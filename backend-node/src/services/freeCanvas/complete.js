@@ -24,7 +24,7 @@ function applyResult(node, patch) {
 
 function noteFreeCanvasResult(db, patch) {
   const generationId = patch && patch.generation_id;
-  if (generationId == null || generationId === '') return { ok: false, error: '缺少生成记录' };
+  if (generationId == null || generationId === '') return { ok: false, error: 'Missing generation record' };
   const canvases = listCanvases(db).filter((canvas) => (
     (canvas.document.nodes || []).some((node) => sameGeneration(node, generationId))
   ));

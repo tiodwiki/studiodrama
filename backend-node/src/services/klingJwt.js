@@ -1,20 +1,20 @@
 /**
- * 可灵官方 OpenAPI JWT（与文档 commonInfo 及官方示例一致）
+ * Kling official OpenAPI JWT (matches the docs' commonInfo and the official example)
  * @see https://klingai.com/document-api/apiReference/commonInfo
  * @see https://app.klingai.com/cn/dev/document-api/apiReference/commonInfo
  *
  * Header: alg=HS256, typ=JWT
- * Payload: iss=AccessKey, exp, nbf（nbf 默认 now-300s 以容忍本机时钟快于服务端，避免 1003；可用 KLING_JWT_NBF_SKEW_SECONDS 覆盖）
+ * Payload: iss=AccessKey, exp, nbf (nbf defaults to now-300s to tolerate a local clock ahead of the server and avoid 1003; override with KLING_JWT_NBF_SKEW_SECONDS)
  */
 const jwt = require('jsonwebtoken');
 
-/** 客户端时钟快于服务端时，nbf 过「新」会触发 1003 Authorization is not active；默认放宽到 5 分钟 */
+/** When the client clock is ahead of the server, a too-"new" nbf triggers 1003 Authorization is not active; relaxed to 5 minutes by default */
 const DEFAULT_NBF_SKEW_SEC = (() => {
   const n = parseInt(process.env.KLING_JWT_NBF_SKEW_SECONDS || '', 10);
   return Number.isFinite(n) && n >= 0 ? n : 300;
 })();
 
-/** 去掉首尾空白与常见零宽字符（避免复制密钥时签名校验失败） */
+/** Strip leading/trailing whitespace and common zero-width characters (so a copied key does not fail signature checks) */
 function normalizeKlingCredential(s) {
   return String(s || '')
     .replace(/^\uFEFF/, '')
@@ -25,7 +25,7 @@ function normalizeKlingCredential(s) {
 /**
  * @param {string} accessKey
  * @param {string} secretKey
- * @param {{ ttlSeconds?: number, secretEncoding?: 'utf8'|'base64' } | number} [opts] 兼容旧调用 signKlingOfficialJwt(ak, sk, 1800)
+ * @param {{ ttlSeconds?: number, secretEncoding?: 'utf8'|'base64' } | number} [opts] compatible with the legacy call signKlingOfficialJwt(ak, sk, 1800)
  */
 function signKlingOfficialJwt(accessKey, secretKey, opts = {}) {
   const options =
@@ -35,12 +35,12 @@ function signKlingOfficialJwt(accessKey, secretKey, opts = {}) {
 
   const ak = normalizeKlingCredential(accessKey);
   const sk = normalizeKlingCredential(secretKey);
-  if (!ak || !sk) throw new Error('AccessKey 与 SecretKey 不能为空');
+  if (!ak || !sk) throw new Error('AccessKey and SecretKey must not be empty');
 
   let signingSecret = sk;
   if (secretEncoding === 'base64') {
     const buf = Buffer.from(sk, 'base64');
-    if (!buf.length) throw new Error('SecretKey 按 Base64 解码后为空，请检查是否勾选错误或粘贴内容');
+    if (!buf.length) throw new Error('SecretKey is empty after Base64 decoding; please check the selected option or the pasted content');
     signingSecret = buf;
   }
 
@@ -58,7 +58,7 @@ function signKlingOfficialJwt(accessKey, secretKey, opts = {}) {
   });
 }
 
-/** 调试：解码 payload，不校验签名（勿记录完整 token） */
+/** Debug: decode the payload without verifying the signature (never log the full token) */
 function unsafeDecodeKlingJwtPayload(token) {
   try {
     return jwt.decode(token, { complete: false });
@@ -67,7 +67,7 @@ function unsafeDecodeKlingJwtPayload(token) {
   }
 }
 
-/** JWT 三段 base64url 长度，用于对照是否截断 */
+/** Lengths of the three JWT base64url segments, for checking truncation */
 function jwtPartLengths(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');

@@ -8,14 +8,14 @@ function createDrama(db, log) {
   return (req, res) => {
     const body = req.body || {};
     if (!body.title || String(body.title).trim() === '') {
-      return response.badRequest(res, '标题不能为空');
+      return response.badRequest(res, 'Title must not be empty');
     }
     try {
       const drama = dramaService.createDrama(db, log, body);
       response.created(res, drama);
     } catch (err) {
       log.error('Create drama failed', { error: err.message, stack: err.stack });
-      response.internalError(res, err.message || '创建失败');
+      response.internalError(res, err.message || 'Creation failed');
     }
   };
 }
@@ -23,7 +23,7 @@ function createDrama(db, log) {
 function getDrama(db, cfg) {
   return (req, res) => {
     const drama = dramaService.getDrama(db, req.params.id, cfg?.storage?.base_url);
-    if (!drama) return response.notFound(res, '剧本不存在');
+    if (!drama) return response.notFound(res, 'Script does not exist');
     response.success(res, drama);
   };
 }
@@ -46,7 +46,7 @@ function listDramas(db, log) {
       response.successWithPagination(res, dramas, total, p, ps);
     } catch (err) {
       log.errorw('List dramas failed', { error: err.message });
-      response.internalError(res, '获取列表失败');
+      response.internalError(res, 'Failed to fetch the list');
     }
   };
 }
@@ -54,7 +54,7 @@ function listDramas(db, log) {
 function updateDrama(db, log) {
   return (req, res) => {
     const drama = dramaService.updateDrama(db, log, req.params.id, req.body || {});
-    if (!drama) return response.notFound(res, '剧本不存在');
+    if (!drama) return response.notFound(res, 'Script does not exist');
     response.success(res, drama);
   };
 }
@@ -62,8 +62,8 @@ function updateDrama(db, log) {
 function deleteDrama(db, log) {
   return (req, res) => {
     const ok = dramaService.deleteDrama(db, log, req.params.id);
-    if (!ok) return response.notFound(res, '剧本不存在');
-    response.success(res, { message: '删除成功' });
+    if (!ok) return response.notFound(res, 'Script does not exist');
+    response.success(res, { message: 'Deleted successfully' });
   };
 }
 
@@ -74,7 +74,7 @@ function getDramaStats(db, log) {
       response.success(res, stats);
     } catch (err) {
       log.errorw('Get drama stats failed', { error: err.message });
-      response.internalError(res, '获取统计失败');
+      response.internalError(res, 'Failed to fetch statistics');
     }
   };
 }
@@ -82,15 +82,15 @@ function getDramaStats(db, log) {
 function saveOutline(db, log) {
   return (req, res) => {
     const ok = dramaService.saveOutline(db, log, req.params.id, req.body || {});
-    if (!ok) return response.notFound(res, '剧本不存在');
-    response.success(res, { message: '保存成功' });
+    if (!ok) return response.notFound(res, 'Script does not exist');
+    response.success(res, { message: 'Saved successfully' });
   };
 }
 
 function getCharacters(db) {
   return (req, res) => {
     const characters = dramaService.getCharacters(db, req.params.id, req.query.episode_id);
-    if (characters === null) return response.notFound(res, '剧本或章节不存在');
+    if (characters === null) return response.notFound(res, 'Script or chapter does not exist');
     response.success(res, characters);
   };
 }
@@ -98,30 +98,30 @@ function getCharacters(db) {
 function saveCharacters(db, log) {
   return (req, res) => {
     const body = req.body || {};
-    if (!Array.isArray(body.characters)) return response.badRequest(res, 'characters 必填且为数组');
+    if (!Array.isArray(body.characters)) return response.badRequest(res, 'characters is required and must be an array');
     const ok = dramaService.saveCharacters(db, log, req.params.id, body);
-    if (!ok) return response.notFound(res, '剧本或章节不存在');
-    response.success(res, { message: '保存成功' });
+    if (!ok) return response.notFound(res, 'Script or chapter does not exist');
+    response.success(res, { message: 'Saved successfully' });
   };
 }
 
 function saveEpisodes(db, log) {
   return (req, res) => {
     const body = req.body || {};
-    if (!Array.isArray(body.episodes)) return response.badRequest(res, 'episodes 必填且为数组');
+    if (!Array.isArray(body.episodes)) return response.badRequest(res, 'episodes is required and must be an array');
     const ok = dramaService.saveEpisodes(db, log, req.params.id, body);
-    if (!ok) return response.notFound(res, '剧本不存在');
-    response.success(res, { message: '保存成功' });
+    if (!ok) return response.notFound(res, 'Script does not exist');
+    response.success(res, { message: 'Saved successfully' });
   };
 }
 
 function saveProgress(db, log) {
   return (req, res) => {
     const body = req.body || {};
-    if (!body.current_step) return response.badRequest(res, 'current_step 必填');
+    if (!body.current_step) return response.badRequest(res, 'current_step is required');
     const ok = dramaService.saveProgress(db, log, req.params.id, body);
-    if (!ok) return response.notFound(res, '剧本不存在');
-    response.success(res, { message: '保存成功' });
+    if (!ok) return response.notFound(res, 'Script does not exist');
+    response.success(res, { message: 'Saved successfully' });
   };
 }
 
@@ -129,12 +129,12 @@ function saveCanvasLayout(db, log) {
   return (req, res) => {
     try {
       const updated = dramaService.saveCanvasLayout(db, log, req.params.id, req.body || {});
-      if (!updated) return response.notFound(res, '剧本不存在');
+      if (!updated) return response.notFound(res, 'Script does not exist');
       response.success(res, updated);
     } catch (err) {
       if (err.code === 'BAD_REQUEST') return response.badRequest(res, err.message);
       log.error('Save canvas layout failed', { error: err.message });
-      response.internalError(res, err.message || '保存画布布局失败');
+      response.internalError(res, err.message || 'Failed to save the canvas layout');
     }
   };
 }
@@ -149,10 +149,10 @@ function listProps(db) {
 function finalizeEpisode(db, log, cfg) {
   return (req, res) => {
     const episodeId = req.params.episode_id;
-    if (!episodeId) return response.badRequest(res, 'episode_id不能为空');
+    if (!episodeId) return response.badRequest(res, 'episode_id must not be empty');
     const baseUrl = cfg?.storage?.base_url || '';
     const result = dramaService.finalizeEpisode(db, log, episodeId, baseUrl, req.body || {});
-    if (!result) return response.notFound(res, '剧集不存在');
+    if (!result) return response.notFound(res, 'Episode does not exist');
     response.success(res, result);
   };
 }
@@ -160,9 +160,9 @@ function finalizeEpisode(db, log, cfg) {
 function downloadEpisodeVideo(db) {
   return (req, res) => {
     const episodeId = req.params.episode_id;
-    if (!episodeId) return response.badRequest(res, 'episode_id不能为空');
+    if (!episodeId) return response.badRequest(res, 'episode_id must not be empty');
     const result = dramaService.downloadEpisodeVideo(db, episodeId);
-    if (!result) return response.notFound(res, '剧集不存在');
+    if (!result) return response.notFound(res, 'Episode does not exist');
     if (result.error) return response.badRequest(res, result.error);
     response.success(res, result);
   };
@@ -178,7 +178,7 @@ function exportDrama(db, cfg, log) {
       res.send(buffer);
     } catch (err) {
       log.error('Export drama failed', { error: err.message });
-      response.internalError(res, err.message || '导出失败');
+      response.internalError(res, err.message || 'Export failed');
     }
   };
 }
@@ -187,16 +187,16 @@ function importDrama(db, cfg, log) {
   return (req, res) => {
     try {
       if (!req.file || !req.file.buffer) {
-        return response.badRequest(res, '请上传 ZIP 文件');
+        return response.badRequest(res, 'Please upload a ZIP file');
       }
       const result = dramaImportService.importDrama(db, cfg, log, req.file.buffer);
       response.created(res, result);
     } catch (err) {
       log.error('Import drama failed', { error: err.message });
-      if (err.message && (err.message.includes('格式') || err.message.includes('缺少') || err.message.includes('损坏'))) {
+      if (err.message && (err.message.includes('format') || err.message.includes('missing') || err.message.includes('corrupt'))) {
         return response.badRequest(res, err.message);
       }
-      response.internalError(res, err.message || '导入失败');
+      response.internalError(res, err.message || 'Import failed');
     }
   };
 }
@@ -236,21 +236,21 @@ function importExample(db, cfg, log) {
     const fs = require('fs');
     const path = require('path');
     const filename = req.body?.filename;
-    if (!filename) return response.badRequest(res, '请指定示例文件名');
+    if (!filename) return response.badRequest(res, 'Please specify the example file name');
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
-      return response.badRequest(res, '文件名不合法');
+      return response.badRequest(res, 'Invalid file name');
     }
     const dir = getExampleDramaDir();
-    if (!dir) return response.badRequest(res, '示例目录不存在');
+    if (!dir) return response.badRequest(res, 'Example directory does not exist');
     const filePath = path.join(dir, filename);
-    if (!fs.existsSync(filePath)) return response.notFound(res, '示例文件不存在');
+    if (!fs.existsSync(filePath)) return response.notFound(res, 'Example file does not exist');
     try {
       const buffer = fs.readFileSync(filePath);
       const result = dramaImportService.importDrama(db, cfg, log, buffer);
       response.created(res, result);
     } catch (err) {
       log.error('Import example failed', { error: err.message });
-      response.internalError(res, err.message || '导入示例失败');
+      response.internalError(res, err.message || 'Failed to import the example');
     }
   };
 }
@@ -259,7 +259,7 @@ function generateStoryboard(db, log) {
   return async (req, res) => {
     const body = req.body || {};
     try {
-      // 显式处理 model 为空的情况，转为 undefined 以便 service 层触发默认逻辑
+      // Handle an empty model explicitly by turning it into undefined so the service layer triggers its default logic
       const model = (body.model && String(body.model).trim()) ? body.model : undefined;
       log.info('Generate storyboard request', { episode_id: req.params.episode_id, storyboard_count: body.storyboard_count, video_duration: body.video_duration });
       const resData = await dramaService.generateStoryboard(db, log, req.params.episode_id, {
@@ -274,7 +274,7 @@ function generateStoryboard(db, log) {
       response.success(res, resData);
     } catch (err) {
       log.error('Generate storyboard failed', { error: err.message });
-      response.internalError(res, err.message || '生成分镜失败');
+      response.internalError(res, err.message || 'Failed to generate storyboards');
     }
   };
 }

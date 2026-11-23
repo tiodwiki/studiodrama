@@ -1,12 +1,12 @@
-// 对应 Go application/services/drama_service.go
+// Corresponds to Go application/services/drama_service.go
 
 const storageLayout = require('./storageLayout');
 const { resolveStylePreset } = require('../constants/generationStylePresets');
 const seedance2AssetGuards = require('../utils/seedance2AssetGuards');
 
 /**
- * 清理 image_url：如果数据库中存储的是 base64 data URL，则返回 null。
- * 图片应通过 local_path → /static/{local_path} 访问，base64 不应通过 API 透传（会严重膨胀响应体）。
+ * Clean image_url: return null when the database stores a base64 data URL.
+ * Images should be accessed via local_path -> /static/{local_path}; base64 must not be passed through the API (it would badly bloat the response body).
  */
 function sanitizeImageUrl(url) {
   if (!url) return null;
@@ -67,7 +67,7 @@ function getDramaById(db, id) {
 function getDrama(db, dramaId, baseUrl) {
   const drama = getDramaById(db, Number(dramaId));
   if (!drama) return null;
-  // 加载 episodes、characters、scenes、props、storyboards（简化：只查当前 drama 的）
+  // Load episodes, characters, scenes, props and storyboards (simplified: only the current drama's)
   const episodes = db.prepare(
     'SELECT * FROM episodes WHERE drama_id = ? AND deleted_at IS NULL ORDER BY episode_number ASC'
   ).all(drama.id);
@@ -80,7 +80,7 @@ function getDrama(db, dramaId, baseUrl) {
       ).all(ep.id)
     );
     ep.storyboards = storyboards.map((s) => rowToStoryboard(s));
-    // 批量加载 storyboard_props，附加到对应分镜
+    // Bulk-load storyboard_props and attach them to their storyboards
     try {
       const sbIds = ep.storyboards.map((s) => s.id);
       if (sbIds.length > 0) {
@@ -97,8 +97,8 @@ function getDrama(db, dramaId, baseUrl) {
       }
     } catch (_) {}
     ep.duration = ep.storyboards.reduce((sum, s) => sum + (s.duration || 0), 0);
-    if (ep.duration > 0) ep.duration = Math.ceil(ep.duration / 60); // 转为分钟
-    // 本集关联的角色（与 Go Preload("Episodes.Characters") 一致）
+    if (ep.duration > 0) ep.duration = Math.ceil(ep.duration / 60); // Convert to minutes
+    // Characters linked to this episode (matches Go Preload("Episodes.Characters"))
     try {
       const epChars = db.prepare(
         `SELECT c.* FROM characters c
@@ -110,7 +110,7 @@ function getDrama(db, dramaId, baseUrl) {
     } catch (_) {
       ep.characters = [];
     }
-    // 本集关联的场景（与 Go Preload("Episodes.Scenes") 一致，用于提取完成后展示）
+    // Scenes linked to this episode (matches Go Preload("Episodes.Scenes"); shown after extraction finishes)
     try {
       const epScenes = db.prepare(
         'SELECT * FROM scenes WHERE episode_id = ? AND deleted_at IS NULL ORDER BY id ASC'
@@ -119,7 +119,7 @@ function getDrama(db, dramaId, baseUrl) {
     } catch (_) {
       ep.scenes = [];
     }
-    // 本集关联的道具：本集提取的（episode_id=本集）+ 本集分镜中出现的（storyboard_props），合并去重
+    // Props linked to this episode: those extracted for this episode (episode_id = this episode) + those appearing in this episode's storyboards (storyboard_props), merged and deduplicated
     try {
       const byEpisode = db.prepare(
         'SELECT * FROM props WHERE episode_id = ? AND deleted_at IS NULL ORDER BY id ASC'
@@ -256,7 +256,7 @@ function updateDrama(db, log, dramaId, req) {
 function generateStoryboard(db, log, episodeId, options) {
   const episodeStoryboardService = require('./episodeStoryboardService');
   const { model, style, storyboard_count, video_duration, aspect_ratio, include_narration, universal_omni_storyboard } = options || {};
-  // 转换可能为字符串的数字
+  // Convert numbers that may be strings
   const count = storyboard_count ? Number(storyboard_count) : undefined;
   const duration = video_duration ? Number(video_duration) : undefined;
   return episodeStoryboardService.generateStoryboard(
@@ -488,8 +488,8 @@ function saveOutline(db, log, dramaId, req) {
   }
   const mergedMetadata = { ...existingMetadata, ...newMetadata };
 
-  // 与 mergeCfgStyleWithDrama 一致：提示词优先读 metadata.style_prompt_*。仅改 dramas.style 而不带画风长文案时，
-  // 若仍保留旧的 metadata 画风，会出现「列表/首页 badge 已是新 style，角色提示词却仍用旧画风」。
+  // Same as mergeCfgStyleWithDrama: prompts read metadata.style_prompt_* first. When only dramas.style is changed without the long style copy,
+  // keeping the old metadata style would show the new style in the list / home badge while character prompts still use the old style.
   if (req.style !== undefined) {
     const styleVal = String(req.style || '').trim();
     const hasExplicitStylePrompt =
@@ -570,7 +570,7 @@ function saveCharacters(db, log, dramaId, req) {
       const ex = db.prepare('SELECT id FROM characters WHERE id = ? AND drama_id = ?').get(char.id, did);
       if (ex) {
         characterIds.push(ex.id);
-        // 只更新文本字段；image_url / local_path 仅在调用方显式传入时才覆盖，防止漏传字段清空已有图片
+        // Only update text fields; image_url / local_path are overwritten only when the caller passes them explicitly, so a missing field cannot clear an existing image
         const imgFields = [];
         const imgParams = [];
         if ('image_url' in char) { imgFields.push('image_url = ?'); imgParams.push(char.image_url ?? null); }
@@ -602,7 +602,7 @@ function saveCharacters(db, log, dramaId, req) {
     const byName = db.prepare('SELECT id FROM characters WHERE drama_id = ? AND name = ?').get(did, char.name);
     if (byName) {
       characterIds.push(byName.id);
-      // 如果通过名字找到已存在的角色（包含软删除的），也要更新它的信息并复活
+      // If an existing character is found by name (including soft-deleted ones), update its info and revive it
       const imgFieldsN = [];
       const imgParamsN = [];
       if ('image_url' in char) { imgFieldsN.push('image_url = ?'); imgParamsN.push(char.image_url ?? null); }
@@ -654,22 +654,22 @@ function saveEpisodes(db, log, dramaId, req) {
   const episodes = req.episodes || [];
   const now = new Date().toISOString();
 
-  // 按 episode_number upsert：保留已有分集的 id，避免关联数据（角色/场景/道具/分镜）孤岛化
+  // Upsert by episode_number: keep existing episodes' ids so linked data (characters / scenes / props / storyboards) is not orphaned
   const keptNumbers = new Set();
   for (const ep of episodes) {
     const num = ep.episode_number ?? 0;
     keptNumbers.add(num);
-    // 查找已有的（包含软删除的，以防重新激活）
+    // Look for an existing one (including soft-deleted, in case it is reactivated)
     const existing = db.prepare(
       'SELECT id FROM episodes WHERE drama_id = ? AND episode_number = ? ORDER BY deleted_at IS NOT NULL ASC, id ASC LIMIT 1'
     ).get(did, num);
     if (existing) {
-      // 更新已有分集，保留 id
+      // Update the existing episode, keeping its id
       db.prepare(
         `UPDATE episodes SET title = ?, script_content = ?, description = ?, duration = ?, deleted_at = NULL, updated_at = ? WHERE id = ?`
       ).run(ep.title || '', ep.script_content ?? null, ep.description ?? null, ep.duration ?? 0, now, existing.id);
     } else {
-      // 新增
+      // New
       db.prepare(
         `INSERT INTO episodes (drama_id, episode_number, title, script_content, description, duration, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
@@ -677,7 +677,7 @@ function saveEpisodes(db, log, dramaId, req) {
     }
   }
 
-  // 软删除本次未提交的分集（如用户删掉了某一集）
+  // Soft-delete episodes not submitted this time (e.g. the user deleted an episode)
   const liveEpisodes = db.prepare(
     'SELECT id, episode_number FROM episodes WHERE drama_id = ? AND deleted_at IS NULL'
   ).all(did);
@@ -695,7 +695,7 @@ function saveEpisodes(db, log, dramaId, req) {
 function saveProgress(db, log, dramaId, req) {
   const drama = getDramaById(db, Number(dramaId));
   if (!drama) return false;
-  // getDramaById 已通过 rowToDrama 把 metadata 解析为对象，不能对 object 再 JSON.parse，否则进 catch 得到 {} 会整表覆盖掉画风等字段
+  // getDramaById already parses metadata into an object via rowToDrama; do not JSON.parse the object again, or the catch would yield {} and overwrite the whole table's style and other fields
   const meta = storageLayout.parseMetadata(drama.metadata);
   meta.current_step = req.current_step;
   if (req.step_data) meta.step_data = req.step_data;
@@ -705,7 +705,7 @@ function saveProgress(db, log, dramaId, req) {
   return true;
 }
 
-/** 保存画布布局 / 工作流组到 metadata（合并现有 metadata） */
+/** Save the canvas layout / workflow groups into metadata (merged with the existing metadata) */
 function saveCanvasLayout(db, log, dramaId, req) {
   const drama = getDramaById(db, Number(dramaId));
   if (!drama) return null;
@@ -715,17 +715,17 @@ function saveCanvasLayout(db, log, dramaId, req) {
     (layout == null || typeof layout !== 'object' || Array.isArray(layout)) &&
     workflowGroups === undefined
   ) {
-    const err = new Error('请提供 canvas_layout 或 workflow_groups');
+    const err = new Error('Please provide canvas_layout or workflow_groups');
     err.code = 'BAD_REQUEST';
     throw err;
   }
   if (layout != null && (typeof layout !== 'object' || Array.isArray(layout))) {
-    const err = new Error('canvas_layout 必须为对象');
+    const err = new Error('canvas_layout must be an object');
     err.code = 'BAD_REQUEST';
     throw err;
   }
   if (workflowGroups !== undefined && !Array.isArray(workflowGroups)) {
-    const err = new Error('workflow_groups 必须为数组');
+    const err = new Error('workflow_groups must be an array');
     err.code = 'BAD_REQUEST';
     throw err;
   }
@@ -743,18 +743,18 @@ function saveCanvasLayout(db, log, dramaId, req) {
 }
 
 /**
- * 取某分镜的视频地址：优先使用用户手动选定的 storyboard.video_url，否则取最新完成的 video_generations 记录
+ * Get a storyboard's video URL: prefer the storyboard.video_url the user picked manually, otherwise take the latest completed video_generations record
  */
 function getVideoUrlForStoryboard(db, storyboardId, baseUrl) {
-  // 1. 获取 storyboard 表中的视频信息（代表用户选定或上次同步的结果）
+  // 1. Get the video info from the storyboards table (the user's pick or the last synced result)
   const sb = db.prepare('SELECT video_url, local_path, updated_at FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(storyboardId);
   
-  // 2. 获取 video_generations 表中最新完成的记录
+  // 2. Get the latest completed record from video_generations
   const vg = db.prepare(
     "SELECT video_url, local_path, completed_at, updated_at, created_at FROM video_generations WHERE storyboard_id = ? AND status = 'completed' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1"
   ).get(storyboardId);
 
-  // 辅助函数：构造完整 URL，优先使用本地路径（避免远程URL过期导致无法合并）
+  // Helper: build the full URL, preferring the local path (a remote URL may expire and block merging)
   const buildUrl = (videoUrl, localPath) => {
     if (localPath && String(localPath).trim() && baseUrl) {
       const base = (baseUrl || '').replace(/\/$/, '');
@@ -768,24 +768,24 @@ function getVideoUrlForStoryboard(db, storyboardId, baseUrl) {
   const sbUrl = sb ? buildUrl(sb.video_url, sb.local_path) : null;
   const vgUrl = vg ? buildUrl(vg.video_url, vg.local_path) : null;
 
-  // 策略：比较时间，取最新的
-  // 如果只有其中一个有 URL，直接用那个
+  // Strategy: compare timestamps and take the newest
+  // If only one of them has a URL, use it
   if (sbUrl && !vgUrl) return sbUrl;
   if (!sbUrl && vgUrl) return vgUrl;
   if (!sbUrl && !vgUrl) return null;
 
-  // 都有 URL，比较时间
-  // sb 使用 updated_at
-  // vg 使用 completed_at > updated_at > created_at
+  // Both have URLs: compare timestamps
+  // storyboards use updated_at
+  // video_generations use completed_at > updated_at > created_at
   const sbTime = sb.updated_at || '1970-01-01';
   const vgTime = vg.completed_at || vg.updated_at || vg.created_at || '1970-01-01';
 
-  // 如果生成记录的时间比分镜更新时间还晚（说明是重新生成的，且可能没回写），则优先用生成记录
+  // If the generation record is newer than the storyboard update time (it was regenerated and may not have been written back), prefer the generation record
   if (vgTime > sbTime) {
     return vgUrl;
   }
   
-  // 否则依然以 storyboard 为准（可能是用户手动修改过，或者已经回写过）
+  // Otherwise still prefer the storyboard (the user may have edited it manually, or it was already written back)
   return sbUrl;
 }
 
@@ -814,9 +814,9 @@ function finalizeEpisode(db, log, episodeId, baseUrl, body = {}) {
   }
   if (scenes.length === 0) {
     log.warn('Finalize no scenes with video', { episode_id: episodeId });
-    return { message: '本集没有可合成的视频片段', merge_id: null, episode_id: episodeId, scenes_count: 0, task_id: null };
+    return { message: 'This episode has no video clips to merge', merge_id: null, episode_id: episodeId, scenes_count: 0, task_id: null };
   }
-  const title = drama && drama.title ? `${drama.title} - 第${ep.episode_number ?? episodeId}集` : null;
+  const title = drama && drama.title ? `${drama.title} - Episode ${ep.episode_number ?? episodeId}` : null;
   const mergeReq = {
     episode_id: episodeId,
     drama_id: ep.drama_id,
@@ -838,7 +838,7 @@ function finalizeEpisode(db, log, episodeId, baseUrl, body = {}) {
     videoMergeService.processVideoMerge(db, log, mergeId, baseUrl);
   });
   return {
-    message: '视频合成任务已创建，正在后台处理',
+    message: 'Video merge task created, processing in the background',
     merge_id: mergeId,
     episode_id: episodeId,
     scenes_count: scenes.length,
@@ -849,7 +849,7 @@ function finalizeEpisode(db, log, episodeId, baseUrl, body = {}) {
 function downloadEpisodeVideo(db, episodeId) {
   const ep = db.prepare('SELECT id, title, episode_number, video_url FROM episodes WHERE id = ? AND deleted_at IS NULL').get(episodeId);
   if (!ep) return null;
-  if (!ep.video_url) return { error: '该剧集还没有生成视频' };
+  if (!ep.video_url) return { error: 'This episode has no generated video yet' };
   return { video_url: ep.video_url, title: ep.title, episode_number: ep.episode_number };
 }
 

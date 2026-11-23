@@ -120,7 +120,7 @@ describe('callVideoApi classic volcengine protocol with Seedance 2.x references'
     };
 
     const result = await videoClient.callVideoApi(null, noopLog, {
-      prompt: '分镜描述',
+      prompt: 'Shot description',
       model: 'doubao-seedance-2.5-260628',
       provider: 'volcengine',
       duration: 5,

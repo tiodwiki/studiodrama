@@ -1,4 +1,4 @@
--- 公共场景库、公共道具库（仿 character_libraries）
+-- Public scene library and public prop library (modeled on character_libraries)
 CREATE TABLE IF NOT EXISTS scene_libraries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   drama_id INTEGER,

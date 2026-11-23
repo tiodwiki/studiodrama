@@ -141,7 +141,7 @@ function addSceneToLibrary(db, log, sceneId) {
   if (!scene) return { ok: false, error: 'scene not found' };
   const drama = db.prepare('SELECT id FROM dramas WHERE id = ? AND deleted_at IS NULL').get(scene.drama_id);
   if (!drama) return { ok: false, error: 'unauthorized' };
-  if (!scene.image_url && !scene.local_path) return { ok: false, error: '场景还没有形象图片' };
+  if (!scene.image_url && !scene.local_path) return { ok: false, error: 'This scene has no image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(scene.image_url, scene.local_path);
   const fields = sceneLibraryFields(scene, scene.drama_id, imageUrl, now);
@@ -165,7 +165,7 @@ function addSceneToLibrary(db, log, sceneId) {
 function addSceneToMaterialLibrary(db, log, sceneId) {
   const scene = sceneService.getSceneById(db, Number(sceneId));
   if (!scene) return { ok: false, error: 'scene not found' };
-  if (!scene.image_url && !scene.local_path) return { ok: false, error: '场景还没有形象图片' };
+  if (!scene.image_url && !scene.local_path) return { ok: false, error: 'This scene has no image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(scene.image_url, scene.local_path);
   const fields = sceneLibraryFields(scene, null, imageUrl, now);

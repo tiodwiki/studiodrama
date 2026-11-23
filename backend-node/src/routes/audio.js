@@ -11,10 +11,10 @@ function routes(db, log, cfg) {
   }
 
   return {
-    /** 为单条分镜生成 TTS：对白 → audio_local_path；旁白 → narration_audio_local_path（body.tts_kind === 'narration'） */
+    /** Generate TTS for a single storyboard: dialogue -> audio_local_path; narration -> narration_audio_local_path (body.tts_kind === 'narration') */
     extract: async (req, res) => {
       const { storyboard_id, text, tts_kind } = req.body || {};
-      if (!text && !storyboard_id) return response.badRequest(res, '请提供 storyboard_id 或 text');
+      if (!text && !storyboard_id) return response.badRequest(res, 'Please provide storyboard_id or text');
       const kind = String(tts_kind || 'dialogue').toLowerCase() === 'narration' ? 'narration' : 'dialogue';
       let ttsText = text;
       if (kind === 'narration') {
@@ -23,7 +23,7 @@ function routes(db, log, cfg) {
           ttsText = row?.narration;
         }
         if (!ttsText || !String(ttsText).trim()) {
-          return response.badRequest(res, '分镜解说旁白为空，无法合成语音');
+          return response.badRequest(res, 'Storyboard narration is empty, cannot synthesize speech');
         }
       } else {
         if ((!ttsText || !String(ttsText).trim()) && storyboard_id) {
@@ -31,7 +31,7 @@ function routes(db, log, cfg) {
           ttsText = row?.dialogue;
         }
         if (!ttsText || !String(ttsText).trim()) {
-          return response.badRequest(res, '分镜对白为空，无法合成语音');
+          return response.badRequest(res, 'Storyboard dialogue is empty, cannot synthesize speech');
         }
       }
       try {
@@ -62,18 +62,18 @@ function routes(db, log, cfg) {
       }
     },
 
-    /** 批量为多条分镜生成 TTS */
+    /** Generate TTS for multiple storyboards in bulk */
     extractBatch: async (req, res) => {
       const { storyboard_ids } = req.body || {};
       if (!Array.isArray(storyboard_ids) || storyboard_ids.length === 0) {
-        return response.badRequest(res, 'storyboard_ids 不能为空');
+        return response.badRequest(res, 'storyboard_ids must not be empty');
       }
       const results = [];
       const storagePath = getStoragePath();
       for (const sbId of storyboard_ids) {
         const row = db.prepare('SELECT id, dialogue FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(Number(sbId));
         if (!row || !row.dialogue?.trim()) {
-          results.push({ storyboard_id: sbId, error: '对白为空' });
+          results.push({ storyboard_id: sbId, error: 'Dialogue is empty' });
           continue;
         }
         try {

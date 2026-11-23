@@ -9,8 +9,8 @@ describe('free canvas commands', () => {
     const ok = applyCommand(emptyGraph(), {
       name: 'apply_ops',
       ops: [
-        { op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } },
-        { op: 'create_node', temp_id: 'b', type: 'storyboard', data: { shot_number: 1, action: '推门' } },
+        { op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } },
+        { op: 'create_node', temp_id: 'b', type: 'storyboard', data: { shot_number: 1, action: 'Push the door open' } },
         { op: 'create_node', temp_id: 'i', type: 'image', data: { prompt: '' } },
         { op: 'create_edge', source: 's', target: 'b', relation: 'prompt_for' },
         { op: 'create_edge', source: 'b', target: 'i', relation: 'prompt_for' },
@@ -24,7 +24,7 @@ describe('free canvas commands', () => {
     const bad = applyCommand(emptyGraph(), {
       name: 'apply_ops',
       ops: [
-        { op: 'create_node', temp_id: 's', type: 'script', data: { title: '甲' } },
+        { op: 'create_node', temp_id: 's', type: 'script', data: { title: 'A' } },
         { op: 'create_edge', source: 's', target: 'missing', relation: 'prompt_for' },
       ],
     }, ids);

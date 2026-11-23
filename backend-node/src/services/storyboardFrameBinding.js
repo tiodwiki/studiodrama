@@ -1,6 +1,6 @@
 /**
- * 分镜首帧/尾帧参考图与 storyboards、image_generations 的绑定。
- * frame_type: storyboard_first | storyboard_last | null（null 视为首帧/主图，兼容旧数据）
+ * Binding of storyboard first/last-frame reference images to storyboards and image_generations.
+ * frame_type: storyboard_first | storyboard_last | null (null is treated as first frame / main image, for legacy data)
  */
 
 function bindStoryboardFrameImage(db, storyboardId, frameType, imageGenId, imageUrl, localPath) {
@@ -12,7 +12,7 @@ function bindStoryboardFrameImage(db, storyboardId, frameType, imageGenId, image
   const igId = imageGenId != null && Number.isFinite(Number(imageGenId)) ? Number(imageGenId) : null;
   let ft = frameType != null && String(frameType).trim() ? String(frameType).trim() : null;
 
-  // 归一化常见别名，确保尾帧能正确路由
+  // Normalize common aliases so last frames route correctly
   if (ft === 'storyboard_last' || ft === 'tail' || ft === 'last_frame') ft = 'last';
   if (ft === 'storyboard_first' || ft === 'first_frame') ft = 'first';
 
@@ -22,10 +22,10 @@ function bindStoryboardFrameImage(db, storyboardId, frameType, imageGenId, image
       `UPDATE storyboards SET last_frame_image_url = ?, last_frame_local_path = ?, last_frame_image_id = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`
     ).run(url, lp, igId, now, sid);
-    try { require('../logger').info?.('[绑定] 尾帧图片已正确绑定到 storyboards.last_frame_*（不会污染主图或历史）', { storyboard_id: sid, image_gen_id: igId }); } catch (_) {}
+    try { require('../logger').info?.('[binding] Last-frame image bound to storyboards.last_frame_* (main image and history are untouched)', { storyboard_id: sid, image_gen_id: igId }); } catch (_) {}
     return;
   }
-  // 首帧或普通分镜图：写入主图/首帧字段
+  // First frame or regular storyboard image: write to the main-image / first-frame fields
   db.prepare(
     `UPDATE storyboards SET image_url = ?, local_path = ?, first_frame_image_id = ?, updated_at = ?
      WHERE id = ? AND deleted_at IS NULL`

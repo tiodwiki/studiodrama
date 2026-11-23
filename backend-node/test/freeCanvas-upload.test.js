@@ -31,7 +31,7 @@ describe('free canvas upload', () => {
     const handlers = routes(db, console);
 
     const created = mockRes();
-    handlers.create({ body: { title: '上传画布' } }, created);
+    handlers.create({ body: { title: 'Upload canvas' } }, created);
     const canvas = created.body.data;
 
     const applied = mockRes();

@@ -11,9 +11,9 @@ function list(db) {
 function get(db) {
   return (req, res) => {
     const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return response.badRequest(res, '无效的配置ID');
+    if (isNaN(id)) return response.badRequest(res, 'Invalid config ID');
     const config = aiConfigService.getConfig(db, id);
-    if (!config) return response.notFound(res, '配置不存在');
+    if (!config) return response.notFound(res, 'Config does not exist');
     response.success(res, config);
   };
 }
@@ -28,14 +28,14 @@ function vendorLock(cfg) {
 function create(db, log, cfg) {
   return (req, res) => {
     if (aiConfigService.getVendorLockStatus(cfg).enabled) {
-      return response.badRequest(res, '当前为厂商锁定模式，不允许添加配置');
+      return response.badRequest(res, 'Vendor-lock mode is on: adding configs is not allowed');
     }
     const body = req.body || {};
     if (!body.service_type || !body.name || !body.provider || !body.base_url) {
-      return response.badRequest(res, '缺少必填字段: service_type, name, provider, base_url');
+      return response.badRequest(res, 'Missing required fields: service_type, name, provider, base_url');
     }
     if (body.api_key === undefined || body.api_key === null) {
-      return response.badRequest(res, '缺少必填字段: api_key');
+      return response.badRequest(res, 'Missing required field: api_key');
     }
     try {
       const config = aiConfigService.createConfig(db, log, {
@@ -45,7 +45,7 @@ function create(db, log, cfg) {
       response.created(res, config);
     } catch (err) {
       log.errorw('Create AI config failed', { error: err.message });
-      response.internalError(res, '创建失败');
+      response.internalError(res, 'Creation failed');
     }
   };
 }
@@ -53,10 +53,10 @@ function create(db, log, cfg) {
 function update(db, log, cfg) {
   return (req, res) => {
     const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return response.badRequest(res, '无效的配置ID');
+    if (isNaN(id)) return response.badRequest(res, 'Invalid config ID');
 
     let body = req.body || {};
-    // 锁定模式下只允许修改 api_key、default_model、is_default
+    // In lock mode only api_key, default_model and is_default may be changed
     if (aiConfigService.getVendorLockStatus(cfg).enabled) {
       const allowed = {};
       if (body.api_key !== undefined) allowed.api_key = body.api_key;
@@ -66,7 +66,7 @@ function update(db, log, cfg) {
     }
 
     const config = aiConfigService.updateConfig(db, log, id, body);
-    if (!config) return response.notFound(res, '配置不存在');
+    if (!config) return response.notFound(res, 'Config does not exist');
     response.success(res, config);
   };
 }
@@ -74,31 +74,31 @@ function update(db, log, cfg) {
 function remove(db, log, cfg) {
   return (req, res) => {
     if (aiConfigService.getVendorLockStatus(cfg).enabled) {
-      return response.badRequest(res, '当前为厂商锁定模式，不允许删除配置');
+      return response.badRequest(res, 'Vendor-lock mode is on: deleting configs is not allowed');
     }
     const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) return response.badRequest(res, '无效的配置ID');
+    if (isNaN(id)) return response.badRequest(res, 'Invalid config ID');
     const ok = aiConfigService.deleteConfig(db, log, id);
-    if (!ok) return response.notFound(res, '配置不存在');
-    response.success(res, { message: '删除成功' });
+    if (!ok) return response.notFound(res, 'Config does not exist');
+    response.success(res, { message: 'Deleted successfully' });
   };
 }
 
 function bulkUpdateKey(db, log, cfg) {
   return (req, res) => {
     if (!aiConfigService.getVendorLockStatus(cfg).enabled) {
-      return response.badRequest(res, '批量换Key仅在厂商锁定模式下可用');
+      return response.badRequest(res, 'Bulk key rotation is only available in vendor-lock mode');
     }
     const { api_key } = req.body || {};
     if (!api_key || !api_key.trim()) {
-      return response.badRequest(res, '请提供新的 API Key');
+      return response.badRequest(res, 'Please provide the new API Key');
     }
     try {
       const count = aiConfigService.bulkUpdateApiKey(db, log, api_key.trim());
-      response.success(res, { updated: count, message: `已更新 ${count} 条配置的 API Key` });
+      response.success(res, { updated: count, message: `Updated the API Key on ${count} configs` });
     } catch (err) {
       log.error('Bulk update api_key failed', { error: err.message });
-      response.internalError(res, '批量换Key失败');
+      response.internalError(res, 'Bulk key rotation failed');
     }
   };
 }
@@ -107,7 +107,7 @@ function testConnection(log) {
   return async (req, res) => {
     const body = req.body || {};
     if (!body.base_url || !body.api_key) {
-      return response.badRequest(res, '缺少 base_url 或 api_key');
+      return response.badRequest(res, 'Missing base_url or api_key');
     }
     try {
       await aiConfigService.testConnection({
@@ -119,15 +119,15 @@ function testConnection(log) {
         service_type: body.service_type,
         settings: body.settings,
       });
-      response.success(res, { message: '连接测试成功' });
+      response.success(res, { message: 'Connection test succeeded' });
     } catch (err) {
       log.error('AI config test connection failed', { error: err.message });
-      response.badRequest(res, '连接测试失败: ' + (err.message || '未知错误'));
+      response.badRequest(res, 'Connection test failed: ' + (err.message || 'Unknown error'));
     }
   };
 }
 
-/** ModelArk / 方舟私有资产库：代理调用 CreateAssetGroup、ListAssets 等（与官方 Action 名一致） */
+/** ModelArk / Ark private asset library: proxies CreateAssetGroup, ListAssets and similar calls (names match the official Actions) */
 function modelArkAsset(log) {
   return async (req, res) => {
     const body = req.body || {};
@@ -157,12 +157,12 @@ function modelArkAsset(log) {
     } catch (err) {
       log.error('model-ark-asset proxy failed', { error: err.message, action });
       const status = err.status >= 400 && err.status < 600 ? err.status : 400;
-      return response.error(res, status, 'MODEL_ARK_ASSET', err.message || '请求失败', err.payload);
+      return response.error(res, status, 'MODEL_ARK_ASSET', err.message || 'Request failed', err.payload);
     }
   };
 }
 
-/** 即梦2角色认证：代理 GET 素材列表（表单未保存也可用当前填写的网关与 Token） */
+/** Jimeng 2 character auth: proxies the GET asset list (works with the gateway and Token currently filled in, even before the form is saved) */
 function listJimeng2MaterialAssets(log) {
   return async (req, res) => {
     const body = req.body || {};
@@ -170,13 +170,13 @@ function listJimeng2MaterialAssets(log) {
     const { normalizeMaterialHubToken } = require('../services/jimengMaterialHubService');
     let api_key = normalizeMaterialHubToken(body.api_key || '');
     if (!base_url || !api_key) {
-      return response.badRequest(res, '请先填写网关 URL 与 Token');
+      return response.badRequest(res, 'Please fill in the gateway URL and Token first');
     }
     const jimengMaterialHubService = require('../services/jimengMaterialHubService');
     const ctx = { baseUrl: base_url, token: api_key };
     const r = await jimengMaterialHubService.listAssets(ctx, { limit: body.limit, cursor: body.cursor }, log);
     if (!r.ok) {
-      return response.badRequest(res, String(r.error || '列出素材失败').slice(0, 800));
+      return response.badRequest(res, String(r.error || 'Failed to list assets').slice(0, 800));
     }
     response.success(res, r.data);
   };

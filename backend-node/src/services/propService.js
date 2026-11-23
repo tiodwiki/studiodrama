@@ -95,7 +95,7 @@ function deleteById(db, log, id) {
   return true;
 }
 
-/** 软删除本集「从剧本提取」写入的道具（props.episode_id），避免再次提取时与旧数据累加 */
+/** Soft-delete the props written for this episode by "extract from script" (props.episode_id), so re-extraction does not accumulate on old data */
 function softDeletePropsByEpisodeId(db, log, episodeId) {
   const now = new Date().toISOString();
   try {
@@ -119,8 +119,8 @@ function associateWithStoryboard(db, log, storyboardId, propIds) {
 }
 
 /**
- * 用文字 AI 生成道具图片提示词并保存到 props.prompt
- * 供「提取道具后异步预生成」和「重新生成提示词」按钮调用
+ * Generate a prop image prompt with the text AI and save it to props.prompt
+ * Called by the "async pre-generate after prop extraction" and "regenerate prompt" buttons
  */
 async function generatePropPromptOnly(db, log, cfg, propId, modelName, style) {
   const prop = getById(db, propId);
@@ -144,15 +144,15 @@ async function generatePropPromptOnly(db, log, cfg, propId, modelName, style) {
   }
 
   const descText = [
-    prop.name ? `道具名称：${prop.name}` : '',
-    prop.type ? `道具类型：${prop.type}` : '',
-    prop.description ? `道具描述：${prop.description}` : '',
+    prop.name ? `Prop name: ${prop.name}` : '',
+    prop.type ? `Prop type: ${prop.type}` : '',
+    prop.description ? `Prop description: ${prop.description}` : '',
   ].filter(Boolean).join('\n') || prop.name || '';
 
   const systemPrompt = promptI18n.getPropPolishPrompt(polishCfg);
-  const userPrompt = `请为以下道具生成**一段英文**图片提示词。\n**约束**：最终英文中不得出现人名、地名、组织名、台词或任何剧本专有信息（若下列「道具名称/描述」中含此类词，请改写为泛化物体描述）；只写已给出的可见外观信息，不要扩写未提及的细节。\n\n${descText}`;
+  const userPrompt = `Generate a **single English** image prompt for the prop below.\n**Constraints**: the final English text must not contain person names, place names, organization names, lines of dialogue, or any script-specific information (if the "prop name / description" below contains such words, rewrite them as generic object descriptions); write only the visible appearance information given, do not expand on details that were not mentioned.\n\n${descText}`;
 
-  log.info('[道具提示词] 开始生成', { prop_id: propId, name: prop.name });
+  log.info('[Prop prompt] Generating', { prop_id: propId, name: prop.name });
 
   let generatedPrompt;
   try {
@@ -162,7 +162,7 @@ async function generatePropPromptOnly(db, log, cfg, propId, modelName, style) {
       max_tokens: 800,
     });
   } catch (err) {
-    log.error('[道具提示词] 文字AI失败', { error: err.message });
+    log.error('[Prop prompt] Text AI failed', { error: err.message });
     return { ok: false, error: err.message };
   }
 
@@ -170,14 +170,14 @@ async function generatePropPromptOnly(db, log, cfg, propId, modelName, style) {
     db.prepare('UPDATE props SET prompt = ?, updated_at = ? WHERE id = ?').run(
       generatedPrompt.trim(), new Date().toISOString(), Number(propId)
     );
-    log.info('[道具提示词] 生成并保存完成', { prop_id: propId, length: generatedPrompt.length });
+    log.info('[Prop prompt] Generated and saved', { prop_id: propId, length: generatedPrompt.length });
     return { ok: true, prompt: generatedPrompt.trim() };
   }
-  return { ok: false, error: 'AI返回内容为空' };
+  return { ok: false, error: 'AI returned empty content' };
 }
 
 /**
- * 从道具现有图片中反向提取外观描述，更新 description 字段。
+ * Extract the appearance description back out of the prop's existing image and update the description field.
  */
 async function extractPropFromImage(db, log, cfg, propId) {
   const { generateTextWithVision, resolveEntityImageSource, EXTRACT_PROMPTS } = require('./aiClient');
@@ -188,9 +188,9 @@ async function extractPropFromImage(db, log, cfg, propId) {
   if (!prop) return { ok: false, error: 'prop not found' };
 
   const imgSrc = resolveEntityImageSource(prop, cfg);
-  if (!imgSrc) return { ok: false, error: '该道具暂无参考图片，请先上传图片' };
+  if (!imgSrc) return { ok: false, error: 'This prop has no reference image yet, please upload one first' };
 
-  const propLabel = prop.name || '道具';
+  const propLabel = prop.name || 'Prop';
   const { system: systemPrompt, user: userFn } = EXTRACT_PROMPTS.prop;
   const userPrompt = userFn(propLabel);
 
@@ -198,17 +198,17 @@ async function extractPropFromImage(db, log, cfg, propId) {
   try {
     description = await generateTextWithVision(db, log, 'text', userPrompt, systemPrompt, imgSrc, { max_tokens: 2000 });
   } catch (err) {
-    log.error('[extractPropFromImage] AI 调用失败', { propId, error: err.message });
+    log.error('[extractPropFromImage] AI call failed', { propId, error: err.message });
     const errMsg = /image|vision|visual|multimodal/i.test(err.message)
-      ? `AI 模型不支持图片识别，请在「AI 配置」中使用支持视觉的模型（如 GPT-4o、Gemini 1.5 等）【原始错误：${err.message.slice(0, 120)}】`
-      : `AI 分析失败：${err.message}`;
+      ? `The AI model does not support image recognition; please use a vision-capable model in "AI Config" (e.g. GPT-4o, Gemini 1.5) [original error: ${err.message.slice(0, 120)}]`
+      : `AI analysis failed: ${err.message}`;
     return { ok: false, error: errMsg };
   }
 
   db.prepare('UPDATE props SET description = ?, updated_at = ? WHERE id = ?')
     .run(description, new Date().toISOString(), Number(propId));
 
-  log.info('[extractPropFromImage] 道具描述提取成功', { propId, description_len: description.length });
+  log.info('[extractPropFromImage] Prop description extracted', { propId, description_len: description.length });
   return { ok: true, description };
 }
 

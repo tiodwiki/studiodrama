@@ -20,10 +20,10 @@ export function resolveTextModel(db) {
      ORDER BY priority DESC, id ASC
      LIMIT 1`
   ).get();
-  if (!row) return { ok: false, error: '请先在 AI 配置里添加文本模型' };
+  if (!row) return { ok: false, error: 'Please add a text model in AI Config first' };
   const url = String(row.base_url || '').trim().replace(/\/+$/, '');
   const modelName = chooseModelName(row);
-  if (!url || !modelName) return { ok: false, error: '文本模型的 base_url 或模型名为空' };
+  if (!url || !modelName) return { ok: false, error: 'The text model base_url or model name is empty' };
   return {
     ok: true,
     model: {

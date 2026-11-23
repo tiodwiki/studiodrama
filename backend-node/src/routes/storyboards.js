@@ -10,7 +10,7 @@ const angleService = require('../services/angleService');
 const { buildUniversalSegmentUserPromptBundle } = require('../services/universalSegmentPromptBundle');
 const { normalizeUniversalSegmentShotDurations } = require('../services/universalSegmentDurationNormalize');
 
-/** 润色接口：邻镜结构化摘要（含全能片段与其它提示词字段） */
+/** Polish endpoint: structured summary of neighbouring shots (with omni segment and other prompt fields) */
 function formatNeighborShotPolishContext(row) {
   if (!row) return '(none)';
   const chunk = (k, v) => {
@@ -39,7 +39,7 @@ function clipClassicCtx(s, maxLen) {
 }
 
 /**
- * 从「场景：…。配乐：…」式拼装文案中拆出带标签的分句，供润色时强制保留信息点（配乐/音效/情绪强度/画幅/完整镜头英文等）。
+ * Split assembled copy such as "Scene: .... Music: ..." into labelled clauses, so polishing is forced to keep every information point (music / sound effects / emotion intensity / aspect ratio / full English shot description, etc.).
  */
 function extractRetentionClausesFromVideoPrompts(draft, composed) {
   const seen = new Set();
@@ -55,7 +55,7 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
     for (let piece of pieces) {
       piece = piece.replace(/\s*=\s*VideoRatio\s*:/gi, '=VideoRatio:').trim();
       if (!piece) continue;
-      const labeled = /^(场景|镜头标题|动作|对话|对白|结果|景别|镜头角度|运镜|氛围|情绪|情绪强度|配乐|音效|时长|风格|解说旁白)[：:]/.test(
+      const labeled = /^(Scene|Shot title|Action|Dialogue|Result|Shot size|Camera angle|Camera movement|Atmosphere|Emotion|Emotion intensity|Music|Sound effects|Duration|Style|Narration)[:：]/.test(
         piece
       );
       const hasRatio = /=VideoRatio\s*:/i.test(piece);
@@ -64,7 +64,7 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
       let c = piece;
-      if (/^镜头角度/.test(c) && c.length > 920) c = `${c.slice(0, 920)}…`;
+      if (/^Camera angle/.test(c) && c.length > 920) c = `${c.slice(0, 920)}…`;
       else if (c.length > 560) c = `${c.slice(0, 560)}…`;
       if (!/[。．…]$/.test(c)) c += '。';
       out.push(c);
@@ -73,40 +73,40 @@ function extractRetentionClausesFromVideoPrompts(draft, composed) {
   return out;
 }
 
-/** 经典视频润色：邻镜长上下文（衔接剧情与已有视频文案） */
+/** Classic video polish: long context from neighbouring shots (connects the plot with existing video copy) */
 const MOVEMENT_LABEL_ZH = {
-  static: '固定镜头',
-  push: '推镜',
-  pull: '拉镜',
-  pan: '横摇',
-  tilt: '纵摇',
-  tracking: '跟镜',
-  crane_up: '升镜',
-  crane_dn: '降镜',
-  orbit: '环绕',
-  handheld: '手持',
+  static: 'Static shot',
+  push: 'Push in',
+  pull: 'Pull out',
+  pan: 'Pan',
+  tilt: 'Tilt',
+  tracking: 'Tracking',
+  crane_up: 'Crane up',
+  crane_dn: 'Crane down',
+  orbit: 'Orbit',
+  handheld: 'Handheld',
 };
 
 const LIGHTING_LABEL_ZH = {
-  natural: '自然光',
-  front: '顺光',
-  side: '侧光',
-  backlit: '逆光',
-  top: '顶光',
-  under: '底光',
-  soft: '柔光',
-  dramatic: '戏剧光',
-  golden_hour: '黄金时段',
-  blue_hour: '蓝调时刻',
-  night: '夜景',
-  neon: '霓虹',
+  natural: 'Natural light',
+  front: 'Front light',
+  side: 'Side light',
+  backlit: 'Backlight',
+  top: 'Top light',
+  under: 'Under light',
+  soft: 'Soft light',
+  dramatic: 'Dramatic light',
+  golden_hour: 'Golden hour',
+  blue_hour: 'Blue hour',
+  night: 'Night scene',
+  neon: 'Neon',
 };
 
 const DEPTH_LABEL_ZH = {
-  extreme_shallow: '极浅景深',
-  shallow: '浅景深',
-  medium: '中景深',
-  deep: '深景深（全焦）',
+  extreme_shallow: 'Extremely shallow depth of field',
+  shallow: 'Shallow depth of field',
+  medium: 'Medium depth of field',
+  deep: 'Deep depth of field (full focus)',
 };
 
 function movementDisplay(sbRow) {
@@ -130,13 +130,13 @@ function depthDisplay(sbRow) {
   return zh ? `${zh}（${raw}）` : raw;
 }
 
-/** 结构化视角：中文标签 + 英文片语，供润色必覆盖清单 */
+/** Structured angle: English label + English phrase, for the must-cover list in polishing */
 function angleCoverageLine(sbRow) {
   if (sbRow.angle_h && sbRow.angle_v && sbRow.angle_s) {
     try {
       const zh = angleService.toChineseLabel(sbRow.angle_h, sbRow.angle_v, sbRow.angle_s);
       const en = angleService.toPromptFragment(sbRow.angle_h, sbRow.angle_v, sbRow.angle_s);
-      return `镜头角度（机位/景别）：${zh}；${en}`;
+      return `Camera angle (position/shot size): ${zh}; ${en}`;
     } catch (_) {
       return sbRow.angle ? String(sbRow.angle).trim() : '';
     }
@@ -145,7 +145,7 @@ function angleCoverageLine(sbRow) {
 }
 
 /**
- * 凡非空字段逐条列出；模型须在同一段成稿中全部体现其语义（可改写，不可丢信息）。
+ * List every non-empty field; the model must express all of their meaning in the same polished paragraph (it may rephrase, but must not drop information).
  */
 function buildClassicRequiredCoverageDigest(sbRow, linkedSceneText) {
   const lines = [];
@@ -154,35 +154,35 @@ function buildClassicRequiredCoverageDigest(sbRow, linkedSceneText) {
     if (s) lines.push(`- ${label}：${s}`);
   };
   const sceneLocTime = [sbRow.location, sbRow.time].filter((x) => x != null && String(x).trim()).join('，');
-  add('场景（地点与时间）', sceneLocTime);
-  if (linkedSceneText) add('关联场景库（地点/时间/摘要）', linkedSceneText);
-  add('镜头标题', sbRow.title);
-  add('分镜描述', sbRow.description);
-  add('人物动作', sbRow.action);
-  add('人物对白', sbRow.dialogue);
-  add('解说旁白', sbRow.narration);
-  add('画面结果/落幅', sbRow.result);
-  add('氛围', sbRow.atmosphere);
-  add('情绪', sbRow.emotion);
+  add('Scene (location and time)', sceneLocTime);
+  if (linkedSceneText) add('Linked scene library (location/time/summary)', linkedSceneText);
+  add('Shot title', sbRow.title);
+  add('Storyboard description', sbRow.description);
+  add('Character action', sbRow.action);
+  add('Character dialogue', sbRow.dialogue);
+  add('Narration', sbRow.narration);
+  add('Result / final framing', sbRow.result);
+  add('Atmosphere', sbRow.atmosphere);
+  add('Emotion', sbRow.emotion);
   if (sbRow.emotion_intensity != null && sbRow.emotion_intensity !== '') {
     const ei = Number(sbRow.emotion_intensity);
-    if (Number.isFinite(ei)) add('情绪强度', String(ei));
-    else add('情绪强度', String(sbRow.emotion_intensity).trim());
+    if (Number.isFinite(ei)) add('Emotion intensity', String(ei));
+    else add('Emotion intensity', String(sbRow.emotion_intensity).trim());
   }
-  add('景别', sbRow.shot_type);
+  add('Shot size', sbRow.shot_type);
   const ang = angleCoverageLine(sbRow);
-  if (ang) add('镜头方式（视角/机位）', ang);
-  add('光线/灯光风格', lightingDisplay(sbRow) || sbRow.lighting_style);
-  add('景深', depthDisplay(sbRow) || sbRow.depth_of_field);
-  add('运镜', movementDisplay(sbRow) || sbRow.movement);
+  if (ang) add('Camera approach (angle/position)', ang);
+  add('Lighting style', lightingDisplay(sbRow) || sbRow.lighting_style);
+  add('Depth of field', depthDisplay(sbRow) || sbRow.depth_of_field);
+  add('Camera movement', movementDisplay(sbRow) || sbRow.movement);
   const dur = Number(sbRow.duration);
   const sec = Number.isFinite(dur) && dur > 0 ? Math.round(dur) : 5;
-  add('时长（秒）', `${sec}`);
+  add('Duration (seconds)', `${sec}`);
   if (sbRow.segment_title != null && String(sbRow.segment_title).trim()) {
-    add('剧情段落', `「${String(sbRow.segment_title).trim()}」` + (sbRow.segment_index != null ? `（段序号 ${sbRow.segment_index}）` : ''));
+    add('Story beat', `"${String(sbRow.segment_title).trim()}"` + (sbRow.segment_index != null ? ` (beat ${sbRow.segment_index})` : ''));
   }
-  if (!lines.length) return '(当前无非空结构化字段；请依据剧本与 AUTO_COMPOSED 润色)';
-  return ['下列维度在库中均有值——成稿须**全部覆盖**其语义（允许电影化改写，禁止删事实、改秒数、改对白原意）：', ...lines].join('\n');
+  if (!lines.length) return '(No non-empty structured fields; polish using the script and AUTO_COMPOSED instead)';
+  return ['The following dimensions all have values in the library — the polished draft must **cover all of** their meaning (cinematic rephrasing is allowed; do not drop facts, change durations, or change what dialogue means):', ...lines].join('\n');
 }
 
 function formatClassicVideoNeighborBlock(label, row) {
@@ -205,8 +205,8 @@ function formatClassicVideoNeighborBlock(label, row) {
 }
 
 /**
- * 分镜主图路径：storyboards.local_path 常与图生记录不同步（图在 image_generations），按存在性解析。
- * @returns {string|null} storage 相对路径
+ * Storyboard main-image path: storyboards.local_path is often out of sync with the image records (images live in image_generations); resolve by existence.
+ * @returns {string|null} storage relative path
  */
 function resolveStoryboardImageLocalPath(db, storageBase, storyboardId, sbRow) {
   const normalizeRel = (rel) => (rel && String(rel).trim() ? String(rel).trim().replace(/^\//, '') : '');
@@ -228,12 +228,12 @@ function resolveStoryboardImageLocalPath(db, storageBase, storyboardId, sbRow) {
   return tryRel(ig?.local_path);
 }
 
-/** 全能片段：@图片N 与中英字、引号之间补半角空格，便于模型与接口解析 */
+/** Omni segment: add a half-width space between @ImageN and adjacent letters or quotes so models and APIs parse it reliably */
 function normalizeUniversalSegmentAtImageSpacing(text) {
   if (!text || typeof text !== 'string') return text;
   return text.replace(
-    /@图片(\d+)(?=[\u4e00-\u9fffA-Za-z「『【（])/gu,
-    '@图片$1 '
+    /@Image(\d+)(?=[A-Za-z])/gu,
+    '@Image$1 '
   );
 }
 
@@ -251,7 +251,7 @@ function routes(db, log) {
     insertBefore: (req, res) => {
       try {
         const sb = storyboardService.insertBeforeStoryboard(db, log, req.params.id);
-        if (!sb) return response.notFound(res, '目标分镜不存在');
+        if (!sb) return response.notFound(res, 'Target storyboard does not exist');
         response.created(res, sb);
       } catch (err) {
         log.error('storyboards insertBefore', { error: err.message });
@@ -261,7 +261,7 @@ function routes(db, log) {
     getOne: (req, res) => {
       try {
         const sb = storyboardService.getStoryboardById(db, req.params.id);
-        if (!sb) return response.notFound(res, '分镜不存在');
+        if (!sb) return response.notFound(res, 'Storyboard does not exist');
         response.success(res, sb);
       } catch (err) {
         log.error('storyboards getOne', { error: err.message });
@@ -271,7 +271,7 @@ function routes(db, log) {
     update: (req, res) => {
       try {
         const sb = storyboardService.updateStoryboard(db, log, req.params.id, req.body || {});
-        if (!sb) return response.notFound(res, '分镜不存在');
+        if (!sb) return response.notFound(res, 'Storyboard does not exist');
         response.success(res, sb);
       } catch (err) {
         log.error('storyboards update', { error: err.message });
@@ -281,8 +281,8 @@ function routes(db, log) {
     delete: (req, res) => {
       try {
         const ok = storyboardService.deleteStoryboard(db, log, req.params.id);
-        if (!ok) return response.notFound(res, '分镜不存在');
-        response.success(res, { message: '删除成功' });
+        if (!ok) return response.notFound(res, 'Storyboard does not exist');
+        response.success(res, { message: 'Deleted successfully' });
       } catch (err) {
         log.error('storyboards delete', { error: err.message });
         response.internalError(res, err.message);
@@ -298,11 +298,11 @@ function routes(db, log) {
         response.success(res, {
           task_id: taskId,
           status: 'pending',
-          message: '帧提示词生成任务已创建，正在后台处理...',
+          message: 'Frame prompt generation task created, processing in the background...',
         });
       } catch (err) {
         log.error('storyboards frame-prompt', { error: err.message });
-        if (err.message && (err.message.includes('分镜不存在') || err.message.includes('不支持的'))) {
+        if (err.message && (err.message.includes('Storyboard does not exist') || err.message.includes('Unsupported'))) {
           return response.badRequest(res, err.message);
         }
         response.internalError(res, err.message);
@@ -322,17 +322,17 @@ function routes(db, log) {
         const frameType = req.params.frame_type;
         const validTypes = ['first', 'key', 'last', 'panel', 'action'];
         if (!validTypes.includes(frameType)) {
-          return response.badRequest(res, '不支持的 frame_type');
+          return response.badRequest(res, 'Unsupported frame_type');
         }
         const body = req.body || {};
         const prompt = typeof body.prompt === 'string' ? body.prompt : '';
         const description = typeof body.description === 'string' ? body.description : null;
         const layout = typeof body.layout === 'string' ? body.layout : null;
         if (!prompt.trim()) {
-          return response.badRequest(res, 'prompt 不能为空');
+          return response.badRequest(res, 'prompt must not be empty');
         }
         framePromptService.saveFramePrompt(db, log, req.params.id, frameType, prompt, description, layout);
-        response.success(res, { message: '保存成功', frame_type: frameType });
+        response.success(res, { message: 'Saved successfully', frame_type: frameType });
       } catch (err) {
         log.error('storyboards frame-prompt-save', { error: err.message });
         response.internalError(res, err.message);
@@ -341,44 +341,44 @@ function routes(db, log) {
     regenerateLayoutDescription: async (req, res) => {
       try {
         const id = Number(req.params.id);
-        if (!id) return response.badRequest(res, '缺少分镜 id');
+        if (!id) return response.badRequest(res, 'Missing storyboard id');
         const newLayout = await framePromptService.regenerateLayoutDescription(db, log, id);
         response.success(res, {
           layout_description: newLayout,
-          message: '布局描述已由 AI 重新生成并保存',
+          message: 'Layout description regenerated by AI and saved',
         });
       } catch (err) {
         log.error('storyboards regenerateLayoutDescription', { error: err.message, id: req.params.id });
-        response.internalError(res, err.message || '重新生成布局描述失败');
+        response.internalError(res, err.message || 'Failed to regenerate the layout description');
       }
     },
     rebuildVideoPrompt: (req, res) => {
       try {
         const id = Number(req.params.id);
-        if (!id) return response.badRequest(res, '缺少分镜 id');
+        if (!id) return response.badRequest(res, 'Missing storyboard id');
         const sb = episodeStoryboardService.rebuildVideoPromptForStoryboard(db, log, id);
-        if (!sb) return response.notFound(res, '分镜不存在');
+        if (!sb) return response.notFound(res, 'Storyboard does not exist');
         response.success(res, {
           ...sb,
-          message: '视频提示词已按最新规则重建并保存',
+          message: 'Video prompt rebuilt with the latest rules and saved',
         });
       } catch (err) {
         log.error('storyboards rebuildVideoPrompt', { error: err.message, id: req.params.id });
-        response.internalError(res, err.message || '重建视频提示词失败');
+        response.internalError(res, err.message || 'Failed to rebuild the video prompt');
       }
     },
     splitByAudio: (req, res) => {
       try {
         const id = Number(req.params.id);
-        if (!id) return response.badRequest(res, '缺少分镜 id');
+        if (!id) return response.badRequest(res, 'Missing storyboard id');
         const result = episodeStoryboardService.splitStoryboardByAudio(db, log, id);
         response.success(res, {
           ...result,
-          message: `已拆成 ${result.storyboard_ids.length} 条分镜（新增 ${result.created_count} 条）`,
+          message: `Split into ${result.storyboard_ids.length} storyboards (${result.created_count} new)`,
         });
       } catch (err) {
         log.error('storyboards splitByAudio', { error: err.message, id: req.params.id });
-        response.badRequest(res, err.message || '拆镜失败');
+        response.badRequest(res, err.message || 'Failed to split shots');
       }
     },
     episodeStoryboardsGenerate: (req, res) => {
@@ -390,7 +390,7 @@ function routes(db, log) {
           req.query.model,
           req.query.style
         );
-        response.success(res, { task_id: taskId, status: 'pending', message: '分镜头生成任务已创建，正在后台处理...' });
+        response.success(res, { task_id: taskId, status: 'pending', message: 'Storyboard generation task created, processing in the background...' });
       } catch (err) {
         log.error('episode storyboards generate', { error: err.message });
         response.internalError(res, err.message);
@@ -406,26 +406,26 @@ function routes(db, log) {
       }
     },
 
-    // 独立触发单条分镜的 image prompt 优化，结果保存到 storyboards.polished_prompt 并返回
+    // Trigger image prompt optimization for a single storyboard on its own; the result is saved to storyboards.polished_prompt and returned
     polishPrompt: async (req, res) => {
       try {
         const sbId = Number(req.params.id);
         const sb = db.prepare(
           'SELECT id, episode_id, storyboard_number, image_prompt, action, dialogue, result, atmosphere, shot_type FROM storyboards WHERE id = ? AND deleted_at IS NULL'
         ).get(sbId);
-        if (!sb) return response.notFound(res, '分镜不存在');
+        if (!sb) return response.notFound(res, 'Storyboard does not exist');
         if (!sb.image_prompt && !sb.action && !sb.dialogue) {
-          return response.badRequest(res, '该分镜暂无可优化的内容（image_prompt / action / dialogue 均为空）');
+          return response.badRequest(res, 'This storyboard has nothing to optimize (image_prompt / action / dialogue are all empty)');
         }
 
-        // 通过 episode 查 drama_id
+        // Look up drama_id via the episode
         let dramaId = null;
         try {
           const ep = db.prepare('SELECT drama_id FROM episodes WHERE id = ? AND deleted_at IS NULL').get(sb.episode_id);
           dramaId = ep?.drama_id ?? null;
         } catch (_) {}
 
-        // 画风：mergeCfgStyleWithDrama 会把 dramas.style 的 value（如 cartoon）展开为完整提示词，与图生一致
+        // Art style: mergeCfgStyleWithDrama expands the dramas.style value (e.g. cartoon) into the full prompt, matching image generation
         let styleZh = '';
         let styleEn = '';
         try {
@@ -444,12 +444,12 @@ function routes(db, log) {
           styleZh ||
           'cinematic movie still, anamorphic lens, film grain, dramatic lighting, shallow depth of field, professional cinematography';
         const styleBlockLines = [];
-        if (styleZh) styleBlockLines.push(`【画风·最高优先级】${styleZh}`);
+        if (styleZh) styleBlockLines.push(`[Art style — top priority] ${styleZh}`);
         if (styleEn && styleEn !== styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${styleEn}.`);
         else if (styleEn && !styleZh) styleBlockLines.push(`MANDATORY ART STYLE: ${styleEn}.`);
         else if (!styleZh && !styleEn) styleBlockLines.push(`MANDATORY ART STYLE: ${styleForTokens}.`);
 
-        // 获取前后镜头上下文（含上一镜头连戏状态快照）
+        // Fetch the context of the surrounding shots (including the previous shot's continuity snapshot)
         let prevDesc = '(first shot)';
         let nextDesc = '(last shot)';
         let prevContinuityState = null;
@@ -469,11 +469,11 @@ function routes(db, log) {
           if (nextShot) nextDesc = (nextShot.action || [nextShot.location, nextShot.time].filter(Boolean).join(' ')).slice(0, 120).trim() || '(last shot)';
         }
 
-        // 获取该分镜实际关联的角色名（优先 storyboards.characters JSON，其次 storyboard_characters 表）
+        // Fetch the character names actually linked to this storyboard (storyboards.characters JSON first, then the storyboard_characters table)
         let assetNames = '';
         try {
           const nameSet = new Set();
-          // 来源1：storyboards.characters JSON（[{id,name}] 或 [id, ...]）
+          // Source 1: storyboards.characters JSON ([{id,name}] or [id, ...])
           const sbFull = db.prepare('SELECT characters FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sbId);
           if (sbFull?.characters) {
             const parsed = JSON.parse(sbFull.characters);
@@ -485,7 +485,7 @@ function routes(db, log) {
               }
             }
           }
-          // 来源2：storyboard_characters 关联表（character_libraries）
+          // Source 2: the storyboard_characters link table (character_libraries)
           const libLinks = db.prepare('SELECT character_id FROM storyboard_characters WHERE storyboard_id = ?').all(sbId);
           for (const link of libLinks) {
             const lib = db.prepare('SELECT name FROM character_libraries WHERE id = ? AND deleted_at IS NULL').get(link.character_id);
@@ -516,7 +516,7 @@ function routes(db, log) {
         );
 
         if (!polishedPrompt || polishedPrompt.trim().length < 10) {
-          return response.badRequest(res, 'AI 返回内容过短，请检查文本模型配置');
+          return response.badRequest(res, 'AI returned too little content, please check the text model config');
         }
 
         const polished = polishedPrompt.trim();
@@ -524,9 +524,9 @@ function routes(db, log) {
         db.prepare('UPDATE storyboards SET polished_prompt = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(
           polished, nowIso, sbId
         );
-        log.info('[分镜] polishPrompt 完成', { id: sbId, len: polished.length, has_prev_continuity: !!prevContinuityState });
+        log.info('[storyboard] polishPrompt done', { id: sbId, len: polished.length, has_prev_continuity: !!prevContinuityState });
 
-        // 异步提取连戏状态快照并保存（不阻塞响应）
+        // Extract and save the continuity snapshot asynchronously (without blocking the response)
         const snapshotPrompt = promptI18n.getContinuitySnapshotPrompt();
         const snapshotUserPrompt = [`PROMPT: ${polished}`, `ASSETS: ${assetNames || 'none'}`].join('\n');
         aiClient.generateText(db, log, 'text', snapshotUserPrompt, snapshotPrompt, {
@@ -539,7 +539,7 @@ function routes(db, log) {
             db.prepare('UPDATE storyboards SET continuity_snapshot = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL').run(
               cleaned, new Date().toISOString(), sbId
             );
-            log.info('[分镜] polishPrompt 连戏快照已保存', { id: sbId });
+            log.info('[storyboard] polishPrompt continuity snapshot saved', { id: sbId });
           } catch (_) {}
         }).catch(() => {});
 
@@ -550,7 +550,7 @@ function routes(db, log) {
       }
     },
 
-    /** 全能模式：根据分镜字段 AI 生成 universal_segment_text（含运镜/机位等专业描述） */
+    /** Omni mode: AI-generates universal_segment_text from the storyboard fields (with professional camera movement / position descriptions) */
     generateUniversalSegmentPrompt: async (req, res) => {
       try {
         const sbId = Number(req.params.id);
@@ -569,7 +569,7 @@ function routes(db, log) {
           { scene_key: 'image_polish', max_tokens: 2400, temperature: 0.28 }
         );
         if (!out || String(out).trim().length < 20) {
-          return response.badRequest(res, 'AI 返回内容过短，请检查文本模型配置');
+          return response.badRequest(res, 'AI returned too little content, please check the text model config');
         }
         let text = String(out).trim();
         text = normalizeUniversalSegmentShotDurations(text, durationLabel, durationSec);
@@ -580,7 +580,7 @@ function routes(db, log) {
           nowIso,
           sbId
         );
-        log.info('[分镜] generateUniversalSegmentPrompt 完成', { id: sbId, len: text.length, duration_sec: durationSec });
+        log.info('[storyboard] generateUniversalSegmentPrompt done', { id: sbId, len: text.length, duration_sec: durationSec });
         response.success(res, { universal_segment_text: text });
       } catch (err) {
         log.error('storyboards generateUniversalSegmentPrompt', { error: err.message });
@@ -588,7 +588,7 @@ function routes(db, log) {
       }
     },
 
-    /** 全能模式：与 generateUniversalSegmentPrompt 相同逻辑，NDJSON 流式（delta + done） */
+    /** Omni mode: same logic as generateUniversalSegmentPrompt, streamed as NDJSON (delta + done) */
     generateUniversalSegmentStream: async (req, res) => {
       const sbId = Number(req.params.id);
       const built = buildUniversalSegmentUserPromptBundle(db, sbId, req.body || {}, {});
@@ -631,7 +631,7 @@ function routes(db, log) {
       }
 
       if (!finalRaw || String(finalRaw).trim().length < 20) {
-        writeNd({ type: 'error', message: 'AI 返回内容过短，请检查文本模型配置' });
+        writeNd({ type: 'error', message: 'AI returned too little content, please check the text model config' });
         return res.end();
       }
       let text = String(finalRaw).trim();
@@ -643,14 +643,14 @@ function routes(db, log) {
         nowIso,
         sbId
       );
-      log.info('[分镜] generateUniversalSegmentStream 完成', { id: sbId, len: text.length, duration_sec: durationSec });
+      log.info('[storyboard] generateUniversalSegmentStream done', { id: sbId, len: text.length, duration_sec: durationSec });
       writeNd({ type: 'done', universal_segment_text: text });
       res.end();
     },
 
     /**
-     * 全能片段润色：结合整集剧本与邻镜全能/分镜字段，流式返回 NDJSON（delta + done）。
-     * body.draft_universal_segment_text 必填（与编辑器一致，可为未保存到 DB 的当前文本）
+     * Omni segment polish: combine the full episode script with neighbouring omni / storyboard fields, streamed back as NDJSON (delta + done).
+     * body.draft_universal_segment_text is required (matches the editor; may be the current unsaved text not yet in the DB)
      */
     polishUniversalSegmentStream: async (req, res) => {
       const sbId = Number(req.params.id);
@@ -660,7 +660,7 @@ function routes(db, log) {
           : '';
       const draft = draftRaw.trim();
       if (!draft) {
-        return response.badRequest(res, '请先填写或生成全能片段描述后再润色（编辑器内容不能为空）');
+        return response.badRequest(res, 'Please write or generate the omni segment description first before polishing (the editor content must not be empty)');
       }
       const built = buildUniversalSegmentUserPromptBundle(db, sbId, req.body || {}, {
         universalSegmentOverride: draftRaw,
@@ -702,21 +702,21 @@ function routes(db, log) {
       const polishUserPrompt = [
         'TASK: POLISH_UNIVERSAL_OMNI_SEGMENT',
         `POLISH_PASS_STAMP: ${polishPassStamp}`,
-        'POLISH_REFRESH（多次点击「润色」时强制）: 在严格遵守 MULTI_BEAT_OUTPUT、子分镜秒数之和=TOTAL_CLIP_SECONDS、IMAGE_SLOT_MAP、不编造剧本外情节的前提下，**本轮输出须与 CURRENT_OMNI_DRAFT 在中文表述上有明显差异**（换动词/语序、合并或拆分从句、加强或收紧运镜与情绪描写均可；**第3行仍须与 LINE3_REQUIRED 完全一致**）。除第3行外，**禁止**与草稿逐字相同或仅标点差异；若 M 与秒数分配不变，子分镜正文也须重写措辞。',
-        'DIALOGUE_RETENTION（硬性，与 system 全能润色一致）: BASE_OMNI_CONTRACT 内 STORYBOARD FIELDS 的 DIALOGUE、NARRATION、VIDEO_PROMPT 及 CURRENT_OMNI_DRAFT 中一切对白/旁白/引号句，成稿各「分镜k」行须**逐条以「」或明确旁白写出**，保留笑点、数字、剧名、奖项名等关键信息；禁止用「两人对话」「念词带过」等概括替代具体台词。总秒数与各 Tk 不变前提下提高信息密度：台词与反应优先，少写无推进的纯氛围叠句。',
+        'POLISH_REFRESH (enforced when the user clicks polish repeatedly): While strictly following MULTI_BEAT_OUTPUT, the shot seconds summing to TOTAL_CLIP_SECONDS, IMAGE_SLOT_MAP, and not inventing plot outside the script, **this round\'s output must differ noticeably from CURRENT_OMNI_DRAFT in its English wording** (change verbs / word order, merge or split clauses, tighten or strengthen camera and emotion descriptions as needed; **line 3 must still match LINE3_REQUIRED exactly**). Apart from line 3, **do not** repeat the draft verbatim or with only punctuation differences; if M and the seconds allocation are unchanged, the shot body text must still be reworded.',
+        'DIALOGUE_RETENTION (mandatory, same as the system omni polish): For the DIALOGUE, NARRATION and VIDEO_PROMPT in the STORYBOARD FIELDS inside BASE_OMNI_CONTRACT, and every dialogue / narration / quoted line in CURRENT_OMNI_DRAFT, each "Shot k" line in the polished draft must **write them out one by one in quotes or as explicit narration**, keeping key information such as jokes, numbers, drama titles and award names; do not replace actual lines with summaries like "the two talk" or "lines delivered in passing". While total seconds and each Tk stay unchanged, raise the information density: lines and reactions first, fewer pure-atmosphere sentences that advance nothing.',
         'You are refining the CURRENT omni multi-beat prompt for a short drama vertical-video shot.',
-        `FULL_EPISODE_SCRIPT（本集完整剧本，用于信息对齐与连戏；不得引入剧本未写的情节）:\n${scriptText || '(本集剧本正文为空，请仅依据下方 STORYBOARD FIELDS 与邻镜信息)'}`,
+        `FULL_EPISODE_SCRIPT (full script of this episode, for information alignment and continuity; do not introduce plot points not written in the script):\n${scriptText || '(This episode script body is empty; rely only on the STORYBOARD FIELDS below and the neighbouring shots)'}`,
         '',
-        'NEIGHBOR_PREV（上一分镜：含其全能片段与其它提示词字段，供衔接）:',
+        'NEIGHBOR_PREV (previous shot: includes its omni segment and other prompt fields, for continuity):',
         formatNeighborShotPolishContext(prevRow),
         '',
-        'NEIGHBOR_NEXT（下一分镜）:',
+        'NEIGHBOR_NEXT (next shot):',
         formatNeighborShotPolishContext(nextRow),
         '',
-        'CURRENT_OMNI_DRAFT（用户当前全能片段文本，必须在此基础上增强而非另起无关故事）:',
+        'CURRENT_OMNI_DRAFT (the user\'s current omni segment text; build on it rather than starting an unrelated story):',
         draft,
         '',
-        '--- BASE_OMNI_CONTRACT（与生成接口相同的约束与分镜字段块）---',
+        '--- BASE_OMNI_CONTRACT (same constraints and storyboard field block as the generation endpoint) ---',
         baseUser,
       ].join('\n');
 
@@ -753,7 +753,7 @@ function routes(db, log) {
       }
 
       if (!finalRaw || String(finalRaw).trim().length < 20) {
-        writeNd({ type: 'error', message: 'AI 返回内容过短，请检查文本模型配置' });
+        writeNd({ type: 'error', message: 'AI returned too little content, please check the text model config' });
         return res.end();
       }
       let text = String(finalRaw).trim();
@@ -765,22 +765,22 @@ function routes(db, log) {
         nowIso,
         sbId
       );
-      log.info('[分镜] polishUniversalSegmentStream 完成', { id: sbId, len: text.length, duration_sec: durationSec });
+      log.info('[storyboard] polishUniversalSegmentStream done', { id: sbId, len: text.length, duration_sec: durationSec });
       writeNd({ type: 'done', universal_segment_text: text });
       res.end();
     },
 
     /**
-     * 经典分镜：结合剧本与邻镜流式润色 video_prompt（NDJSON delta + done）。
-     * body.draft_video_prompt 可选，为当前编辑区全文；缺省则用库内 video_prompt，再不行则用字段自动拼装。
+     * Classic storyboard: stream-polish video_prompt using the script and neighbouring shots (NDJSON delta + done).
+     * body.draft_video_prompt is optional — the full text of the current editing area; when absent, use the stored video_prompt, otherwise auto-assemble one from the fields.
      */
     polishClassicVideoPromptStream: async (req, res) => {
       const sbId = Number(req.params.id);
       const sbRow = db.prepare('SELECT * FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sbId);
-      if (!sbRow) return response.notFound(res, '分镜不存在');
+      if (!sbRow) return response.notFound(res, 'Storyboard does not exist');
       const mode = sbRow.creation_mode === 'universal' ? 'universal' : 'classic';
       if (mode === 'universal') {
-        return response.badRequest(res, '当前为全能模式，请使用「润色全能提示词」');
+        return response.badRequest(res, 'This is omni mode, please use "Polish omni prompt"');
       }
 
       let dramaId = null;
@@ -818,7 +818,7 @@ function routes(db, log) {
       const currentDraft = draftTrim || dbVp;
       const anchor = currentDraft || String(autoComposed || '').trim();
       if (!anchor || anchor.length < 4) {
-        return response.badRequest(res, '请先填写分镜的动作/对白/场景等字段，或手写视频提示词后再润色');
+        return response.badRequest(res, 'Please fill in the storyboard action / dialogue / scene fields first, or write a video prompt by hand before polishing');
       }
 
       let scriptText = '';
@@ -889,7 +889,7 @@ function routes(db, log) {
             const bits = [sc.location, sc.time].filter((x) => x != null && String(x).trim());
             const head = bits.join('，');
             const pr = sc.prompt != null ? String(sc.prompt).trim() : '';
-            linkedSceneText = [head, pr ? `场景库文案摘要：${clipClassicCtx(pr, 280)}` : '']
+            linkedSceneText = [head, pr ? `Scene library copy summary: ${clipClassicCtx(pr, 280)}` : '']
               .filter(Boolean)
               .join('；');
           }
@@ -940,41 +940,41 @@ function routes(db, log) {
       const polishUserPrompt = [
         'TASK: POLISH_CLASSIC_STORYBOARD_STILL_TO_VIDEO_PROMPT',
         `POLISH_PASS_STAMP: ${polishPassStamp}`,
-        'POLISH_REFRESH: 用户可多次润色；事实与时长不变，但须明显换表述；禁止与 CURRENT_VIDEO_DRAFT 仅标点或个别虚词差异。',
-        'OUTPUT_GOAL: 单段、可直接送图生视频模型的专业提示词；首帧画面已由参考图锁定，文案负责动效、节奏、运镜意图、声画暗示与画风气质。',
+        'POLISH_REFRESH: The user may polish repeatedly; facts and durations stay the same, but the wording must change noticeably; do not differ from CURRENT_VIDEO_DRAFT by punctuation or a few filler words only.',
+        'OUTPUT_GOAL: A single-paragraph professional prompt that can go straight to an image-to-video model; the first frame is already locked by the reference image, so the copy handles motion, pacing, camera intent, sound-image hints and art-style feel.',
         '',
         `PROJECT:\nDRAMA_TITLE: ${dramaTitle || '(unknown)'}\nEPISODE_TITLE: ${episodeTitle || '(unknown)'}`,
-        `SHOT_SEQUENCE: 当前镜号 ${sbRow.storyboard_number ?? '?'} / 本集共 ${shotTotalInEpisode || '?'} 镜`,
+        `SHOT_SEQUENCE: Current shot ${sbRow.storyboard_number ?? '?'} / ${shotTotalInEpisode || '?'} shots in this episode`,
         `VIDEO_RATIO: ${videoRatio}`,
         '',
-        `FULL_EPISODE_SCRIPT（用于人物关系、因果与语气；勿编造剧本未出现的情节）:\n${scriptText || '(本集剧本正文为空)'}`,
+        `FULL_EPISODE_SCRIPT (for character relationships, cause and effect, and tone; do not invent plot points not in the script):\n${scriptText || '(This episode script body is empty)'}`,
         '',
-        'NEIGHBOR_PREV（上一镜：用于入戏衔接、情绪与空间连贯）:',
+        'NEIGHBOR_PREV (previous shot: for entering the scene, emotional and spatial continuity):',
         formatClassicVideoNeighborBlock('PREV', prevRow),
         '',
-        'NEIGHBOR_NEXT（下一镜：用于本镜收束与出口暗示，勿剧透下一镜未发生的具体事件）:',
+        'NEIGHBOR_NEXT (next shot: for closing this shot and hinting at the exit; do not spoil specific events that have not happened in the next shot):',
         formatClassicVideoNeighborBlock('NEXT', nextRow),
         '',
-        'STORYBOARD_FIELDS（当前镜结构化事实）:',
+        'STORYBOARD_FIELDS (structured facts for the current shot):',
         fieldLines || '(empty)',
         '',
-        'REQUIRED_COVERAGE_DIGEST（下列凡出现「- 维度：」行的，润色成稿必须全部体现其语义；可与邻镜/剧本融合叙述，禁止省略事实、禁止改对白原意、禁止改时长秒数）:',
+        'REQUIRED_COVERAGE_DIGEST (every line below starting with "- Dimension:" must be fully reflected in the polished draft; it may be woven together with neighbouring shots / the script, but do not omit facts, change what dialogue means, or change durations):',
         buildClassicRequiredCoverageDigest(sbRow, linkedSceneText),
         '',
-        `FIRST_FRAME_VISUAL_ANCHOR（分镜参考静帧对应的英文/中文图提示摘要；动效须与此一致，禁止改换装、改人脸特征、改场景时代）:\n${
-          firstFrameAnchor || '(无图侧文本；仅依据 STORYBOARD_FIELDS 与剧本推断画面)'
+        `FIRST_FRAME_VISUAL_ANCHOR (summary of the image prompt for the storyboard reference still frame; motion must match it — do not change the costume, facial features, or era of the scene):\n${
+          firstFrameAnchor || '(No image-side text; infer the frame from STORYBOARD_FIELDS and the script only)'
         }`,
         '',
-        `AUTO_COMPOSED_VIDEO_PROMPT（与程序字段拼装一致，作事实底线）:\n${autoComposed}`,
+        `AUTO_COMPOSED_VIDEO_PROMPT (assembled from the program fields, the factual baseline):\n${autoComposed}`,
         '',
-        `CURRENT_VIDEO_DRAFT（用户当前 video_prompt，优先在其上润色）:\n${currentDraft || '(empty — use AUTO_COMPOSED + FIELDS)'}`,
+        `CURRENT_VIDEO_DRAFT (the user's current video_prompt; polish on top of it first):\n${currentDraft || '(empty — use AUTO_COMPOSED + FIELDS)'}`,
         '',
-        'RETENTION_CLAUSES_FROM_SOURCE（由 CURRENT_VIDEO_DRAFT / AUTO_COMPOSED 按句号拆出的「标签分句」；每一条中的**全部信息点**须在成稿中出现——含：配乐侧写、音效层次、情绪强度数值、括号内**完整**英文镜头/景深/透视描述、=VideoRatio 画幅；允许调整语序与衔接词，**禁止**把多条合并后只剩笼统氛围描写而导致某类信息消失）:',
+        'RETENTION_CLAUSES_FROM_SOURCE (labelled clauses split from CURRENT_VIDEO_DRAFT / AUTO_COMPOSED by sentence; **every information point** in each clause must appear in the polished draft — including music notes, sound-effect layers, emotion intensity values, the **complete** English shot / depth-of-field / perspective description in parentheses, and the =VideoRatio aspect ratio; word order and connectors may change, but **do not** merge several clauses into vague atmosphere writing that loses a whole class of information):',
         retentionClauses.length
           ? retentionClauses.map((c, i) => `${i + 1}. ${c}`).join('\n')
-          : '(未解析到「场景：/配乐：/镜头角度：/=VideoRatio:」等标签分句；此时须把 CURRENT_VIDEO_DRAFT 全文信息等价写入成稿，禁止删减子句类别。)',
+          : '(No labelled clauses such as "Scene: / Music: / Camera angle: / =VideoRatio:" were parsed; write the full information of CURRENT_VIDEO_DRAFT into the polished draft as-is, without dropping any clause class.)',
         '',
-        `VISUAL_STYLE（须内化进成稿；中文气质描写 + 英文质感词均可）:\nSTYLE_ZH: ${styleZh || '(none)'}\nSTYLE_EN: ${styleEn || '(none)'}`,
+        `VISUAL_STYLE (weave it into the polished draft; English mood descriptions and texture words are both fine):\nSTYLE_ZH: ${styleZh || '(none)'}\nSTYLE_EN: ${styleEn || '(none)'}`,
       ].join('\n');
 
       res.status(200);
@@ -1010,7 +1010,7 @@ function routes(db, log) {
       }
 
       if (!finalRaw || String(finalRaw).trim().length < 12) {
-        writeNd({ type: 'error', message: 'AI 返回内容过短，请检查文本模型配置' });
+        writeNd({ type: 'error', message: 'AI returned too little content, please check the text model config' });
         return res.end();
       }
       const text = String(finalRaw).trim();
@@ -1020,7 +1020,7 @@ function routes(db, log) {
         nowIso,
         sbId
       );
-      log.info('[分镜] polishClassicVideoPromptStream 完成', { id: sbId, len: text.length });
+      log.info('[storyboard] polishClassicVideoPromptStream done', { id: sbId, len: text.length });
       writeNd({ type: 'done', video_prompt: text });
       res.end();
     },
@@ -1030,7 +1030,7 @@ function routes(db, log) {
       const row = db.prepare(
         'SELECT id, local_path, image_url FROM storyboards WHERE id = ? AND deleted_at IS NULL'
       ).get(id);
-      if (!row) return response.notFound(res, '分镜不存在');
+      if (!row) return response.notFound(res, 'Storyboard does not exist');
       try {
         const loadConfig = require('../config').loadConfig;
         const cfg = loadConfig();
@@ -1038,10 +1038,10 @@ function routes(db, log) {
           ? cfg.storage.local_path
           : path.join(process.cwd(), cfg.storage?.local_path || './data/storage');
         const localPath = resolveStoryboardImageLocalPath(db, storageBase, id, row);
-        if (!localPath) return response.badRequest(res, '分镜没有本地图片，无法超分');
+        if (!localPath) return response.badRequest(res, 'Storyboard has no local image, cannot upscale');
         const srcFile = path.join(storageBase, localPath);
         let sharp; try { sharp = require('sharp'); } catch (_) { sharp = null; }
-        if (!sharp) return response.badRequest(res, 'sharp 模块不可用，无法超分');
+        if (!sharp) return response.badRequest(res, 'The sharp module is unavailable, cannot upscale');
         const info = await sharp(srcFile).metadata();
         const scale = 2;
         const newW = (info.width || 512) * scale;
@@ -1062,13 +1062,13 @@ function routes(db, log) {
       }
     },
 
-    // 批量推断摄影参数（movement/lighting_style/depth_of_field）
-    // 对 episode 下所有缺少这些字段的分镜进行快速文本推断，不调用 AI，毫秒级完成
+    // Infer camera parameters in bulk (movement/lighting_style/depth_of_field)
+    // Fast text-based inference for every storyboard in the episode missing these fields; no AI call, finishes in milliseconds
     batchInferParams: (req, res) => {
       try {
         const episodeId = Number(req.body?.episode_id);
-        const overwrite = !!req.body?.overwrite; // 是否覆盖已有值
-        if (!episodeId) return response.badRequest(res, 'episode_id 必填');
+        const overwrite = !!req.body?.overwrite; // Whether to overwrite existing values
+        if (!episodeId) return response.badRequest(res, 'episode_id is required');
 
         const rows = db.prepare(
           'SELECT id, angle_s, shot_type, atmosphere, time, description, action, movement, lighting_style, depth_of_field FROM storyboards WHERE episode_id = ? AND deleted_at IS NULL ORDER BY storyboard_number ASC'
@@ -1085,7 +1085,7 @@ function routes(db, log) {
 
         for (const row of rows) {
           const inferred = angleService.inferPhotographyParams(row);
-          // 只更新缺少的字段（除非 overwrite=true）
+          // Only update fields that are missing (unless overwrite=true)
           const newMovement   = overwrite ? inferred.movement   : (row.movement      ? null : inferred.movement);
           const newLighting   = overwrite ? inferred.lighting_style : (row.lighting_style ? null : inferred.lighting_style);
           const newDof        = overwrite ? inferred.depth_of_field : (row.depth_of_field  ? null : inferred.depth_of_field);
@@ -1103,7 +1103,7 @@ function routes(db, log) {
           }
         }
 
-        log.info('[分镜] batchInferParams 完成', { episode_id: episodeId, total: rows.length, updated, overwrite });
+        log.info('[storyboard] batchInferParams done', { episode_id: episodeId, total: rows.length, updated, overwrite });
         response.success(res, { total: rows.length, updated });
       } catch (err) {
         log.error('storyboards batchInferParams', { error: err.message });

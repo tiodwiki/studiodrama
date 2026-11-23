@@ -56,7 +56,7 @@ function buildModelArkContext(db, log) {
         ready: false,
         row,
         settings,
-        diag: { db_model_ark_row_found: true, missing: 'base_url 或 api_key' },
+        diag: { db_model_ark_row_found: true, missing: 'base_url or api_key' },
       };
     }
   } else {
@@ -68,7 +68,7 @@ function buildModelArkContext(db, log) {
         ready: false,
         row,
         settings,
-        diag: { db_model_ark_row_found: true, missing: 'base_url 或 AK/SK' },
+        diag: { db_model_ark_row_found: true, missing: 'base_url or AK/SK' },
       };
     }
   }
@@ -79,7 +79,7 @@ function buildModelArkContext(db, log) {
       row,
       settings,
       callOpts,
-      diag: { db_model_ark_row_found: true, missing: 'asset_group_id（默认资产组 Id）' },
+      diag: { db_model_ark_row_found: true, missing: 'asset_group_id (default asset group Id)' },
     };
   }
 
@@ -116,7 +116,7 @@ function looksLikeAsset(obj) {
   return !!pickId(obj);
 }
 
-/** 解析 CreateAsset / GetAsset 响应中的资产对象 */
+/** Parse the asset object out of a CreateAsset / GetAsset response */
 function unwrapModelArkAssetView(payload, depth = 0) {
   if (depth > 6 || payload == null || typeof payload !== 'object') return null;
   if (looksLikeAsset(payload)) {
@@ -190,7 +190,7 @@ async function createImageAsset(ctx, params, log) {
   const asset = unwrapModelArkAssetView(data);
   if (!asset?.id) {
     const keys = data && typeof data === 'object' ? Object.keys(data).join(', ') : typeof data;
-    return { ok: false, error: `ModelArk 未返回资产 Id（响应字段：${keys || '空'}）` };
+    return { ok: false, error: `ModelArk returned no asset Id (response fields: ${keys || 'empty'})` };
   }
   if (!asset.asset_url) asset.asset_url = assetUrlForVideo(asset);
   return { ok: true, data: asset };
@@ -198,7 +198,7 @@ async function createImageAsset(ctx, params, log) {
 
 async function getAsset(ctx, assetId, log) {
   const id = String(assetId || '').trim();
-  if (!id) return { ok: false, error: '缺少 asset id' };
+  if (!id) return { ok: false, error: 'Missing asset id' };
   let data;
   try {
     data = await callModelArkAsset({ ...ctx.callOpts, action: 'GetAsset', body: { Id: id } }, log);

@@ -71,7 +71,7 @@ function defaults(type) {
   if (type === 'storyboard') return { shot_number: 1, action: '', dialogue: '', prompt: '', duration: 5 };
   if (type === 'script') return { title: '', premise: '', text: '' };
   if (type === 'audio') return { text: '', voice_id: '' };
-  if (type === 'group') return { title: '编组' };
+  if (type === 'group') return { title: 'Group' };
   const data = {};
   for (const key of WRITABLE[type]) data[key] = '';
   return data;
@@ -79,10 +79,10 @@ function defaults(type) {
 function checkPatch(type, data) {
   const allowed = new Set(WRITABLE[type]);
   for (const key of Object.keys(data || {})) {
-    if (!allowed.has(key)) return `不能改 ${key}`;
-    if (LIMITS[key] && String(data[key] || '').length > LIMITS[key]) return `${key} 超过 ${LIMITS[key]} 字`;
+    if (!allowed.has(key)) return `Cannot change ${key}`;
+    if (LIMITS[key] && String(data[key] || '').length > LIMITS[key]) return `${key} exceeds ${LIMITS[key]} characters`;
   }
-  if (data && data.duration !== undefined && !DURATIONS.has(Number(data.duration))) return '时长只允许 3、5、8、10 秒';
+  if (data && data.duration !== undefined && !DURATIONS.has(Number(data.duration))) return 'Duration must be 3, 5, 8 or 10 seconds';
   return '';
 }
 function reaches(graph, from, target) {
@@ -98,7 +98,7 @@ function reaches(graph, from, target) {
   return false;
 }
 function createNode(graph, input, idFactory) {
-  if (!TYPES.includes(input.type)) return fail('不认识的节点类型');
+  if (!TYPES.includes(input.type)) return fail('Unknown node type');
   const reason = checkPatch(input.type, input.data || {});
   if (reason) return fail(reason);
   const next = clone(graph);
@@ -117,17 +117,17 @@ function createNode(graph, input, idFactory) {
 function addEdge(graph, input, idFactory) {
   const source = findNode(graph, input.source);
   const target = findNode(graph, input.target);
-  if (!source || !target) return fail('连线两端不存在');
-  if (input.source === input.target || reaches(graph, input.target, input.source)) return fail('连线会成环');
+  if (!source || !target) return fail('Both ends of the edge do not exist');
+  if (input.source === input.target || reaches(graph, input.target, input.source)) return fail('The edge would create a cycle');
   const key = `${source.type}|${input.relation}|${target.type}`;
-  if (!PAIRS.has(key)) return fail('这种连线不允许');
+  if (!PAIRS.has(key)) return fail('This kind of edge is not allowed');
   if (input.relation === 'prompt_for' && source.type === 'storyboard' && target.type === 'image') {
     const exists = graph.edges.some((edge) => edge.relation === 'prompt_for' && edge.target === target.id && findNode(graph, edge.source)?.type === 'storyboard');
-    if (exists) return fail('一张图片只能有一条来自分镜的提示词连线');
+    if (exists) return fail('An image can have only one prompt edge from a storyboard');
   }
   if (input.relation === 'prompt_for' && source.type === 'script' && target.type === 'storyboard') {
     const exists = graph.edges.some((edge) => edge.target === target.id && findNode(graph, edge.source)?.type === 'script');
-    if (exists) return fail('一个分镜只能连一个剧本');
+    if (exists) return fail('A storyboard can link to only one script');
   }
   if (input.relation === 'media_input_for' && target.type === 'video' && (source.type === 'image' || source.type === 'upload')) {
     const mediaCount = graph.edges.filter((edge) => {
@@ -135,7 +135,7 @@ function addEdge(graph, input, idFactory) {
       const from = findNode(graph, edge.source);
       return from && (from.type === 'image' || from.type === 'upload');
     }).length;
-    if (mediaCount >= 9) return fail('一条视频最多连 9 张参考图');
+    if (mediaCount >= 9) return fail('A video can link to at most 9 reference images');
   }
   const next = clone(graph);
   const edge = { id: idFactory('edge'), source: input.source, target: input.target, relation: input.relation };

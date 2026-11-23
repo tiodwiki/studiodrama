@@ -3,14 +3,14 @@ const https = require('https');
 
 function formatNetError(err) {
   const code = err && (err.code || (err.cause && err.cause.code));
-  const msg = (err && err.message) || '网络请求失败';
+  const msg = (err && err.message) || 'Network request failed';
   if (code && !String(msg).includes(code)) return `${msg} (${code})`;
   return msg;
 }
 
 /**
- * 用 Node http(s) 发请求，family: 4 固定走 IPv4。
- * Windows 上全局 fetch（undici）会优先连 IPv6；Cloudflare 的 AAAA 卡住时约 10 秒抛出 fetch failed，且本次不会再试 IPv4。
+ * Send requests with Node http(s), family: 4 pins the connection to IPv4.
+ * On Windows the global fetch (undici) prefers IPv6; when Cloudflare's AAAA record hangs it throws fetch failed after about 10s and does not retry over IPv4 for that request.
  * @returns {Promise<{ status: number, ok: boolean, text: () => string, buffer: () => Buffer }>}
  */
 function ipv4Request(url, options = {}) {
@@ -61,7 +61,7 @@ function ipv4Request(url, options = {}) {
     });
     const timer = setTimeout(() => {
       req.destroy();
-      const err = new Error(`IPv4 连接超时 ${timeoutMs}ms`);
+      const err = new Error(`IPv4 connection timed out after ${timeoutMs}ms`);
       err.code = 'ETIMEDOUT';
       reject(err);
     }, timeoutMs);

@@ -1,4 +1,4 @@
--- 最小初始表结构，与 backend-node 业务代码对齐（若无 backend-node/migrations 则使用本文件）
+-- Minimal initial table structure, aligned with the backend-node business code (used when backend-node/migrations is absent)
 
 CREATE TABLE IF NOT EXISTS dramas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

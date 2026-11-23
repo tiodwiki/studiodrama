@@ -9,7 +9,7 @@ const insecureTlsOn =
   String(tlsFlag).toLowerCase() === 'true';
 if (insecureTlsOn) {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-  console.warn('[config] server.insecure_tls 已启用：全局跳过 TLS 证书校验，仅用于测试');
+  console.warn('[config] server.insecure_tls is enabled: TLS certificate verification is skipped globally, for testing only');
 }
 
 const { createApp } = require('./app.js');
@@ -28,7 +28,7 @@ async function start() {
     const dataDir = path.resolve(path.dirname(config.database.path));
     await initAgent({ db, log: logger, config, dataDir });
   } catch (err) {
-    logger.warn('助手未就绪', { error: err.message });
+    logger.warn('Assistant is not ready', { error: err.message });
   }
   server = app.listen(port, host, () => {
     logger.info('Server starting', { port, host });

@@ -1,4 +1,4 @@
-// 与 Go application/services/frame_prompt_service.go 对齐：生成首帧/关键帧/尾帧/分镜板/动作序列提示词
+// Aligned with Go application/services/frame_prompt_service.go: generate first-frame/key-frame/last-frame/storyboard-panel/action-sequence prompts
 const loadConfig = require('../config').loadConfig;
 const promptI18n = require('./promptI18n');
 const aiClient = require('./aiClient');
@@ -12,24 +12,24 @@ const {
 } = require('../utils/framePromptSanitize');
 
 /**
- * 将分镜角度值扩展为带透视含义的完整描述，注入图像提示词上下文
- * 优先使用结构化三元组（angle_h/angle_v/angle_s），降级到旧文本解析
+ * Expand a storyboard angle value into a full description with perspective meaning, injected into the image prompt context
+ * Prefer the structured triple (angle_h/angle_v/angle_s), falling back to legacy text parsing
  */
 function expandAngleDescription(angle, isEn, angleH, angleV, angleS) {
   if (angleH && angleV && angleS) {
     return isEn
       ? angleService.toPromptFragment(angleH, angleV, angleS)
-      : `相机角度：${angleService.toChineseLabel(angleH, angleV, angleS)}`;
+      : `Camera angle: ${angleService.toChineseLabel(angleH, angleV, angleS)}`;
   }
   if (angle) {
     if (isEn) return angleService.fromLegacyText(angle, '');
     const { h, v, s } = angleService.parseFromLegacyText(angle, '');
-    return `相机角度：${angleService.toChineseLabel(h, v, s)}`;
+    return `Camera angle: ${angleService.toChineseLabel(h, v, s)}`;
   }
   return null;
 }
 
-/** 旧版兼容：仅传 angle 文本时的快捷调用（保持向后兼容） */
+/** Legacy compatibility: shortcut when only angle text is passed (kept for backward compatibility) */
 function expandAngleDescriptionLegacy(angle, isEn) {
   if (!angle) return null;
   const a = String(angle).trim().toLowerCase();
@@ -49,18 +49,18 @@ function expandAngleDescriptionLegacy(angle, isEn) {
     return "camera angle: eye-level horizontal shot, normal perspective, straight-on composition";
   } else {
     if (a.includes('仰') || a.includes('low')) {
-      return '相机角度：低角度仰拍，背景呈现天空/天花板/树冠的仰视透视效果，视角由下向上倾斜';
+      return "camera angle: low-angle upward shot, background shows sky/ceiling/treetops from below, strong upward perspective distortion";
     }
     if (a.includes('俯') || a.includes('high')) {
-      return '相机角度：高角度俯拍，鸟瞰视角，背景呈现地面/场景的俯视透视效果，视角由上向下倾斜';
+      return "camera angle: high-angle downward shot, bird's eye view perspective, background shows ground/floor/scene from above with downward perspective distortion";
     }
     if (a.includes('侧') || a.includes('side')) {
-      return '相机角度：侧面视角，侧向构图，背景向两侧水平延展';
+      return "camera angle: side-angle shot, profile composition, background extends laterally";
     }
     if (a.includes('背') || a.includes('back')) {
-      return '相机角度：从角色背后拍摄，角色背对镜头，背景场景在角色前方向远处延伸';
+      return "camera angle: rear shot from behind character, character's back to camera, background scene stretches ahead into the distance";
     }
-    return '相机角度：平视水平拍摄，正常透视构图，正面取景';
+    return "camera angle: eye-level horizontal shot, normal perspective, straight-on composition";
   }
 }
 
@@ -88,19 +88,19 @@ function loadStoryboard(db, storyboardId) {
         movement: row.movement,
         lighting_style: row.lighting_style,
         depth_of_field: row.depth_of_field,
-        layout_description: row.layout_description || null,   // 画面布局与人物站位合同（首尾帧强制一致核心）
+        layout_description: row.layout_description || null,   // Spatial layout and character placement contract (the core first/last frame consistency lock)
       }
     : null;
 }
 
 /**
- * 将 identity_anchors JSON 转换为适合注入分镜提示词的结构化描述
- * 优先使用结构化锚点，无锚点时 fallback 到 appearance 文本
+ * Convert the identity_anchors JSON into a structured description for injection into storyboard prompts
+ * Prefer structured anchors; fall back to the appearance text when there are none
  */
 function cleanAppearanceForIdentity(appText) {
   if (!appText) return '';
   let t = String(appText).trim();
-  // 去除服装/衣着/配饰等可变描述（中英文常见表述）—— 保留固定身份特征（脸型、发型、肤质、眼神、气质等）
+  // Remove changeable descriptions such as clothing/outfits/accessories (common Chinese and English phrasings) — keep fixed identity traits (face shape, hairstyle, skin, gaze, temperament, etc.)
   const clothingPatterns = [
     /身穿[^，。；\n]*/g,
     /穿着[^，。；\n]*/g,
@@ -119,7 +119,7 @@ function cleanAppearanceForIdentity(appText) {
   clothingPatterns.forEach((re) => {
     t = t.replace(re, '');
   });
-  // 清理多余标点和空格，保留核心描述
+  // Clean up extra punctuation and spaces, keeping the core description
   t = t.replace(/[，、；]\s*[，、；]+/g, '，').replace(/^[，、；\s]+|[，、；\s]+$/g, '').replace(/\s+/g, ' ').trim();
   return t;
 }
@@ -151,10 +151,10 @@ function buildCharacterAnchorText(name, anchors, appearance) {
     }
     return parts.join('; ');
   }
-  // fallback: 清洗 appearance，只保留固定身份特征，彻底剔除服装/配饰等可变描述
+  // fallback: clean the appearance text, keeping only fixed identity traits and fully removing clothing/accessory and other changeable descriptions
   const cleaned = cleanAppearanceForIdentity(appearance);
   if (cleaned) {
-    return `${name}（${cleaned}）—— 以上为该角色固定视觉身份锚点，生成画面时必须严格以此为基础，禁止添加任何未在此列出的外貌细节（发型/颜色/脸型/气质等）`;
+    return `${name}(${cleaned}) — the above are this character's fixed visual identity anchors; the generated image must strictly build on them, and no appearance details not listed here (hairstyle/color/face shape/temperament, etc.) may be added`;
   }
   return name;
 }
@@ -164,7 +164,7 @@ function loadStoryboardCharacterNames(db, storyboardId) {
   let ids = [];
   let usedExplicitCharactersColumn = false;
 
-  // 以 storyboards.characters（前端勾选）为权威；仅未配置时才回退 storyboard_characters
+  // storyboards.characters (checked in the frontend) is authoritative; only fall back to storyboard_characters when unconfigured
   try {
     const sbRow = db.prepare('SELECT characters FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sid);
     if (sbRow?.characters != null && String(sbRow.characters).trim() !== '') {
@@ -191,12 +191,12 @@ function loadStoryboardCharacterNames(db, storyboardId) {
 
   if (!ids.length) {
     if (usedExplicitCharactersColumn) return [];
-    // 最后兜底：尝试按名称模糊匹配（某些老数据可能只存了名字）
+    // Last resort: try fuzzy matching by name (some old data may only store names)
     try {
       const sbRow = db.prepare('SELECT characters FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sid);
       if (sbRow?.characters) {
         const raw = String(sbRow.characters);
-        // 尝试提取可能的名字（简单处理）
+        // Try to extract a possible name (simple handling)
         const nameMatches = raw.match(/[\u4e00-\u9fa5]{2,4}/g) || [];
         if (nameMatches.length) {
           const namePlaceholders = nameMatches.map(() => '?').join(',');
@@ -239,7 +239,7 @@ function loadStoryboardCharacterNames(db, storyboardId) {
   });
 }
 
-/** 本剧全部角色名（用于从帧提示词中剔除未勾选出场的人物） */
+/** All character names in this drama (for removing unchecked characters from frame prompts) */
 function loadDramaCharacterNamesForStoryboard(db, storyboardId) {
   try {
     const rows = db.prepare(
@@ -271,12 +271,12 @@ function buildStoryboardContext(cfg, sb, scene, characterNames) {
     if (styleEn) parts.push(`MANDATORY ART STYLE: ${styleEn}`);
     else if (styleZh) parts.push(`MANDATORY ART STYLE: ${styleZh}`);
   } else if (styleZh) {
-    parts.push(`【画风·最高优先级】${styleZh}`);
+    parts.push(`[Art style — top priority] ${styleZh}`);
   } else if (styleEn) {
-    parts.push(`【画风·最高优先级】${styleEn}`);
+    parts.push(`[Art style — top priority] ${styleEn}`);
   }
 
-  // 【最高优先级空间合同 + 尺度绝对覆盖】layout_description + 时代自适应尺度铁律
+  // [Highest-priority spatial contract + absolute scale override] layout_description + era-adaptive scale rule
   if (sb.layout_description && String(sb.layout_description).trim()) {
     const ld = String(sb.layout_description).trim();
     if (isEn) {
@@ -299,24 +299,22 @@ ${ld}
 
 Violating hard lock = failure. Insufficient evolution that suppresses the movement = also bad result.`);
     } else {
-      parts.unshift(`【空间布局合同 — 最高优先级铁律 + 运镜呼吸空间（必须严格遵守核心，但允许电影化微调）】
-${ld}
+      parts.unshift(`[SPATIAL LAYOUT CONTRACT — highest-priority rule + camera breathing room (follow the core strictly, but cinematic fine-tuning is allowed)]
+[Core lock (must be 100% consistent)]
+- Each main character's basic screen position (left/center/right third of frame, facing, relative spatial relation to main props).
+- The true physical size and relative proportions of all major props (only props actually in this shot, scaled to the script's era; no object may be exaggerated or distorted; ancient scenes must never include smartphones, remote controls, or other modern items).
+- The overall visual center of gravity and basic balance (the protagonist is still the visual focus; all props are secondary environmental elements).
 
-【核心锁定（必须100%一致）】
-- 主要角色在画面中的基本站位（画面左/中/右三分、朝向、与主要道具的相对空间关系）。
-- 所有主要道具的真实物理尺寸与相对比例（仅写本分镜实际出现的道具，尺度须符合剧本时代背景，所有物件不得夸大或失真；古代场景严禁出现智能手机、遥控器等现代物品）。
-- 整体画面重心与基本平衡感（主角仍是视觉焦点，所有道具均为次要环境元素）。
+[Allowed and recommended cinematic evolution (5–15s video, strongly supports the declared movement)]
+- The last frame must evolve framing meaningfully with this shot's movement and video duration (usually 5–15s), not just fine-tune it.
+- Examples (the longer the duration, the larger the evolution may be):
+  - Slow push-in, 5–10s+: the character should be clearly larger in the last frame than in the first, the background clearly more compressed, the framing tighter.
+  - Handheld tracking: natural framing shake, slight imperfect offset, and composition drift from the motion are allowed.
+  - Pan / orbit / tracking: the frame may have clear left/right entry/exit changes or natural camera drift.
+- Hard lock: main characters' core positions do not swap left/right, main props keep their true sizes and basic relative positions, all objects keep true physical scale and perspective.
+- Goal: enough visual difference between first and last frames that the 5–15s video built from them genuinely "moves" and fully realizes the declared camera movement, instead of nearly freezing.
 
-【允许且推荐的电影化演化（5-15秒视频，强烈支持 declared movement）】
-- 尾帧必须根据本分镜的 movement 和视频时长（通常5-15秒）进行有意义的取景演化，而非微调。
-- 示例（时长越长，演化幅度可越大）：
-  - 缓推（slow push-in）5-10秒+：尾帧人物画面占比应明显大于首帧，背景明显更被压缩，取景更紧。
-  - 手持跟拍：允许自然的取景晃动、轻微不完美偏移、以及随运动产生的构图漂移。
-  - 横摇/环绕/跟拍：画面可有清晰的左右进入/退出变化或机位自然漂移。
-- 硬锁：主要角色核心站位不左右互换、主要道具真实尺寸与基本相对位置不变、所有物体保持真实物理尺度与透视。
-- 目标：首尾帧之间要有足够视觉差异，让基于它们的5-15秒视频真正“动”起来，充分实现声明的运镜效果，而不是几乎定格。
-
-违背硬锁 = 生成失败；演化幅度过小导致运镜失效也属于不理想结果。`);
+Violating the hard lock = generation failure; too little evolution, so the camera movement fails, is also a poor result.`);
     }
   }
 
@@ -332,15 +330,15 @@ ${ld}
   if (allowedCharNames.length) {
     const rosterLine = isEn
       ? `【ALLOWED CHARACTERS IN THIS SHOT — ONLY these may appear; NO other people】\n${allowedCharNames.join(', ')}`
-      : `【本分镜允许出场的角色（仅此名单，严禁出现名单外的任何其他人物）】\n${allowedCharNames.join('、')}`;
+      : `[ALLOWED CHARACTERS IN THIS SHOT (only this list; no other characters may appear)]\n${allowedCharNames.join(', ')}`;
     parts.unshift(rosterLine);
   }
   if (characterNames.length) {
-    // 强化角色视觉锚点注入（针对首尾帧一致性问题）
+    // Strengthen character visual anchor injection (for the first/last frame consistency problem)
     if (isEn) {
       parts.push(`【CHARACTER VISUAL ANCHORS - MUST USE EXACTLY, DO NOT HALLUCINATE】\n${characterNames.join('\n')}`);
     } else {
-      parts.unshift(`【角色视觉锚点 - 最高优先级铁律，必须严格遵守，禁止任何脑补或添加未提供的外貌细节】\n${characterNames.join('\n')}`);
+      parts.unshift(`[CHARACTER VISUAL ANCHORS — highest-priority rule; follow strictly, never invent or add appearance details not provided]\n${characterNames.join('\n')}`);
     }
   }
   if (sb.action) {
@@ -376,9 +374,9 @@ function frameKindSuffix(cfg, frameKind) {
     if (frameKind === 'key') return 'key frame, dynamic action';
     return 'last frame, final state';
   }
-  if (frameKind === 'first') return '首帧静止画面，动作发生前的初始状态';
-  if (frameKind === 'key') return '关键帧，动作高潮瞬间';
-  return '尾帧静止画面，动作完成后的最终状态';
+  if (frameKind === 'first') return 'First frame: static image, initial state before the action begins';
+  if (frameKind === 'key') return 'Key frame: action climax moment';
+  return 'Last frame: static image, final state after the action completes';
 }
 
 function buildFallbackPrompt(cfg, scene, frameKind) {
@@ -427,18 +425,18 @@ async function generateSingleFrame(db, log, cfg, sb, scene, characterNames, mode
   const systemPrompt = promptI18n[systemKey](cfg);
   const userPrompt = promptI18n.formatUserPrompt(cfg, userKey, context);
 
-  // ── 调试日志：打印完整提示词，方便确认角度/视角是否正确注入 ──
-  log.info('[帧提示词] ===== generateSingleFrame DEBUG =====', {
+  // ── Debug log: print the full prompt to confirm the angle/view was injected correctly ──
+  log.info('[Frame prompt] ===== generateSingleFrame DEBUG =====', {
     frame_kind: frameKind,
     storyboard_id: sb?.id,
     angle: sb?.angle,
     shot_type: sb?.shot_type,
     movement: sb?.movement,
   });
-  log.info('[帧提示词] CONTEXT (角色/场景/角度上下文):\n' + context);
-  log.info('[帧提示词] SYSTEM PROMPT:\n' + systemPrompt);
-  log.info('[帧提示词] USER PROMPT:\n' + userPrompt);
-  log.info('[帧提示词] ==========================================');
+  log.info('[Frame prompt] CONTEXT (character/scene/angle context):\n' + context);
+  log.info('[Frame prompt] SYSTEM PROMPT:\n' + systemPrompt);
+  log.info('[Frame prompt] USER PROMPT:\n' + userPrompt);
+  log.info('[Frame prompt] ==========================================');
 
   let aiResponse;
   try {
@@ -451,13 +449,13 @@ async function generateSingleFrame(db, log, cfg, sb, scene, characterNames, mode
     const prompt = buildFallbackPrompt(cfg, scene, frameKind);
     const desc =
       frameKind === 'first'
-        ? '镜头开始的静态画面，展示初始状态'
+        ? 'Static image at the start of the shot, showing the initial state'
         : frameKind === 'key'
-          ? '动作高潮瞬间，展示关键动作'
-          : '镜头结束画面，展示最终状态和结果';
+          ? 'Action climax moment, showing the key action'
+          : 'Shot-ending image, showing the final state and result';
     return { prompt, description: desc };
   }
-  log.info('[帧提示词] AI RAW RESPONSE:\n' + (aiResponse || '(empty)'));
+  log.info('[Frame prompt] AI RAW RESPONSE:\n' + (aiResponse || '(empty)'));
   const parsed = parseFramePromptJSON(log, aiResponse);
   if (parsed) {
     const cleanedPrompt = sanitizeFramePrompt(parsed.prompt, allowedCharNames, allDramaNames, {
@@ -466,29 +464,29 @@ async function generateSingleFrame(db, log, cfg, sb, scene, characterNames, mode
       storyboard_id: sb?.id,
       frame_kind: frameKind,
     });
-    log.info('[帧提示词] PARSED RESULT prompt:\n' + cleanedPrompt);
+    log.info('[Frame prompt] PARSED RESULT prompt:\n' + cleanedPrompt);
     return { ...parsed, prompt: cleanedPrompt };
   }
   const fallback = buildFallbackPrompt(cfg, scene, frameKind);
-  log.warn('[帧提示词] JSON 解析失败，使用 FALLBACK prompt:\n' + fallback);
+  log.warn('[Frame prompt] JSON parse failed, using FALLBACK prompt:\n' + fallback);
   return {
     prompt: fallback,
-    description: frameKind === 'last' ? '镜头结束画面，展示最终状态和结果' : frameKind === 'key' ? '动作高潮瞬间，展示关键动作' : '镜头开始的静态画面，展示初始状态',
+    description: frameKind === 'last' ? 'Shot-ending image, showing the final state and result' : frameKind === 'key' ? 'Action climax moment, showing the key action' : 'Static image at the start of the shot, showing the initial state',
   };
 }
 
 async function processFramePromptGeneration(db, log, taskId, storyboardId, frameType, panelCount, model) {
   let cfg = loadConfig();
-  taskService.updateTaskStatus(db, taskId, 'processing', 0, '正在生成帧提示词...');
+  taskService.updateTaskStatus(db, taskId, 'processing', 0, 'Generating frame prompt...');
 
   const sb = loadStoryboard(db, storyboardId);
   if (!sb) {
-    taskService.updateTaskError(db, taskId, '分镜信息不存在');
+    taskService.updateTaskError(db, taskId, 'Storyboard information does not exist');
     log.error('Frame prompt: storyboard not found', { storyboard_id: storyboardId });
     return;
   }
 
-  // 通过 storyboard → episode → drama 链路读取项目 style 和 aspect_ratio
+  // Read the project style and aspect_ratio via the storyboard → episode → drama chain
   try {
     const epRow = db.prepare(
       'SELECT drama_id FROM episodes WHERE id = (SELECT episode_id FROM storyboards WHERE id = ? AND deleted_at IS NULL) AND deleted_at IS NULL'
@@ -515,11 +513,11 @@ async function processFramePromptGeneration(db, log, taskId, storyboardId, frame
   const allDramaNames = loadDramaCharacterNamesForStoryboard(db, storyboardId);
   const sanitizeOpts = { allDramaNames };
 
-  // 强调试日志：确认角色视觉锚点是否成功加载（用于排查“黑发扎马尾”等脑补问题）
-  log.info('[帧提示词] 角色视觉锚点加载结果', {
+  // Debug log: confirm whether character visual anchors loaded successfully (for tracking down invented details like "black hair in a ponytail")
+  log.info('[Frame prompt] Character visual anchors load result', {
     storyboard_id: storyboardId,
     character_count: characterNames.length,
-    characters_preview: characterNames.length ? characterNames.map(c => c.substring(0, 120) + (c.length > 120 ? '...' : '')).join(' | ') : '(无关联角色或加载失败)'
+    characters_preview: characterNames.length ? characterNames.map(c => c.substring(0, 120) + (c.length > 120 ? '...' : '')).join(' | ') : '(no linked characters or load failed)'
   });
 
   const storyboardIdStr = String(storyboardId);
@@ -543,21 +541,21 @@ async function processFramePromptGeneration(db, log, taskId, storyboardId, frame
         const key = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'key', sanitizeOpts);
         const last = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'last', sanitizeOpts);
         prompts.push(first.prompt, key.prompt, last.prompt);
-        description = '分镜板组合提示词';
+        description = 'Storyboard panel combination prompt';
       } else if (count === 4) {
         const first = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'first', sanitizeOpts);
         const key1 = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'key', sanitizeOpts);
         const key2 = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'key', sanitizeOpts);
         const last = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'last', sanitizeOpts);
         prompts.push(first.prompt, key1.prompt, key2.prompt, last.prompt);
-        description = '分镜板组合提示词';
+        description = 'Storyboard panel combination prompt';
       } else {
         prompts.push((await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'first', sanitizeOpts)).prompt);
         for (let i = 0; i < count - 2; i++) {
           prompts.push((await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'key', sanitizeOpts)).prompt);
         }
         prompts.push((await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'last', sanitizeOpts)).prompt);
-        description = '分镜板组合提示词';
+        description = 'Storyboard panel combination prompt';
       }
       combinedPrompt = prompts.join('\n---\n');
       saveFramePrompt(db, log, storyboardId, frameType, combinedPrompt, description, layout);
@@ -569,10 +567,10 @@ async function processFramePromptGeneration(db, log, taskId, storyboardId, frame
       const key3 = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'key', sanitizeOpts);
       const last = await generateSingleFrame(db, log, cfg, sb, scene, characterNames, model, 'last', sanitizeOpts);
       combinedPrompt = [first.prompt, key1.prompt, key2.prompt, key3.prompt, last.prompt].join('\n---\n');
-      description = '动作序列组合提示词';
+      description = 'Action sequence combination prompt';
       saveFramePrompt(db, log, storyboardId, frameType, combinedPrompt, description, layout);
     } else {
-      taskService.updateTaskError(db, taskId, '不支持的帧类型');
+      taskService.updateTaskError(db, taskId, 'Unsupported frame type');
       log.error('Frame prompt: unsupported frame_type', { frame_type: frameType });
       return;
     }
@@ -585,7 +583,7 @@ async function processFramePromptGeneration(db, log, taskId, storyboardId, frame
     log.info('Frame prompt generation completed', { task_id: taskId, storyboard_id: storyboardId, frame_type: frameType });
   } catch (err) {
     log.error('Frame prompt generation error', { task_id: taskId, error: err.message });
-    taskService.updateTaskError(db, taskId, err.message || '生成失败');
+    taskService.updateTaskError(db, taskId, err.message || 'Generation failed');
   }
 }
 
@@ -593,11 +591,11 @@ function generateFramePrompt(db, log, storyboardId, frameType, panelCount, model
   const sid = Number(storyboardId);
   const sb = db.prepare('SELECT id FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sid);
   if (!sb) {
-    throw new Error('分镜不存在');
+    throw new Error('Storyboard does not exist');
   }
   const validTypes = FRAME_TYPES.includes(frameType);
   if (!validTypes) {
-    throw new Error('不支持的 frame_type，可选: first, key, last, panel, action');
+    throw new Error('Unsupported frame_type, options: first, key, last, panel, action');
   }
   const task = taskService.createTask(db, log, 'frame_prompt_generation', String(storyboardId));
   setImmediate(() => {
@@ -622,16 +620,16 @@ module.exports = {
 };
 
 /**
- * 一键重新生成/优化单个分镜的 layout_description（空间布局合同）
- * 自动参考上下分镜，保证前后连贯性
- * @returns {string} 新的 layout_description 文本
+ * Regenerate/optimize a single storyboard's layout_description (spatial layout contract) in one click
+ * Automatically references the neighbouring shots to keep continuity
+ * @returns {string} the new layout_description text
  */
 async function regenerateLayoutDescription(db, log, storyboardId) {
   const sid = Number(storyboardId);
   const sb = db.prepare('SELECT * FROM storyboards WHERE id = ? AND deleted_at IS NULL').get(sid);
-  if (!sb) throw new Error('分镜不存在');
+  if (!sb) throw new Error('Storyboard does not exist');
 
-  // 取前后分镜（用于连贯性）
+  // Get the neighbouring shots (for continuity)
   let prevSb = null, nextSb = null;
   if (sb.episode_id != null && sb.storyboard_number != null) {
     prevSb = db.prepare(`
@@ -649,7 +647,7 @@ async function regenerateLayoutDescription(db, log, storyboardId) {
     `).get(sb.episode_id, sb.storyboard_number);
   }
 
-  // 角色信息（用于站位描述）
+  // Character info (for placement description)
   const characterNames = loadStoryboardCharacterNames(db, sid);
 
   const cfg = require('../config').loadConfig();
@@ -664,12 +662,12 @@ async function regenerateLayoutDescription(db, log, storyboardId) {
     characterNames.length ? `CHARACTERS: ${characterNames.join('；')}` : null,
     prevSb ? `PREV_SHOT #${prevSb.storyboard_number} LAYOUT: ${prevSb.layout_description || '(none)'}` : 'PREV_SHOT: (first shot)',
     nextSb ? `NEXT_SHOT #${nextSb.storyboard_number} LAYOUT: ${nextSb.layout_description || '(none)'}` : 'NEXT_SHOT: (last shot)',
-    '请严格按照系统提示要求，只输出优化后的 layout_description 文本。',
+    'Follow the system prompt strictly and output only the optimized layout_description text.',
   ].filter(Boolean);
 
   const userPrompt = userLines.join('\n');
 
-  log.info('[布局重生成] 开始', { storyboard_id: sid, has_prev: !!prevSb, has_next: !!nextSb });
+  log.info('[Layout regeneration] Started', { storyboard_id: sid, has_prev: !!prevSb, has_next: !!nextSb });
 
   const raw = await aiClient.generateText(db, log, 'text', userPrompt, systemPrompt, {
     max_tokens: 300,
@@ -682,19 +680,19 @@ async function regenerateLayoutDescription(db, log, storyboardId) {
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
     .trim();
 
-  // 极简清洗：去掉明显的前缀
+  // Minimal cleanup: strip obvious prefixes
   newLayout = newLayout.replace(/^(布局描述|layout_description|空间布局|画面布局)[:：]\s*/i, '').trim();
 
   if (!newLayout || newLayout.length < 8) {
-    throw new Error('AI 返回的布局描述过短或无效');
+    throw new Error('The layout description returned by the AI is too short or invalid');
   }
 
-  // 写回数据库
+  // Write back to the database
   const now = new Date().toISOString();
   db.prepare('UPDATE storyboards SET layout_description = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL')
     .run(newLayout, now, sid);
 
-  log.info('[布局重生成] 完成', { storyboard_id: sid, new_layout_preview: newLayout.slice(0, 80) });
+  log.info('[Layout regeneration] Done', { storyboard_id: sid, new_layout_preview: newLayout.slice(0, 80) });
 
   return newLayout;
 }

@@ -36,15 +36,15 @@ function loadCanvasRow(db, id) {
 }
 
 function missingCanvasResult() {
-  return { ok: false, error: '画布不存在', revision: null };
+  return { ok: false, error: 'Canvas does not exist', revision: null };
 }
 
 function staleCanvasResult(revision) {
-  return { ok: false, error: '画布已被更新', revision };
+  return { ok: false, error: 'The canvas has been updated', revision };
 }
 
 function invalidDocumentResult(revision) {
-  return { ok: false, error: '文档必须是对象', revision };
+  return { ok: false, error: 'The document must be an object', revision };
 }
 
 function createCanvas(db, title) {
@@ -52,7 +52,7 @@ function createCanvas(db, title) {
   const info = db.prepare(
     `INSERT INTO free_canvases (title, revision, aspect_ratio, document, created_at, updated_at)
      VALUES (?, 1, '9:16', ?, ?, ?)`
-  ).run(title || '未命名画布', JSON.stringify(emptyDocument()), now, now);
+  ).run(title || 'Untitled canvas', JSON.stringify(emptyDocument()), now, now);
   return getCanvas(db, info.lastInsertRowid);
 }
 

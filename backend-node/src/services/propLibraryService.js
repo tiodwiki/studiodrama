@@ -137,7 +137,7 @@ function addPropToLibrary(db, log, propId) {
   if (!prop) return { ok: false, error: 'prop not found' };
   const drama = db.prepare('SELECT id FROM dramas WHERE id = ? AND deleted_at IS NULL').get(prop.drama_id);
   if (!drama) return { ok: false, error: 'unauthorized' };
-  if (!prop.image_url && !prop.local_path) return { ok: false, error: '道具还没有形象图片' };
+  if (!prop.image_url && !prop.local_path) return { ok: false, error: 'This prop has no image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(prop.image_url, prop.local_path);
   const fields = propLibraryFields(prop, prop.drama_id, imageUrl, now);
@@ -161,7 +161,7 @@ function addPropToLibrary(db, log, propId) {
 function addPropToMaterialLibrary(db, log, propId) {
   const prop = propService.getById(db, Number(propId));
   if (!prop) return { ok: false, error: 'prop not found' };
-  if (!prop.image_url && !prop.local_path) return { ok: false, error: '道具还没有形象图片' };
+  if (!prop.image_url && !prop.local_path) return { ok: false, error: 'This prop has no image yet' };
   const now = new Date().toISOString();
   const imageUrl = resolveImageUrl(prop.image_url, prop.local_path);
   const fields = propLibraryFields(prop, null, imageUrl, now);

@@ -28,7 +28,7 @@ function routes(db, cfg, log) {
     get: (req, res) => {
       try {
         const item = imageService.getById(db, req.params.id);
-        if (!item) return response.notFound(res, '记录不存在');
+        if (!item) return response.notFound(res, 'Record does not exist');
         response.success(res, item);
       } catch (err) {
         log.error('images get', { error: err.message });
@@ -38,8 +38,8 @@ function routes(db, cfg, log) {
     delete: (req, res) => {
       try {
         const ok = imageService.deleteById(db, log, req.params.id);
-        if (!ok) return response.notFound(res, '记录不存在');
-        response.success(res, { message: '删除成功' });
+        if (!ok) return response.notFound(res, 'Record does not exist');
+        response.success(res, { message: 'Deleted successfully' });
       } catch (err) {
         log.error('images delete', { error: err.message });
         response.internalError(res, err.message);
@@ -76,13 +76,13 @@ function routes(db, cfg, log) {
           body.style,
           body.language
         );
-        response.success(res, { task_id: taskId, status: 'pending', message: '场景提取任务已创建，正在后台处理...' });
+        response.success(res, { task_id: taskId, status: 'pending', message: 'Scene extraction task created, processing in the background...' });
       } catch (err) {
         log.error('images episode backgrounds extract', { error: err.message });
         if (err.message && (err.message.includes('script content') || err.message.includes('not found'))) {
           return response.badRequest(res, err.message);
         }
-        response.internalError(res, err.message || '任务创建失败');
+        response.internalError(res, err.message || 'Failed to create the task');
       }
     },
     episodeBatch: (req, res) => {

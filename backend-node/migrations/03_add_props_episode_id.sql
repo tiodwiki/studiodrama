@@ -1,2 +1,2 @@
--- 道具归属集：从某集剧本提取的道具记入该集，本集资源列表会展示
+-- Prop episode ownership: props extracted from an episode script are recorded under that episode and shown in the episode asset list
 ALTER TABLE props ADD COLUMN episode_id INTEGER;

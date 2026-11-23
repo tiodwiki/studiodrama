@@ -1,16 +1,16 @@
 const document = require('./document');
 const prompts = require('./prompts');
 
-const MODEL_ERROR = '请先在 AI 配置里添加对应模型';
+const MODEL_ERROR = 'Please add the corresponding model in AI Config first';
 const PAID = {
   generate_image: new Set(['character', 'scene', 'prop', 'image']),
   generate_video: new Set(['video']),
   generate_audio: new Set(['audio']),
 };
 const PAID_LABEL = {
-  generate_image: '出图',
-  generate_video: '出视频',
-  generate_audio: '配音',
+  generate_image: 'Generate image',
+  generate_video: 'Generate video',
+  generate_audio: 'Voiceover',
 };
 
 function modelMissing(deps, name) {
@@ -78,38 +78,38 @@ async function generateText(graph, nodes, instruction, deps, command) {
   const next = document.clone(graph);
   for (const original of nodes) {
     const node = document.findNode(next, original.id);
-    if (!node) return { ok: false, error: '节点不存在' };
+    if (!node) return { ok: false, error: 'Node does not exist' };
     const model = preferredModel(node, command);
     let raw;
     try {
       if (node.type === 'script') {
         raw = await deps.completeText([
-          '根据前提和已有正文写短剧剧本正文。',
-          `前提：${node.data?.premise || ''}`,
-          `已有正文：${node.data?.text || ''}`,
-          `补充：${instruction || ''}`,
+          'Write the short-drama script body from the premise and the existing body text.',
+          `Premise: ${node.data?.premise || ''}`,
+          `Existing body text: ${node.data?.text || ''}`,
+          `Additional notes: ${instruction || ''}`,
         ].join('\n'), { model });
         node.data.text = String(raw ?? '');
       } else if (node.type === 'storyboard') {
         const script = upstreamScript(next, node.id);
         raw = await deps.completeText([
-          '只返回 JSON：{"action":"","dialogue":"","prompt":""}',
-          `剧本：${script?.data?.text || ''}`,
-          `动作：${node.data?.action || ''}`,
-          `台词：${node.data?.dialogue || ''}`,
-          `提示词：${node.data?.prompt || ''}`,
-          `补充：${instruction || ''}`,
+          'Return only JSON: {"action":"","dialogue":"","prompt":""}',
+          `Script: ${script?.data?.text || ''}`,
+          `Action: ${node.data?.action || ''}`,
+          `Dialogue: ${node.data?.dialogue || ''}`,
+          `Prompt: ${node.data?.prompt || ''}`,
+          `Additional notes: ${instruction || ''}`,
         ].join('\n'), { model });
         const parsed = parseObject(raw);
-        if (!parsed) return { ok: false, error: '模型没有返回这一镜的内容' };
+        if (!parsed) return { ok: false, error: 'The model did not return content for this shot' };
         node.data.action = String(parsed.action || '');
         node.data.dialogue = String(parsed.dialogue || '');
         node.data.prompt = String(parsed.prompt || '');
       } else {
-        return { ok: false, error: '这个节点不能这样运行' };
+        return { ok: false, error: 'This node cannot be run this way' };
       }
     } catch {
-      return { ok: false, error: '文本生成失败' };
+      return { ok: false, error: 'Text generation failed' };
     }
     if (model) node.data.model = model;
     node.status = 'succeeded';
@@ -119,25 +119,25 @@ async function generateText(graph, nodes, instruction, deps, command) {
 }
 
 async function splitStoryboards(graph, nodes, instruction, deps, command) {
-  if (nodes.length !== 1 || nodes[0].type !== 'script') return { ok: false, error: '只能拆分剧本' };
+  if (nodes.length !== 1 || nodes[0].type !== 'script') return { ok: false, error: 'Only scripts can be split' };
   const script = nodes[0];
-  if (hasStoryboardChild(graph, script.id)) return { ok: false, error: '这个剧本已经有分镜' };
+  if (hasStoryboardChild(graph, script.id)) return { ok: false, error: 'This script already has storyboards' };
   if (modelMissing(deps, 'hasTextModel')) return { ok: false, error: MODEL_ERROR };
   const model = preferredModel(script, command);
   let raw;
   try {
     raw = await deps.completeText([
-      '把剧本拆成分镜，只返回 JSON 数组。每项包含 action、dialogue、prompt、duration。duration 只能是 3、5、8、10。',
-      `正文：${script.data?.text || ''}`,
-      `前提：${script.data?.premise || ''}`,
-      `补充：${instruction || ''}`,
+      'Split the script into storyboards and return only a JSON array. Each item has action, dialogue, prompt and duration. duration must be 3, 5, 8 or 10.',
+      `Body text: ${script.data?.text || ''}`,
+      `Premise: ${script.data?.premise || ''}`,
+      `Additional notes: ${instruction || ''}`,
     ].join('\n'), { model });
   } catch {
-    return { ok: false, error: '文本生成失败' };
+    return { ok: false, error: 'Text generation failed' };
   }
   const items = parseArray(raw);
-  if (!items) return { ok: false, error: '模型没有返回分镜列表' };
-  if (items.length > 30) return { ok: false, error: '一次最多 30 个分镜' };
+  if (!items) return { ok: false, error: 'The model did not return a storyboard list' };
+  if (items.length > 30) return { ok: false, error: 'At most 30 storyboards at a time' };
   const ids = document.runtimeIdFactory();
   let next = document.clone(graph);
   for (let index = 0; index < items.length; index += 1) {
@@ -183,7 +183,7 @@ function markPending(graph, nodes, action, command) {
     pending: true,
     graph: next,
     nodeIds,
-    summary: `将为 ${nodeIds.length} 个节点${PAID_LABEL[action]}`,
+    summary: `Will ${PAID_LABEL[action]} for ${nodeIds.length} nodes`,
   };
 }
 
@@ -191,19 +191,19 @@ async function runNode(graph, command, deps) {
   const action = command && command.action;
   const ids = Array.isArray(command && command.node_ids) ? command.node_ids : [];
   const nodes = ids.map((id) => document.findNode(graph, id));
-  if (!nodes.length || nodes.some((node) => !node)) return { ok: false, error: '节点不存在' };
+  if (!nodes.length || nodes.some((node) => !node)) return { ok: false, error: 'Node does not exist' };
   if (PAID[action]) {
     const checkName = action === 'generate_image' ? 'hasImageModel' : action === 'generate_video' ? 'hasVideoModel' : 'hasTts';
     if (modelMissing(deps, checkName)) return { ok: false, error: MODEL_ERROR };
-    if (nodes.some((node) => !PAID[action].has(node.type))) return { ok: false, error: '这个节点不能这样运行' };
+    if (nodes.some((node) => !PAID[action].has(node.type))) return { ok: false, error: 'This node cannot be run this way' };
     if ((graph.nodes || []).some((node) => node.status === 'awaiting_confirm')) {
-      return { ok: false, error: '还有未确认的生成' };
+      return { ok: false, error: 'There are unconfirmed generations' };
     }
     return markPending(graph, nodes, action, command);
   }
   if (action === 'generate_text') return generateText(graph, nodes, command.instruction, deps, command);
   if (action === 'split_storyboards') return splitStoryboards(graph, nodes, command.instruction, deps, command);
-  return { ok: false, error: '不认识的运行动作' };
+  return { ok: false, error: 'Unknown run action' };
 }
 
 async function confirmRun(graph, approved, deps, options = {}) {
@@ -235,19 +235,19 @@ async function confirmRun(graph, approved, deps, options = {}) {
         const built = prompts.promptForVideo(next, node.id);
         const imagePaths = Array.isArray(built.imagePaths) ? built.imagePaths.filter(Boolean) : [];
         const primary = built.imagePath || imagePaths[0] || '';
-        // 与竞品一致：全部 media_input_for 作为参考图（首张作主图/首帧）
+        // Same as competing products: all media_input_for entries are reference images (the first is the main image / first frame)
         if (!primary) {
           const media = prompts.upstreamMedia(next, node.id);
           node.status = 'failed';
           node.error = media
-            ? '上游图片还没有可用文件，请先完成出图'
-            : '请先连上游图片或上传图，再生成视频';
+            ? 'The upstream images have no usable files yet, please finish generating the images first'
+            : 'Please connect upstream images or uploaded images first, then generate the video';
           if (node.data) delete node.data.pending_action;
           continue;
         }
         if (!built.prompt) {
           node.status = 'failed';
-          node.error = '请填写视频提示词，或连上带提示词的分镜/图片';
+          node.error = 'Please fill in the video prompt, or connect a storyboard / image that has a prompt';
           if (node.data) delete node.data.pending_action;
           continue;
         }
@@ -285,13 +285,13 @@ async function confirmRun(graph, approved, deps, options = {}) {
         }
       } else {
         node.status = 'failed';
-        node.error = '不认识的运行动作';
+        node.error = 'Unknown run action';
       }
       node.error = node.status === 'failed' ? node.error : null;
       if (node.data) delete node.data.pending_action;
     } catch (err) {
       node.status = 'failed';
-      node.error = err && err.message ? err.message : '生成失败';
+      node.error = err && err.message ? err.message : 'Generation failed';
       if (node.data) delete node.data.pending_action;
     }
   }

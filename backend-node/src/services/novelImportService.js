@@ -1,13 +1,13 @@
 /**
- * 小说/长文章节导入服务
- * 功能：上传 txt/docx 内容 → AI 识别章节分割 → 自动填充各集剧本
+ * Novel / long-article chapter import service
+ * Flow: upload txt/docx content -> the AI detects chapter splits -> episode scripts are auto-filled
  */
 const aiClient = require('./aiClient');
 const { safeParseAIJSON } = require('../utils/safeJson');
 
 /**
- * 简单的章节检测（不调用 AI，基于规则）
- * 识别常见章节标题格式
+ * Simple chapter detection (no AI call, rule-based)
+ * Recognise common chapter heading formats
  */
 function detectChaptersByRules(text) {
   const lines = text.split(/\r?\n/);
@@ -22,7 +22,7 @@ function detectChaptersByRules(text) {
   ];
   const chapters = [];
   let currentStart = 0;
-  let currentTitle = '序章';
+  let currentTitle = 'Prologue';
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -39,7 +39,7 @@ function detectChaptersByRules(text) {
       currentStart = i + 1;
     }
   }
-  // 最后一章
+  // The last chapter
   const lastContent = lines.slice(currentStart).join('\n').trim();
   if (lastContent.length > 20) {
     chapters.push({ title: currentTitle, content: lastContent });
@@ -48,18 +48,18 @@ function detectChaptersByRules(text) {
 }
 
 /**
- * 用 AI 将章节内容摘要为剧本形式
+ * Use the AI to summarise a chapter into script form
  */
 async function summarizeChapterToScript(db, log, chapterTitle, chapterContent, dramaTitle) {
   const maxLen = 2000;
   const truncated = chapterContent.length > maxLen ? chapterContent.slice(0, maxLen) + '...' : chapterContent;
-  const userPrompt = `小说名称：${dramaTitle || '未知'}
-章节标题：${chapterTitle}
+  const userPrompt = `Novel title: ${dramaTitle || 'Unknown'}
+Chapter title: ${chapterTitle}
 
-章节原文（部分）：
+Original chapter text (excerpt):
 ${truncated}
 
-请将上述章节内容改写为短剧剧本格式，包含：场景描述、角色对话、动作说明。输出为中文纯文本，不需要 JSON 格式，长度200-500字。`;
+Please rewrite the chapter content above into a short-drama script format, including: scene descriptions, character dialogue, and action notes. Output plain English text, no JSON format, 200-500 words.`;
 
   try {
     const result = await aiClient.generateText(db, log, 'text', userPrompt, null, {
@@ -69,22 +69,22 @@ ${truncated}
     });
     return result || chapterContent.slice(0, 500);
   } catch (err) {
-    log.warn('[小说导入] AI改写章节失败，使用原文截断', { error: err.message });
+    log.warn('[Novel import] AI chapter rewrite failed, using truncated original text', { error: err.message });
     return chapterContent.slice(0, 500);
   }
 }
 
 /**
- * 主入口：解析小说文本，返回章节列表
+ * Main entry point: parse the novel text and return the chapter list
  * @returns {{ chapters: Array<{title, content, script}> }}
  */
 async function importNovel(db, log, { text, title, maxChapters, aiSummarize }) {
-  if (!text || !text.trim()) throw new Error('小说内容不能为空');
+  if (!text || !text.trim()) throw new Error('Novel content must not be empty');
 
   const chapters = detectChaptersByRules(text);
   if (chapters.length === 0) {
-    // 没有检测到章节，整个文本作为一章
-    chapters.push({ title: title || '第一集', content: text.trim() });
+    // No chapters detected; treat the whole text as one chapter
+    chapters.push({ title: title || 'Episode 1', content: text.trim() });
   }
 
   const limit = Math.min(maxChapters || 20, chapters.length);

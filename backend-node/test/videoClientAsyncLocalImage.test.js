@@ -13,11 +13,11 @@ const fakeLog = { info: () => {}, warn: () => {}, error: () => {} };
 const LOCAL_BASE = 'http://127.0.0.1:5679';
 
 /**
- * 创建临时目录，并在其中放一个 FIFO（ref.png），
- * 用子进程模拟"读取缓慢的本地图"：子进程先打开 FIFO 写端（与读取端会合）、
- * 静默保持 holdMs、再写入 payload 并关闭（EOF）。
- * 若实现用同步读取，事件循环会被阻塞到子进程写入并关闭为止；
- * 异步读取则事件循环始终可用。
+ * Create a temp dir with a FIFO (ref.png) in it,
+ * use a child process to simulate a "slow local image read": the child first opens the FIFO write end (meeting the read end),
+ * silently holds for holdMs, then writes the payload and closes (EOF).
+ * If the implementation reads synchronously, the event loop blocks until the child writes and closes;
+ * with async reads the event loop stays available.
  */
 function makeSlowLocalImage(dir, filename, payload, holdMs) {
   const fifoPath = path.join(dir, filename);
@@ -32,8 +32,8 @@ function makeSlowLocalImage(dir, filename, payload, holdMs) {
 }
 
 /**
- * 断言 readFn 在本地文件读取 pending 期间不阻塞事件循环：
- * 50ms 定时器必须在读取完成（子进程 ~250ms 后才写入并关闭写端）之前触发。
+ * Assert readFn does not block the event loop while a local file read is pending:
+ * the 50ms timer must fire before the read completes (the child only writes and closes the write end after ~250ms).
  */
 async function assertEventLoopResponsiveWhileReading(t, dir, filename, readFn) {
   const ctx = makeSlowLocalImage(dir, filename, 'hello', 250);

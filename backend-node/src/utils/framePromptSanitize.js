@@ -1,5 +1,5 @@
 /**
- * 首尾帧提示词后处理：禁止脑补外貌、剔除未勾选角色、清理场景中的人设描写
+ * First/last-frame prompt post-processing: forbid invented appearance details, remove unchecked characters, clean character descriptions out of scene text
  */
 
 const STEP_KEYS = {
@@ -15,7 +15,7 @@ function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** 从角色锚点行解析角色名 */
+/** Parse character names out of character anchor lines */
 function parseCharacterNameFromAnchorLine(line) {
   const s = String(line || '').trim();
   if (!s) return null;
@@ -40,7 +40,7 @@ function isReferenceAppearanceParen(inner) {
   return /参考图|reference\s*image/i.test(t);
 }
 
-/** 将允许出场角色的括号外貌描写统一为「参考图中的人物形象」 */
+/** Normalize the parenthesised appearance description of allowed characters to "the character in the reference image" */
 function normalizeAllowedCharacterAppearance(text, allowedNames) {
   const hits = [];
   let out = String(text || '');
@@ -50,22 +50,22 @@ function normalizeAllowedCharacterAppearance(text, allowedNames) {
     out = out.replace(new RegExp(`${esc}（([^）]*)）`, 'g'), (match, inner) => {
       if (isReferenceAppearanceParen(inner)) return match;
       hits.push({ name, removed_appearance: inner.slice(0, 120) });
-      return `${name}（参考图中的人物形象）`;
+      return `${name} (the character in the reference image)`;
     });
     out = out.replace(new RegExp(`${esc}\\(([^)]*)\\)`, 'g'), (match, inner) => {
       if (isReferenceAppearanceParen(inner)) return match;
       hits.push({ name, removed_appearance: inner.slice(0, 120) });
-      return `${name}（参考图中的人物形象）`;
+      return `${name} (the character in the reference image)`;
     });
     out = out.replace(
       new RegExp(`${esc}\\s*\\(\\s*use appearance from reference image\\s*\\)`, 'gi'),
-      `${name}（参考图中的人物形象）`
+      `${name} (the character in the reference image)`
     );
   }
   return { text: out, hits };
 }
 
-/** 剔除剧本中其他角色在本分镜 prompt 里的整段描述 */
+/** Remove whole descriptions of other script characters from this storyboard's prompt */
 function stripUnlistedCharacterClauses(text, allowedNames, allDramaNames) {
   const allowed = new Set(allowedNames || []);
   const candidates = [...new Set([...(allDramaNames || []), ...(allowedNames || [])])];
@@ -87,7 +87,7 @@ function stripUnlistedCharacterClauses(text, allowedNames, allDramaNames) {
   return { text: out, hits };
 }
 
-/** 场景/环境句中常见的外貌描写碎片（无角色名前缀时） */
+/** Common appearance-description fragments in scene/environment sentences (when there is no character-name prefix) */
 const SCENE_APPEARANCE_FRAGMENTS = [
   /面容[\u4e00-\u9fa5a-zA-Z]{0,20}/g,
   /眉眼[\u4e00-\u9fa5a-zA-Z]{0,20}/g,
@@ -130,19 +130,19 @@ function stripSceneAppearanceFragments(text) {
   return { text: out, hits };
 }
 
-/** 未出场角色被删后可能遗留「，位于画面右侧」等无主语站位句 */
+/** After an absent character is removed, subject-less placement clauses such as ", standing on the right of the frame" may be left behind */
 function stripOrphanPositionClauses(text) {
   const hits = [];
   const out = String(text || '').replace(/[，,](位于画面[^，,]+)/g, (full, clause, offset, str) => {
     const before = str.slice(Math.max(0, offset - 100), offset);
-    if (/人物形象）|reference image\)/i.test(before)) return full;
+    if (/reference image\)/i.test(before)) return full;
     hits.push({ removed_clause: clause });
     return '';
   });
   return { text: out, hits };
 }
 
-/** 旧版首尾帧模板注入的现代室内道具尺度套话（与时代无关地 copy 进古代分镜，需剔除） */
+/** Boilerplate about modern indoor prop sizes injected by old first/last-frame templates (copied into period storyboards regardless of era; must be removed) */
 const MODERN_PROP_BOILERPLATE_PATTERNS = [
   /所有道具严格真实物理比例[，,]?智能手机为正常[\d.\-–—]+英寸平放于茶几上[，,]?画面高度占比[\d.%\-–—]+[，,]?绝不可立起或夸大[，,]?茶几高度约[\d]+cm[，,]?书籍和遥控器均为真实家居小尺寸[，,]?所有道具均为次要环境元素/g,
   /智能手机为正常[\d.\-–—]+英寸平放于茶几上[，,]?画面高度占比[\d.%\-–—]+[，,]?绝不可立起或夸大/g,
@@ -200,7 +200,7 @@ function buildPrimaryIssue(report) {
   let bestScore = 0;
   for (const step of report.steps) {
     if (!step.changed) continue;
-    // 等长替换（如外貌→参考图）时 removed_chars 可能为 0，用 hit_count 加权
+    // For equal-length replacements (e.g. appearance -> reference image) removed_chars can be 0, so weight by hit_count
     const score = step.removed_chars * 10 + step.hit_count;
     if (score > bestScore) {
       bestScore = score;
@@ -227,7 +227,7 @@ function logSanitizeReport(log, report, ctx) {
 
   for (const step of report.steps) {
     if (!step.changed) continue;
-    log.info(`[帧提示词清洗] 步骤命中 · ${step.step}`, {
+    log.info(`[Frame prompt sanitize] Step hit: ${step.step}`, {
       ...base,
       hit_count: step.hit_count,
       removed_chars: step.removed_chars,
@@ -236,7 +236,7 @@ function logSanitizeReport(log, report, ctx) {
   }
 
   if (report.changed) {
-    log.info('[帧提示词清洗] 汇总（便于统计哪类问题最多）', {
+    log.info('[Frame prompt sanitize] Summary (for counting which problem type is most common)', {
       ...base,
       step_ranking: report.steps
         .filter((s) => s.changed)
@@ -251,14 +251,14 @@ function logSanitizeReport(log, report, ctx) {
       prompt_after_preview: report.prompt_after_preview,
     });
   } else {
-    log.info('[帧提示词清洗] 无需修改', base);
+    log.info('[Frame prompt sanitize] No changes needed', base);
   }
 }
 
 /**
  * @param {string} prompt
- * @param {string[]} allowedNames - 本分镜勾选角色
- * @param {string[]} allDramaNames - 本剧全部角色名（用于剔除未出场角色）
+ * @param {string[]} allowedNames - characters checked for this storyboard
+ * @param {string[]} allDramaNames - all character names in this drama (used to remove absent characters)
  * @param {object} [opts] - { log, source, storyboard_id, frame_kind, image_gen_id, returnReport }
  * @returns {string|{ prompt: string, report: object }}
  */

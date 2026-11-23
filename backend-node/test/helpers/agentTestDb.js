@@ -121,45 +121,45 @@ function createAgentTestDb() {
 function seedTwoDramas(db) {
   const now = '2026-10-16T00:00:00.000Z';
   db.prepare('INSERT INTO dramas (id, title, style, metadata, description) VALUES (?, ?, ?, ?, ?)').run(
-    1, '甲', '古风', JSON.stringify({ aspect_ratio: '16:9' }), '甲的简介'
+    1, 'Drama A', 'Ancient style', JSON.stringify({ aspect_ratio: '16:9' }), 'Drama A intro'
   );
   db.prepare('INSERT INTO dramas (id, title, style, metadata, description) VALUES (?, ?, ?, ?, ?)').run(
-    2, '乙', '现代', JSON.stringify({ aspect_ratio: '9:16' }), '乙的简介'
+    2, 'Drama B', 'Modern', JSON.stringify({ aspect_ratio: '9:16' }), 'Drama B intro'
   );
   const insertEp = db.prepare(
     'INSERT INTO episodes (id, drama_id, episode_number, title, script_content, description) VALUES (?, ?, ?, ?, ?, ?)'
   );
-  insertEp.run(11, 1, 1, '第一集', '甲集剧本', '甲集说明');
-  insertEp.run(12, 1, 2, '第二集', '甲二剧本', '甲二说明');
-  insertEp.run(13, 2, 1, '乙集', '乙集剧本', '乙集说明');
+  insertEp.run(11, 1, 1, 'Episode 1', 'Script A1', 'Episode A1 notes');
+  insertEp.run(12, 1, 2, 'Episode 2', 'Script A2', 'Episode A2 notes');
+  insertEp.run(13, 2, 1, 'Episode B', 'Script B1', 'Episode B notes');
 
   db.prepare(
     `INSERT INTO characters (id, drama_id, name, role, image_url, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(1, 1, '甲角', '主角', '/static/a.png', now, now);
+  ).run(1, 1, 'Char A', 'Lead', '/static/a.png', now, now);
   db.prepare(
     `INSERT INTO characters (id, drama_id, name, role, image_url, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(2, 2, '乙角', '配角', '/static/b.png', now, now);
+  ).run(2, 2, 'Char B', 'Supporting', '/static/b.png', now, now);
   db.prepare('INSERT INTO episode_characters (episode_id, character_id) VALUES (?, ?)').run(11, 1);
 
   db.prepare(
     `INSERT INTO scenes (id, drama_id, episode_id, location, time, prompt, image_url, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(1, 1, 11, '甲地', '夜', '甲地提示', '/static/scene-a.png', now, now);
+  ).run(1, 1, 11, 'Place A', 'Night', 'Place A prompt', '/static/scene-a.png', now, now);
   db.prepare(
     `INSERT INTO scenes (id, drama_id, episode_id, location, time, prompt, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(2, 2, 13, '乙地', '日', '乙地提示', now, now);
+  ).run(2, 2, 13, 'Place B', 'Day', 'Place B prompt', now, now);
 
   db.prepare(
     `INSERT INTO storyboards (id, episode_id, storyboard_number, description, image_prompt, video_prompt, dialogue, action, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(1, 11, 1, '甲镜画面', '甲镜出图', '甲镜视频', '甲台词', '甲动作', now, now);
+  ).run(1, 11, 1, 'Shot A image', 'Shot A image prompt', 'Shot A video', 'Shot A dialogue', 'Shot A action', now, now);
   db.prepare(
     `INSERT INTO storyboards (id, episode_id, storyboard_number, description, image_prompt, video_prompt, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(2, 13, 1, '乙镜画面', '乙镜出图', '乙镜视频', now, now);
+  ).run(2, 13, 1, 'Shot B image', 'Shot B image prompt', 'Shot B video', now, now);
 
   const insertTask = db.prepare(
     `INSERT INTO async_tasks (id, type, status, resource_id, created_at, updated_at)

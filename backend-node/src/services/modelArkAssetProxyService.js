@@ -18,13 +18,13 @@ const ALLOWED_ACTIONS = new Set([
 
 function normalizeBaseUrl(raw) {
   let s = String(raw || '').trim().replace(/\/$/, '');
-  if (!s) throw new Error('缺少 base_url');
-  if (!/^https?:\/\//i.test(s)) throw new Error('base_url 须以 http:// 或 https:// 开头');
+  if (!s) throw new Error('Missing base_url');
+  if (!/^https?:\/\//i.test(s)) throw new Error('base_url must start with http:// or https://');
   return s;
 }
 
 /**
- * 仅主机、无路径时补全 /api/v3，与控制台 OpenAPI 一致；否则 IAM/路由可能不按预期解析 ProjectName。
+ * When only a host is given with no path, append /api/v3 to match the console OpenAPI; otherwise IAM/routing may not parse ProjectName as expected.
  */
 function ensureArkOpenApiBasePath(raw) {
   const s0 = String(raw || '').trim();
@@ -65,11 +65,11 @@ function inferSignRegion(host, explicit) {
 }
 
 /**
- * 转发 ModelArk / 方舟「私有资产库」请求。
+ * Forward ModelArk / Ark "private asset library" requests.
  *
  * - open_api_query：POST {base}?Action=…&Version=…，JSON body。
- *   控制面接口须使用 **auth_mode: volc_sign**（Access Key 签名），推理用的 ARK API Key + Bearer 会报 Invalid Authorization。
- * - asset_subpath / flat：部分中转仍可用 Bearer。
+ *   Control-plane endpoints must use **auth_mode: volc_sign** (Access Key signing); the ARK API Key + Bearer used for inference returns Invalid Authorization.
+ * - asset_subpath / flat: some relays still accept Bearer.
  */
 function buildRequestUrl(base, pathMode, act, apiVersion, projectName) {
   const ver = (apiVersion || '2024-01-01').toString().trim() || '2024-01-01';
@@ -83,7 +83,7 @@ function buildRequestUrl(base, pathMode, act, apiVersion, projectName) {
   try {
     u = new URL(base);
   } catch (e) {
-    throw new Error('base_url 不是合法 URL');
+    throw new Error('base_url is not a valid URL');
   }
   u.searchParams.set('Action', act);
   u.searchParams.set('Version', ver);
@@ -101,7 +101,7 @@ function extractUpstreamMessage(data, text) {
   if (m) return String(m);
   if (data && data.message) return String(data.message);
   if (data && data.Message) return String(data.Message);
-  return `HTTP 错误: ${text ? text.slice(0, 500) : ''}`;
+  return `HTTP error: ${text ? text.slice(0, 500) : ''}`;
 }
 
 function parseSignedOpenApiUrl(base) {
@@ -197,9 +197,9 @@ async function callModelArkAsset(opts, log) {
     project_name,
   } = opts;
 
-  if (!action || typeof action !== 'string') throw new Error('缺少 action');
+  if (!action || typeof action !== 'string') throw new Error('Missing action');
   const act = action.trim();
-  if (!ALLOWED_ACTIONS.has(act)) throw new Error('不支持的 action: ' + act);
+  if (!ALLOWED_ACTIONS.has(act)) throw new Error('Unsupported action: ' + act);
 
   const base = normalizeBaseUrl(ensureArkOpenApiBasePath(base_url));
   const pathMode = (path_mode || 'open_api_query').toString();
@@ -207,7 +207,7 @@ async function callModelArkAsset(opts, log) {
 
   const method = String(http_method || 'POST').toUpperCase();
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    throw new Error('不支持的 http_method');
+    throw new Error('Unsupported http_method');
   }
 
   const pnScope = (project_name || '').toString().trim();
@@ -221,10 +221,10 @@ async function callModelArkAsset(opts, log) {
     const ak = String(access_key_id || '').trim();
     const sk = String(secret_access_key || '').trim();
     if (!ak || !sk) {
-      throw new Error('控制面 OpenAPI 须填写 Access Key ID 与 Secret Access Key（控制台 IAM 密钥，非推理 API Key）');
+      throw new Error('Control-plane OpenAPI requires the Access Key ID and Secret Access Key (console IAM keys, not the inference API Key)');
     }
     if (pathMode !== 'open_api_query') {
-      throw new Error('AK/SK 签名仅支持与「官方 OpenAPI」路径模式（Query 中带 Action）一起使用');
+      throw new Error('AK/SK signing only works with the "official OpenAPI" path style (Action in the query)');
     }
     res = await fetchSignedOpenApi({
       base,
@@ -240,7 +240,7 @@ async function callModelArkAsset(opts, log) {
     });
   } else {
     const token = normalizeBearerToken(api_key);
-    if (!token) throw new Error('缺少 api_key');
+    if (!token) throw new Error('Missing api_key');
     const url = buildRequestUrl(base, pathMode, act, api_version, pnScope);
     res = await fetchBearer(url, method, token, bodyObj);
   }

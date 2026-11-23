@@ -2,56 +2,56 @@ const promptOverridesService = require('../services/promptOverridesService');
 const promptI18n = require('../services/promptI18n');
 const response = require('../response');
 
-// 提示词元数据：label / description 在此维护；内容（default_body / locked_suffix）从 promptI18n 动态读取
+// Prompt metadata: label / description are maintained here; the content (default_body / locked_suffix) is read dynamically from promptI18n
 const PROMPT_META = [
   {
     key: 'story_expansion_system',
-    label: '故事生成提示词',
-    description: '控制 AI 如何将故事梗概扩写成完整剧本',
+    label: 'Story generation prompt',
+    description: 'Controls how the AI expands a story outline into a full script',
   },
   {
     key: 'storyboard_system',
-    label: '分镜拆解提示词',
-    description: '控制 AI 如何将剧本拆分成分镜头方案（输出格式要求已锁定）',
+    label: 'Storyboard breakdown prompt',
+    description: 'Controls how the AI splits a script into a shot plan (output format requirements are locked)',
   },
   {
     key: 'character_extraction',
-    label: '角色提取提示词',
-    description: '控制 AI 如何从剧本中提取角色信息（输出格式要求已锁定）',
+    label: 'Character extraction prompt',
+    description: 'Controls how the AI extracts character info from a script (output format requirements are locked)',
   },
   {
     key: 'scene_extraction',
-    label: '场景提取提示词',
-    description: '控制 AI 如何从剧本中提取场景背景（风格/比例和输出格式已锁定）',
+    label: 'Scene extraction prompt',
+    description: 'Controls how the AI extracts scene backgrounds from a script (style/ratio and output format are locked)',
   },
   {
     key: 'prop_extraction',
-    label: '道具提取提示词',
-    description: '控制 AI 如何从剧本中提取关键道具（风格/比例和输出格式已锁定）',
+    label: 'Prop extraction prompt',
+    description: 'Controls how the AI extracts key props from a script (style/ratio and output format are locked)',
   },
   {
     key: 'storyboard_user_suffix',
-    label: '分镜输出格式要求',
-    description: '追加在分镜拆解用户提示词末尾的详细要素说明（JSON 输出格式已锁定）',
+    label: 'Storyboard output format requirements',
+    description: 'Detailed element notes appended to the storyboard breakdown user prompt (JSON output format is locked)',
   },
   {
     key: 'first_frame_prompt',
-    label: '首帧图像提示词',
-    description: '控制 AI 如何生成分镜首帧（动作前静态画面）的图像提示词（风格/比例和 JSON 格式已锁定）',
+    label: 'First-frame image prompt',
+    description: 'Controls how the AI generates the first-frame (pre-action still) image prompt for a storyboard (style/ratio and JSON format are locked)',
   },
   {
     key: 'key_frame_prompt',
-    label: '关键帧图像提示词',
-    description: '控制 AI 如何生成分镜关键帧（动作高潮瞬间）的图像提示词（风格/比例和 JSON 格式已锁定）',
+    label: 'Key-frame image prompt',
+    description: 'Controls how the AI generates the key-frame (action climax) image prompt for a storyboard (style/ratio and JSON format are locked)',
   },
   {
     key: 'last_frame_prompt',
-    label: '尾帧图像提示词',
-    description: '控制 AI 如何生成分镜尾帧（动作后静态画面）的图像提示词（风格/比例和 JSON 格式已锁定）',
+    label: 'Last-frame image prompt',
+    description: 'Controls how the AI generates the last-frame (post-action still) image prompt for a storyboard (style/ratio and JSON format are locked)',
   },
 ];
 
-// default_body 和 locked_suffix 从 promptI18n 动态读取，确保与运行时提示词始终一致
+// default_body and locked_suffix are read dynamically from promptI18n so they always match the runtime prompts
 function getPromptDefinitions() {
   return PROMPT_META.map((m) => ({
     ...m,
@@ -88,10 +88,10 @@ function routes(db, log) {
       const { content } = req.body || {};
       const defs = getPromptDefinitions();
       if (!defs.some((d) => d.key === key)) {
-        return response.badRequest(res, `未知的提示词 key: ${key}`);
+        return response.badRequest(res, `Unknown prompt key: ${key}`);
       }
       if (!content || !content.trim()) {
-        return response.badRequest(res, 'content 不能为空');
+        return response.badRequest(res, 'content must not be empty');
       }
       try {
         promptOverridesService.setOverride(db, key, content.trim());
@@ -107,7 +107,7 @@ function routes(db, log) {
       const { key } = req.params;
       const defs = getPromptDefinitions();
       if (!defs.some((d) => d.key === key)) {
-        return response.badRequest(res, `未知的提示词 key: ${key}`);
+        return response.badRequest(res, `Unknown prompt key: ${key}`);
       }
       try {
         promptOverridesService.deleteOverride(db, key);

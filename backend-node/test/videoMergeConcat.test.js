@@ -36,7 +36,7 @@ describe('runFfmpegConcat', () => {
 
     assert.equal(ok, false);
     assert.equal(fs.existsSync(outputPath), false);
-    // concat list 文件必须被清理，不残留临时文件
+    // The concat list file must be cleaned up, leaving no temp files
     assert.deepEqual(
       fs.readdirSync(dir).filter((f) => f.startsWith('concat_list_')),
       []

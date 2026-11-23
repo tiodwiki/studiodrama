@@ -1,3 +1,3 @@
--- video_generations 缺少 completed_at / error_msg 时补上（videoService 更新完成状态用）
+-- Add completed_at / error_msg to video_generations when missing (used by videoService to update completion status)
 ALTER TABLE video_generations ADD COLUMN completed_at TEXT;
 ALTER TABLE video_generations ADD COLUMN error_msg TEXT;

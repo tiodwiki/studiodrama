@@ -15,7 +15,7 @@ test('merge ignores bare custom without metadata prompts', () => {
 });
 
 test('merge uses metadata when style is custom', () => {
-  const desc = '赛博朋克水墨';
+  const desc = 'cyberpunk ink wash';
   const cfg = mergeCfgStyleWithDrama(
     { style: {} },
     { style: 'custom', metadata: { style_prompt_zh: desc, style_prompt_en: desc } },

@@ -1,4 +1,4 @@
--- 角色 / 场景 / 道具：可选负面提示词（显式指定生图 model 时与图生 API 合并传入）
+-- Character / scene / prop: optional negative prompt (merged into the image-gen API call when a generation model is explicitly specified)
 ALTER TABLE characters ADD COLUMN negative_prompt TEXT;
 ALTER TABLE scenes ADD COLUMN negative_prompt TEXT;
 ALTER TABLE props ADD COLUMN negative_prompt TEXT;

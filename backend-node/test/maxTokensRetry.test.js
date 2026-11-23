@@ -28,7 +28,7 @@ function makeConfig(baseUrl) {
   };
 }
 
-/** 按脚本逐次响应的本地 HTTP 服务器：[{ status, body } | { sse: [chunks] }] */
+/** Local HTTP server responding per script: [{ status, body } | { sse: [chunks] }] */
 function startScriptedServer(script) {
   const requests = [];
   const server = http.createServer((req, res) => {
@@ -70,7 +70,7 @@ describe('isMaxTokensParamError', () => {
   });
 
   it('ignores unrelated errors', () => {
-    assert.equal(aiClient.isMaxTokensParamError('AI 返回内容为空'), false);
+    assert.equal(aiClient.isMaxTokensParamError('AI returned empty content'), false);
     assert.equal(aiClient.isMaxTokensParamError('HTTP 500: internal error'), false);
     assert.equal(aiClient.isMaxTokensParamError(''), false);
   });
@@ -135,16 +135,16 @@ describe('generateText max_tokens vendor-limit retry', () => {
   it('retries with the vendor cap instead of failing (issue #39)', async () => {
     serverHandle = await startScriptedServer([
       { status: 400, body: VOLC_MAX_TOKENS_ERROR },
-      { sse: ['data: {"choices":[{"delta":{"content":"第一段"}}]}\n\n', 'data: [DONE]\n\n'] },
+      { sse: ['data: {"choices":[{"delta":{"content":"First part"}}]}\n\n', 'data: [DONE]\n\n'] },
     ]);
     aiConfigService.listConfigs = () => [makeConfig(`http://127.0.0.1:${serverHandle.port}`)];
 
-    const text = await aiClient.generateText(null, { info() {}, warn() {}, error() {} }, 'text', '生成分镜', 'system', {
+    const text = await aiClient.generateText(null, { info() {}, warn() {}, error() {} }, 'text', 'Generate storyboards', 'system', {
       model: 'doubao-seedance-1-6-pro',
       max_tokens: 16384,
     });
 
-    assert.equal(text, '第一段');
+    assert.equal(text, 'First part');
     assert.equal(serverHandle.requests.length, 2);
     assert.equal(serverHandle.requests[0].max_tokens, 16384);
     assert.equal(serverHandle.requests[1].max_tokens, 12288);
@@ -153,16 +153,16 @@ describe('generateText max_tokens vendor-limit retry', () => {
   it('retries without max_tokens when the error states no cap', async () => {
     serverHandle = await startScriptedServer([
       { status: 400, body: JSON.stringify({ error: { message: 'invalid parameter: max_tokens' } }) },
-      { sse: ['data: {"choices":[{"delta":{"content":"第二段"}}]}\n\n', 'data: [DONE]\n\n'] },
+      { sse: ['data: {"choices":[{"delta":{"content":"Second part"}}]}\n\n', 'data: [DONE]\n\n'] },
     ]);
     aiConfigService.listConfigs = () => [makeConfig(`http://127.0.0.1:${serverHandle.port}`)];
 
-    const text = await aiClient.generateText(null, { info() {}, warn() {}, error() {} }, 'text', '生成分镜', 'system', {
+    const text = await aiClient.generateText(null, { info() {}, warn() {}, error() {} }, 'text', 'Generate storyboards', 'system', {
       model: 'doubao-seedance-1-6-pro',
       max_tokens: 16384,
     });
 
-    assert.equal(text, '第二段');
+    assert.equal(text, 'Second part');
     assert.equal(serverHandle.requests.length, 2);
     assert.equal('max_tokens' in serverHandle.requests[1], false);
     assert.equal('max_completion_tokens' in serverHandle.requests[1], false);
@@ -171,7 +171,7 @@ describe('generateText max_tokens vendor-limit retry', () => {
   it('does not retry unrelated errors', async () => {
     serverHandle = await startScriptedServer([
       { status: 500, body: JSON.stringify({ error: { message: 'internal error' } }) },
-      { sse: ['data: {"choices":[{"delta":{"content":"不该走到这"}}]}\n\n', 'data: [DONE]\n\n'] },
+      { sse: ['data: {"choices":[{"delta":{"content":"Should not reach here"}}]}\n\n', 'data: [DONE]\n\n'] },
     ]);
     aiConfigService.listConfigs = () => [makeConfig(`http://127.0.0.1:${serverHandle.port}`)];
 

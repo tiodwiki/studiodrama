@@ -1,4 +1,4 @@
-/** 把模型字段收成单个模型 ID。兼容数组，以及被整段 JSON 当模型名传出去的情况。 */
+/** Collapse a model field into a single model ID. Handles arrays, and the case where a whole JSON blob was passed as the model name. */
 function flattenModelIds(model, depth = 0) {
   if (model == null || depth > 4) return [];
   if (Array.isArray(model)) {
