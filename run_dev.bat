@@ -1,4 +1,6 @@
 @echo off
+REM Start the web dev environment: backend (port 5679) + frontend (port 3013).
+REM Web-only: no Electron / desktop build.
 set ROOT=%~dp0
 
 echo [0/2] Checking port 5679...
@@ -11,13 +13,13 @@ for /f "tokens=5" %%a in (%TEMP%\lmd_port.txt) do (
 del "%TEMP%\lmd_netstat.txt" >nul 2>&1
 del "%TEMP%\lmd_port.txt" >nul 2>&1
 
-echo [1/2] Starting backend (backend-node)...
+echo [1/2] Starting backend (backend-node, port 5679)...
 start "Backend" cmd /k "cd /d %ROOT%backend-node && npm run dev"
 
-echo [2/2] Starting frontend (frontweb)...
+echo [2/2] Starting frontend (frontweb, port 3013)...
 start "Frontend" cmd /k "cd /d %ROOT%frontweb && npm run dev"
 
-echo Done. Backend: http://127.0.0.1:3013  Frontend: http://127.0.0.1:5173
+echo Done. Backend: http://127.0.0.1:5679  Frontend: http://127.0.0.1:3013
 
 timeout /t 3 /nobreak >nul
 start http://127.0.0.1:3013
