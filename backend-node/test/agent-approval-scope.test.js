@@ -35,6 +35,18 @@ function startModelMock() {
   return { server, modelCalls };
 }
 
+async function removeTempDir(dir) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (err.code !== 'EBUSY' && err.code !== 'EPERM') throw err;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+}
+
 describe('agent approval scope', () => {
   it('restores the episode scope of the run resumed by approve', async () => {
     const mastra = await import('../src/mastra/index.mjs');
@@ -90,8 +102,9 @@ describe('agent approval scope', () => {
       assert.equal(episode12.script_content, 'Script A2');
       assert.equal(modelCalls.length, 3);
     } finally {
+      await mastra.closeAgent();
       server.close();
-      fs.rmSync(dataDir, { recursive: true, force: true });
+      await removeTempDir(dataDir);
     }
   });
 });

@@ -1762,7 +1762,7 @@
               v-model="editCharacterForm.polished_prompt"
               type="textarea"
               :autosize="{ minRows: 5, maxRows: 16 }"
-              :placeholder="editCharacterPromptGenerating ? 'AI is generating the prompt, please wait…' : 'Click "Regenerate Prompt" for AI to generate it, or type it here directly'"
+              :placeholder="editCharacterPromptGenerating ? 'AI is generating the prompt, please wait…' : 'Click “Regenerate Prompt” for AI to generate it, or type it here directly'"
               :disabled="editCharacterPromptGenerating"
               style="font-size:12px"
             />
@@ -1894,7 +1894,7 @@
               v-model="editPropForm.prompt"
               type="textarea"
               :autosize="{ minRows: 5, maxRows: 16 }"
-              :placeholder="editPropPromptGenerating ? 'AI is generating the prompt, please wait…' : 'Click "Regenerate Prompt" for AI to generate it, or type it here directly'"
+              :placeholder="editPropPromptGenerating ? 'AI is generating the prompt, please wait…' : 'Click “Regenerate Prompt” for AI to generate it, or type it here directly'"
               :disabled="editPropPromptGenerating"
             />
           </div>
@@ -1974,7 +1974,7 @@
               v-model="editSceneForm.polished_prompt"
               type="textarea"
               :autosize="{ minRows: 5, maxRows: 16 }"
-              :placeholder="editScenePromptGenerating ? 'AI is generating the four-view prompt, please wait…' : 'Click "Regenerate Prompt" for AI to generate it, or type it here directly'"
+              :placeholder="editScenePromptGenerating ? 'AI is generating the four-view prompt, please wait…' : 'Click “Regenerate Prompt” for AI to generate it, or type it here directly'"
               :disabled="editScenePromptGenerating"
               style="font-size:12px"
             />

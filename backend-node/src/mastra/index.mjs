@@ -24,6 +24,8 @@ let memory;
 let appDb;
 let appLog;
 let appConfig;
+let mastraApp;
+let agentStorage;
 
 function warn(message, err) {
   const error = err && err.message ? err.message : String(err || '');
@@ -210,6 +212,7 @@ export async function initAgent({ db, log, config, dataDir }) {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'agent.db').replace(/\\/g, '/');
     const storage = new LibSQLStore({ id: 'drama-agent', url: `file:${file}` });
+    agentStorage = storage;
     memory = new Memory({ storage, options: { lastMessages: 20, semanticRecall: false } });
     const builtinDir = path.resolve(here, '../../skills/short-drama');
     const userSkillsDir = path.join(dir, 'skills');
@@ -235,7 +238,7 @@ export async function initAgent({ db, log, config, dataDir }) {
         episodeId: z.number().nullable(),
       }),
     });
-    new Mastra({ agents: { dramaAssistant: agent }, storage });
+    mastraApp = new Mastra({ agents: { dramaAssistant: agent }, storage });
     ready = true;
   } catch (err) {
     ready = false;
@@ -243,6 +246,18 @@ export async function initAgent({ db, log, config, dataDir }) {
     memory = undefined;
     warn('Assistant failed to initialize', err);
   }
+}
+
+export async function closeAgent() {
+  ready = false;
+  agent = undefined;
+  memory = undefined;
+  const app = mastraApp;
+  const storage = agentStorage;
+  mastraApp = undefined;
+  agentStorage = undefined;
+  if (app && typeof app.shutdown === 'function') await app.shutdown();
+  if (storage && typeof storage.close === 'function') await storage.close();
 }
 
 export async function streamChat({ dramaId, episodeId, message, writeEvent }) {

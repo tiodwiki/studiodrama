@@ -380,7 +380,7 @@ function buildDramaCharacterAppearanceMap(characters) {
   for (const c of characters || []) {
     const appearance = String(c.appearance || '').trim();
     if (!appearance) continue;
-    const line = c.name ? `${c.name}: ${appearance}` : appearance;
+    const line = c.name ? `"${c.name}" ${appearance}` : appearance;
     map[String(c.id)] = line;
     if (c.name) map['name:' + String(c.name).trim()] = line;
   }
@@ -1417,7 +1417,7 @@ function buildCharacterAppearanceText(db, storyboardId) {
     const key = name || `#${r.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push(name ? `${name}: ${appearance}` : appearance);
+    lines.push(name ? `"${name}" ${appearance}` : appearance);
   }
   return lines.join('\n');
 }

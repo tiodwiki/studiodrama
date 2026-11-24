@@ -630,8 +630,8 @@ input_reference = (image file, optional)</pre>
           :closable="false"
           show-icon
           style="margin-bottom: 12px"
-          title="Used on the create page under \"Character generation → SD2 verification\""
-          description="After saving, the system reads the gateway and token from here and calls POST /api/business/v1/assets to register character images; use \"List assets\" to check asset status. A character's main image must be a publicly accessible http(s) URL (an image host or this service's storage.base_url)."
+          title="Used on the create page under “Character generation → SD2 verification”"
+          description="After saving, the system reads the gateway and token from here and calls POST /api/business/v1/assets to register character images; use “List assets” to check asset status. A character's main image must be a publicly accessible http(s) URL (an image host or this service's storage.base_url)."
         />
         <template v-if="form.service_type === 'video' && form.api_protocol === 'kling_omni'">
           <el-form-item>

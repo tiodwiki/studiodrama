@@ -136,7 +136,7 @@
             />
           </el-select>
           <p class="field-tip">
-            {{ selectedConfigModels.length ? 'Choose from this config's available models' : 'Please select an AI config first' }}
+            {{ selectedConfigModels.length ? 'Choose from this config’s available models' : 'Please select an AI config first' }}
           </p>
         </el-form-item>
         <el-form-item prop="description" label="Description">

@@ -60,7 +60,7 @@
       <el-form-item v-if="pathMode === 'open_api_query'" label="Project name">
         <el-input
           v-model="projectName"
-          placeholder="Must match the console \"Project\" identifier exactly (case, underscores, etc.)"
+          placeholder="Must match the console “Project” identifier exactly (case, underscores, etc.)"
           clearable
         />
         <p class="field-hint">
