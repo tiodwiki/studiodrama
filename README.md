@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎬 LocalMiniDrama
+# 🎬 studiodrama
 
 **Local AI short drama & comic drama generator — runs in the browser, fully open source, your data never leaves your machine**
 

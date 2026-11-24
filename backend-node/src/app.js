@@ -70,7 +70,7 @@ function createApp() {
   console.log('webDist', webDist);
   if (fs.existsSync(webDist)) {
     app.use('/assets', express.static(path.join(webDist, 'assets')));
-    // Serve static files from the dist root (e.g. wx.jpg, favicon.ico)
+    // Serve static files from the dist root (e.g. favicon.ico)
     app.use(express.static(webDist, { index: false }));
     app.get('/favicon.ico', (req, res) => {
       const fav = path.join(webDist, 'favicon.ico');
@@ -86,8 +86,8 @@ function createApp() {
   } else {
     app.get('/', (req, res) => {
       res.send(
-        '<!DOCTYPE html><html><head><meta charset="utf-8"><title>LocalMiniDrama</title></head><body>' +
-          '<h1>LocalMiniDrama API</h1><p>Backend is running. Build the frontend first:</p>' +
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><title>studiodrama</title></head><body>' +
+          '<h1>studiodrama API</h1><p>Backend is running. Build the frontend first:</p>' +
           '<pre>cd web &amp;&amp; pnpm install &amp;&amp; pnpm build</pre>' +
           '<p>Then place <code>web/dist</code> next to <code>backend-node</code> as <code>web/dist</code>, or visit <a href="/health">/health</a> to check the API.</p></body></html>'
       );

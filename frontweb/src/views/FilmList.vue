@@ -3,8 +3,8 @@
     <header class="header">
       <div class="header-inner">
         <h1 class="logo">
-          <span class="logo-main">LocalMiniDrama</span>
-          <span class="logo-sub">LocalMiniDrama</span>
+          <span class="logo-main">studiodrama</span>
+          <span class="logo-sub">studiodrama</span>
         </h1>
         <!-- Shared asset library (left, indigo) -->
         <div class="header-library">
@@ -27,9 +27,6 @@
           <el-button class="btn-library" title="Media Library" @click="$router.push('/media-library')">
             <el-icon><Files /></el-icon>Asset library
           </el-button> -->
-          <el-button v-if="!vendorLockEnabled" class="btn-wechat" title="Scan to contact the author" @click="showWechat = true">
-            <el-icon><ChatDotSquare /></el-icon>WeChat me
-          </el-button>
           <el-button class="btn-settings" @click="showAiConfigDialog = true">
             <el-icon><Setting /></el-icon>AI Config
           </el-button>
@@ -310,14 +307,6 @@
       </template>
     </el-dialog>
 
-    <!-- WeChat QR code -->
-    <el-dialog v-if="!vendorLockEnabled" v-model="showWechat" title="Contact the author on WeChat" width="320px" align-center>
-      <div style="text-align:center;padding:8px 0 4px">
-        <img src="/wx.jpg" alt="WeChat QR code" style="width:240px;height:240px;object-fit:contain;border-radius:8px;" />
-        <p style="margin:12px 0 0;font-size:13px;color:var(--text-secondary,#a1a1aa);">Scan to add me on WeChat; happy to chat</p>
-      </div>
-    </el-dialog>
-
     <!-- Enlarged image preview -->
     <Teleport to="body">
       <div v-if="previewImageUrl" class="image-preview-overlay" @click="previewImageUrl = null">
@@ -353,7 +342,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete, Setting, Plus, User, PictureFilled, Box, ChatDotSquare, Download, Upload, QuestionFilled, FolderOpened, MagicStick, Files } from '@element-plus/icons-vue'
+import { Edit, Delete, Setting, Plus, User, PictureFilled, Box, Download, Upload, QuestionFilled, FolderOpened, MagicStick, Files } from '@element-plus/icons-vue'
 import { dramaAPI } from '@/api/drama'
 import { characterLibraryAPI } from '@/api/characterLibrary'
 import { sceneLibraryAPI } from '@/api/sceneLibrary'
@@ -428,7 +417,6 @@ const dramas = ref([])
 const total = ref(0)
 
 const showAiConfigDialog = ref(false)
-const showWechat = ref(false)
 const vendorLockEnabled = ref(false)
 
 // Image preview
@@ -874,17 +862,6 @@ onMounted(async () => {
   --el-button-active-border-color: rgba(99, 102, 241, 0.7);
 }
 
-
-/* WeChat button — green */
-.btn-wechat {
-  --el-button-bg-color: rgba(34, 197, 94, 0.1);
-  --el-button-border-color: rgba(34, 197, 94, 0.3);
-  --el-button-text-color: #22c55e;
-  --el-button-hover-bg-color: rgba(34, 197, 94, 0.2);
-  --el-button-hover-border-color: rgba(34, 197, 94, 0.5);
-  --el-button-hover-text-color: #16a34a;
-  transition: all 0.2s;
-}
 
 /* AI Config button — amber */
 .btn-settings {

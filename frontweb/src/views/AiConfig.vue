@@ -3,8 +3,8 @@
     <header class="header">
       <div class="header-inner">
         <h1 class="logo" @click="goList">
-          <span class="logo-main">LocalMiniDrama</span>
-          <span class="logo-sub">LocalMiniDrama</span>
+          <span class="logo-main">studiodrama</span>
+          <span class="logo-sub">studiodrama</span>
         </h1>
         <span class="page-title">AI Config</span>
         <el-button class="btn-back" @click="goList">

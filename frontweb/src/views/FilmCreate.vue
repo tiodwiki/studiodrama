@@ -4,8 +4,8 @@
     <header class="header">
       <div class="header-inner">
         <h1 class="logo" @click="goList">
-          <span class="logo-main">LocalMiniDrama</span>
-          <span class="logo-sub">LocalMiniDrama</span>
+          <span class="logo-main">studiodrama</span>
+          <span class="logo-sub">studiodrama</span>
         </h1>
         <span class="breadcrumb-sep">›</span>
         <span class="page-title">{{ dramaId ? (store.drama?.title || 'Project') : 'New Story' }}</span>
