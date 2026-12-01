@@ -1,3 +1,5 @@
+> **Arah baru (1 Des 2026):** repositori ini akan ditunjukkan ke Muse supaya Muse membangun Space drama di dalam aplikasinya. Mulai dari [muse-brief/README.md](muse-brief/README.md) dan [muse-brief/PROMPT.md](muse-brief/PROMPT.md). Kode aplikasi lama tetap utuh sebagai referensi pipeline.
+
 <div align="center">
 
 # 🎬 studiodrama
