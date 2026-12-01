@@ -31,6 +31,7 @@ Diadaptasi dari skema SQLite repo lama. Muse boleh memakai nama dan struktur lai
 | `project_id` | Drama induk |
 | `name` | Nama karakter |
 | `appearance` | Deskripsi penampilan, dipakai ulang pada prompt gambar |
+| `reference_image` | Gambar referensi karakter, dibuat di tahap Gambar karakter dan dipakai ulang pada shot |
 
 ## Scene
 
@@ -54,6 +55,7 @@ Diadaptasi dari skema SQLite repo lama. Muse boleh memakai nama dan struktur lai
 | `image_prompt` | Prompt gambar, bisa disunting |
 | `duration` | Durasi detik |
 | `image_asset_id` | Gambar yang dihasilkan |
+| `character_refs` | Daftar `reference_image` karakter yang muncul di shot ini |
 
 ## Aset gambar dan video
 
@@ -69,7 +71,7 @@ Diadaptasi dari skema SQLite repo lama. Muse boleh memakai nama dan struktur lai
 
 | Field | Arti |
 | --- | --- |
-| `stage` | `script`, `storyboard`, `images`, atau `video` |
+| `stage` | `script`, `characters`, `storyboard`, `images`, atau `video` |
 | `state` | `idle`, `running`, `done`, `error` |
 | `progress` | Pesan kemajuan yang ditampilkan ke pengguna |
 | `error` | Alasan gagal, kosong jika tidak ada |

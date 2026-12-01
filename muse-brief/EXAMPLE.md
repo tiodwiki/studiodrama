@@ -60,9 +60,11 @@ Durasi per shot: 3 detik
 
 ## Hal yang harus terlihat pada hasil
 
+- Tab `Karakter` menampilkan satu gambar referensi untuk Rani dan satu untuk Dimas, sesuai deskripsi penampilan masing-masing.
+- Menekan "Buat naskah" tidak otomatis membuat karakter, storyboard, gambar, atau video. Setiap tahap saya jalankan sendiri dari tabnya.
 - Kedua shot memakai deskripsi penampilan karakter yang sama dengan naskah.
 - Shot 1 tidak membuat subtitle karena dialognya kosong.
 - Shot 2 membuat subtitle berisi "Rani?" pada detik 3 sampai 6.
 - Delapan gambar tampil sesuai urutan shot.
 - Video akhir berdurasi sekitar 24 detik dan urutannya sesuai storyboard.
-- Jika saya menyunting dialog shot 2 lalu menekan Generate pada shot itu, subtitle dan video ikut berubah tanpa mengulang seluruh naskah.
+- Jika saya menyunting dialog shot 2 lalu menekan "Buat ulang shot ini", subtitle dan video ikut berubah tanpa mengulang seluruh naskah.

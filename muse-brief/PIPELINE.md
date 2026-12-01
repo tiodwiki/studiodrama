@@ -2,9 +2,17 @@
 
 Dokumen ini menjelaskan apa yang harus dilakukan Space, bukan bagaimana kode lama ditulis. Muse bebas memilih implementasi di dalam space selama perilakunya sesuai di sini.
 
+## Prinsip eksekusi
+
+- Setiap tahap punya tombol aksinya sendiri di tabnya masing-masing.
+- Tombol itu menjalankan **hanya** tahapnya, lalu berhenti. Tidak ada rantai otomatis ke tahap berikutnya.
+- Jika prasyarat belum ada, tampilkan pesan singkat dan tombol yang membuka tab prasyarat. Tombol itu tidak menjalankan tahap tersebut.
+- Hasil tahap sebelumnya tidak boleh diubah oleh tahap berikutnya, kecuali pengguna menyuntingnya sendiri.
+- Pengguna bisa mengulang satu tahap tanpa mengulang tahap lain.
+
 ## Tahap 0, Ide
 
-Input dari pengguna:
+Input:
 
 | Field | Wajib | Keterangan |
 | --- | --- | --- |
@@ -14,11 +22,13 @@ Input dari pengguna:
 | `shots_per_episode` | tidak | Default 8, rentang 6 sampai 10 |
 | `shot_duration` | tidak | Default 3 detik |
 
-Validasi: ide tidak boleh kosong. Jika kosong, tampilkan pesan yang meminta ide diisi, jangan mulai Generate.
+Tombol: **Simpan ide**. Tidak menghasilkan konten. Validasi: ide tidak boleh kosong.
 
 ## Tahap 1, Naskah
 
-Keluaran yang diharapkan:
+Tombol: **Buat naskah**.
+
+Keluaran:
 
 ```json
 {
@@ -30,14 +40,34 @@ Keluaran yang diharapkan:
 }
 ```
 
+Aturan: 2 sampai 4 karakter, `appearance` cukup rinci untuk dijadikan acuan gambar, `logline` maksimal dua kalimat, setiap episode punya ringkasan. Teks bisa disunting dan perubahan tersimpan.
+
+## Tahap 2, Gambar karakter
+
+Tombol: **Buat gambar karakter**. Prasyarat: naskah sudah ada.
+
+Keluaran: satu `reference_image` untuk setiap karakter.
+
+```json
+{
+  "character_id": "string",
+  "name": "string",
+  "reference_image": "gambar di dalam space",
+  "status": "done"
+}
+```
+
 Aturan:
 
-- 2 sampai 4 karakter. `appearance` cukup rinci untuk dipakai ulang sebagai acuan gambar.
-- `logline` maksimal dua kalimat.
-- Setiap episode punya ringkasan yang bisa dipecah menjadi shot.
-- Teks bisa disunting pengguna. Perubahan tersimpan di space.
+- Gambar menampilkan wajah, rambut, pakaian, dan warna sesuai `appearance`.
+- Satu karakter memakai satu gambar referensi, berapapun jumlah shot yang menampilkannya.
+- Tampilkan tombol **Buat ulang** di setiap kartu karakter. Mengulang satu karakter tidak mengubah karakter lain.
+- Gambar tersimpan di entitas karakter dan muncul juga di `Pustaka`.
+- Jika satu karakter gagal dibuat, tampilkan nama karakter itu dan tombol coba lagi. Karakter lain tetap tersimpan.
 
-## Tahap 2, Storyboard
+## Tahap 3, Storyboard
+
+Tombol: **Buat storyboard**. Prasyarat: naskah sudah ada. Gambar karakter sebaiknya sudah ada, tetapi tidak wajib jika Muse tidak mendukung acuan gambar.
 
 Keluaran:
 
@@ -55,51 +85,54 @@ Keluaran:
 }
 ```
 
-Aturan konsistensi:
+Aturan:
 
+- 6 sampai 10 shot per episode.
 - Setiap `image_prompt` mengulang deskripsi `appearance` karakter yang muncul, bukan hanya nama.
 - Sertakan suasana, pencahayaan, dan komposisi agar shot menyambung.
 - `dialogue` boleh kosong. Shot tanpa dialog tidak membuat subtitle kosong.
 - Pengguna bisa menyunting `image_prompt` per shot dan menyimpan perubahan.
 
-## Tahap 3, Gambar
+## Tahap 4, Gambar shot
 
-- Satu gambar per shot, dihasilkan dari `image_prompt` + `style`.
-- Gambar disimpan di dalam space dan ditampilkan menurut urutan shot.
-- Sediakan aksi "Buat ulang shot ini" dan "Ubah prompt lalu buat ulang".
-- Jika tersedia kemampuan edit gambar dengan acuan, pakai gambar karakter atau shot sebelumnya sebagai acuan agar konsisten.
+Tombol: **Buat gambar shot**. Prasyarat: storyboard sudah ada.
+
+- Satu gambar per shot dari `image_prompt` + `style`.
+- Jika Muse mendukung pengeditan gambar dengan acuan, pakai `reference_image` karakter yang muncul di shot itu.
+- Jika tidak mendukung, tetap pakai deskripsi `appearance` di prompt.
+- Sediakan aksi **Buat ulang shot ini** dan **Ubah prompt lalu buat ulang**.
 - Jika satu gambar gagal, beri tahu nomor shot itu dan jangan hapus gambar lain.
 
-## Tahap 4, Video
+## Tahap 5, Video
+
+Tombol: **Rakit video**. Prasyarat: gambar shot sudah ada.
 
 - Susun gambar menurut urutan shot.
-- Beri gerak halus pada tiap gambar, misalnya zoom atau geser tipis.
+- Beri gerak halus pada tiap gambar.
 - Sisipkan `dialogue` sebagai subtitle pada rentang waktu shot tersebut.
-- Sambung menjadi satu video akhir. Tampilkan pemutar di dalam space.
+- Sambung menjadi satu video akhir dan tampilkan pemutar di dalam space.
 - Sediakan unduhan video dan berkas subtitle.
-- Jika space tidak dapat menghasilkan berkas video, tampilkan potongan yang sudah jadi dan katakan terbatasnya kemampuan. Jangan berpura-pura sudah jadi.
+- Jika space tidak dapat menghasilkan berkas video, tampilkan potongan yang sudah jadi dan katakan keterbatasannya. Jangan berpura-pura sudah jadi.
 
-## Tahap 5, Pustaka
+## Tahap 6, Pustaka
 
-- Karakter, scene, dan shot tersimpan dan bisa dipakai ulang.
+- Karakter beserta `reference_image`, scene, dan shot tersimpan dan bisa dipakai ulang.
 - Pengguna bisa menambah catatan pada aset.
-- Aset yang dipakai episode lain tetap menjadi satu entitas, bukan duplikat.
+- Aset yang dipakai episode lain tetap satu entitas, bukan duplikat.
 
-## Perilaku tombol Generate
-
-Satu klik menjalankan tahap 1 sampai 4 berurutan. Selama berjalan, tampilkan tahap aktif dan kemajuan. Jika tahap gagal:
+## Perilaku saat tahap gagal
 
 1. Tampilkan nama tahap dan alasan singkat.
 2. Tahan hasil tahap sebelumnya.
-3. Tampilkan tombol "Lanjutkan dari tahap ini" dan "Coba tahap ini lagi".
-
-Jangan mengulang seluruh pipeline secara otomatis setelah gagal, karena itu membuang pekerjaan yang sudah benar.
+3. Tampilkan tombol **Coba tahap ini lagi**.
+4. Jangan mengulang tahap lain.
 
 ## Kriteria selesai
 
-- Naskah, storyboard, gambar, dan video semuanya terlihat di space.
+- Setiap tab punya tombol aksinya sendiri dan tidak ada tombol yang menjalankan semua tahap.
+- Menekan satu tombol hanya mengubah hasil tahapnya.
+- Setiap karakter punya gambar referensi yang dipakai ulang pada shot yang menampilkannya.
 - Jumlah gambar sama dengan jumlah shot.
-- Urutan video sesuai urutan shot.
-- Subtitle berisi hanya dialog yang tidak kosong.
-- Suntingan pengguna pada naskah atau prompt shot tercermin pada hasil akhir setelah Generate ulang.
+- Urutan video sesuai urutan shot, dan subtitle hanya berisi dialog yang tidak kosong.
+- Suntingan pengguna tercermin pada hasil setelah tahap terkait dijalankan ulang.
 - Space tetap tersimpan saat ditutup dan dibuka lagi.

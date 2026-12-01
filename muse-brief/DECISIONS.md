@@ -18,9 +18,9 @@ Konsekuensi untuk repo ini: satu space cocok untuk satu proyek drama. Pengguna c
 
 Sumber: [Introducing Muse Image and Muse Video](https://ai.meta.com/blog/introducing-muse-image-muse-video-msl), [Muse Image di Meta AI](https://about.fb.com/news/2026/07/introducing-muse-image), dan [Meta Model API models](https://dev.meta.ai/docs/models).
 
-- Muse Image adalah model generasi gambar Meta dan tersedia di aplikasi Meta AI. Di sisi developer, modelnya bernama `muse-image-1.0` dan bisa memgenerasi serta mengedit gambar.
+- Muse Image adalah model generasi gambar Meta dan tersedia di aplikasi Meta AI. Di sisi developer, modelnya bernama `muse-image-1.0` dan dapat menghasilkan serta mengedit gambar.
 - Muse Video diumumkan sebagai preview dengan dukungan audio native. Statusnya "coming soon to creators and Meta AI".
-- Meta Model API sampai 1 Desember 2026 **tidak mencantumkan model video**. Endpoint resminya hanya teks, gambar, transkripsi, dan segmentasi. Tidak ada `POST /v1/videos` resmi dari Meta.
+- Meta Model API sampai 1 Desember 2026 **tidak mencantumkan model video**. Model yang dijual hanya menghasilkan teks, gambar, transkrip, dan geometri segmentasi. Tidak ada `POST /v1/videos` resmi dari Meta.
 - Layanan pihak ketiga yang menjanjikan "Muse Video API" mengotomasi akun `muse.ai`, bukan produk resmi Meta.
 
 Konsekuensi untuk repo ini: brief meminta Muse memakai kemampuan generasinya **di dalam aplikasi Muse**, bukan API developer dan bukan jembatan pihak ketiga. Untuk video, brief meminta Muse menghasilkan langsung jika memang bisa di space. Jika tidak, space harus jujur dan menyediakan potongan video atau unduhan, bukan mengklaim video sudah jadi.
